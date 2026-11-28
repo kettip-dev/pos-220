@@ -45,6 +45,7 @@ import LoyaltySettingsPage from "./views/SettingsViews/LoyaltySettingsPage";
 import DevicesPage from "./views/SettingsViews/DevicesPage";
 import POSLayoutSettingsPage from "./views/SettingsViews/POSLayoutSettingsPage";
 import ContactSupport from "./views/SettingsViews/ContactSupportPage";
+import NetworkSpeedTestPage from "./views/SettingsViews/NetworkSpeedTestPage";
 import UserGuidePage from "./views/UserGuidePage";
 import CategoriesPage from "./views/SettingsViews/CategoriesPage";
 import AddonsLibraryPage from "./views/SettingsViews/AddonsLibraryPage";
@@ -535,6 +536,7 @@ export default function App() {
               <Route path="registers" element={<RequiresSingleBusiness><RegistersSettingsPage /></RequiresSingleBusiness>} />
               <Route path="loyalty" element={<RequiresSingleBusiness><LoyaltySettingsPage /></RequiresSingleBusiness>} />
               <Route path="pos-layout" element={<POSLayoutSettingsPage />} />
+              <Route path="network-speed" element={<NetworkSpeedTestPage />} />
             </Route>
           </Route>
           {/* app routes */}

@@ -52,6 +52,7 @@ const waitlistRoutes = require("./routes/waitlist.routes");
 const deliveryPlatformRoutes = require("./routes/delivery_platform.routes");
 const staffAlertsRoutes = require("./routes/staff_alerts.routes");
 const expensesRoutes = require("./routes/expenses.routes");
+const networkRoutes = require("./routes/network.routes");
 // routes import
 
 
@@ -167,6 +168,7 @@ app.use("/api/v1/waitlist", waitlistRoutes);
 app.use("/api/v1/delivery-platforms", deliveryPlatformRoutes);
 app.use("/api/v1/staff-alerts", staffAlertsRoutes);
 app.use("/api/v1/expenses", expensesRoutes);
+app.use("/api/v1/network", networkRoutes);
 app.use("/api/v1/users", userRoutes);
 app.use("/api/v1/menu-items", menuItemRoutes);
 app.use("/api/v1/addon-library", addonLibraryRoutes);

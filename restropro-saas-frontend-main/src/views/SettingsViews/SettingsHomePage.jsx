@@ -21,6 +21,7 @@ import {
   IconRefresh,
   IconLanguage,
   IconLayoutSidebarRight,
+  IconWifi,
 } from "@tabler/icons-react";
 import { iconStroke } from "../../config/config";
 import Page from "../../components/Page";
@@ -85,6 +86,17 @@ export default function SettingsHomePage() {
       path: "/dashboard/settings/pos-layout",
       category: t("settings.cat_general_operations", "General & Operations"),
       icon: <IconLayoutSidebarRight stroke={iconStroke} className="w-6 h-6" />,
+    },
+    {
+      id: "network-speed",
+      title: t("settings.network_speed", "Internet Speed Test"),
+      description: t(
+        "settings.desc_network_speed",
+        "Check if this location's internet is fast enough for POS, kitchen screens and waiter devices."
+      ),
+      path: "/dashboard/settings/network-speed",
+      category: t("settings.cat_general_operations", "General & Operations"),
+      icon: <IconWifi stroke={iconStroke} className="w-6 h-6" />,
     },
     {
       id: "print-settings",
