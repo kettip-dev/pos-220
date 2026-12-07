@@ -38,6 +38,8 @@ const {
   addCategory,
   getCategories,
   updateCategory,
+  uploadCategoryImage,
+  removeCategoryImage,
   deleteCategory,
   changeCategoryVisibilty,
   getMenuLanguageSettings,
@@ -310,6 +312,22 @@ router.post(
   isSubscriptionActive,
   authorize([SCOPES.SETTINGS]),
   updateCategory
+);
+router.post(
+  "/categories/:id/upload-image",
+  isLoggedIn,
+  isAuthenticated,
+  isSubscriptionActive,
+  authorize([SCOPES.SETTINGS]),
+  uploadCategoryImage
+);
+router.post(
+  "/categories/:id/remove-image",
+  isLoggedIn,
+  isAuthenticated,
+  isSubscriptionActive,
+  authorize([SCOPES.SETTINGS]),
+  removeCategoryImage
 );
 router.delete(
   "/categories/:id",

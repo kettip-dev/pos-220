@@ -311,13 +311,14 @@ export function useCategories() {
   };
 }
 
-export async function addCategory(title, kitchen_station_id = null, translations = undefined, prep_minutes = undefined) {
+export async function addCategory(title, kitchen_station_id = null, translations = undefined, prep_minutes = undefined, icon = undefined) {
   try {
     const response = await ApiClient.post("/settings/categories/add", {
       title,
       kitchen_station_id: kitchen_station_id ? Number(kitchen_station_id) : null,
       translations,
       prep_minutes,
+      icon,
     })
     return response;
   } catch (error) {
@@ -334,19 +335,28 @@ export async function deleteCategory(id) {
   }
 };
 
-export async function updateCategory(id, title, kitchen_station_id = null, translations = undefined, prep_minutes = undefined) {
+export async function updateCategory(id, title, kitchen_station_id = null, translations = undefined, prep_minutes = undefined, icon = undefined) {
   try {
     const response = await ApiClient.post(`/settings/categories/${id}/update`, {
       title,
       kitchen_station_id: kitchen_station_id ? Number(kitchen_station_id) : null,
       translations,
       prep_minutes,
+      icon,
     })
     return response;
   } catch (error) {
     throw error;
   }
 };
+
+export async function uploadCategoryImage(id, form) {
+  return ApiClient.post(`/settings/categories/${id}/upload-image`, form);
+}
+
+export async function removeCategoryImage(id) {
+  return ApiClient.post(`/settings/categories/${id}/remove-image`);
+}
 
 export async function changeCategoryVisibilty(id, isEnabled) {
   try {

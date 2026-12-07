@@ -1,5 +1,5 @@
 const { nanoid } = require("nanoid");
-const { getStoreSettingDB, setStoreSettingDB, uploadStoreImageDB, deleteStoreImageDB, getPrintSettingDB, setPrintSettingDB, getTaxesDB, addTaxDB, updateTaxDB, deleteTaxDB, getTaxDB, addPaymentTypeDB, getPaymentTypesDB, updatePaymentTypeDB, deletePaymentTypeDB, togglePaymentTypeDB, addStoreTableDB, getStoreTablesDB, updateStoreTableDB, deleteStoreTableDB, addCategoryDB, getCategoriesDB, updateCategoryDB, deleteCategoryDB, getQRMenuCodeDB, updateQRMenuCodeDB, changeCategoryVisibiltyDB, updateServiceChargeDB, getServiceChargeDB, getStoreTablesWithLiveStatusDB, saveTableLayoutPositionsDB, uploadFloorPlanImageDB, deleteFloorPlanImageDB, rotateTablePinDB, getMenuLanguageSettingsDB, setMenuLanguageSettingsDB } = require("../services/settings.service");
+const { getStoreSettingDB, setStoreSettingDB, uploadStoreImageDB, deleteStoreImageDB, getPrintSettingDB, setPrintSettingDB, getTaxesDB, addTaxDB, updateTaxDB, deleteTaxDB, getTaxDB, addPaymentTypeDB, getPaymentTypesDB, updatePaymentTypeDB, deletePaymentTypeDB, togglePaymentTypeDB, addStoreTableDB, getStoreTablesDB, updateStoreTableDB, deleteStoreTableDB, addCategoryDB, getCategoriesDB, updateCategoryDB, deleteCategoryDB, getCategoryImageDB, updateCategoryImageDB, getQRMenuCodeDB, updateQRMenuCodeDB, changeCategoryVisibiltyDB, updateServiceChargeDB, getServiceChargeDB, getStoreTablesWithLiveStatusDB, saveTableLayoutPositionsDB, uploadFloorPlanImageDB, deleteFloorPlanImageDB, rotateTablePinDB, getMenuLanguageSettingsDB, setMenuLanguageSettingsDB } = require("../services/settings.service");
 const { sanitizeTranslations, sanitizeLanguageSettings, parseMaybeJson } = require("../utils/menuTranslations");
 const { getSuperAdminImageStorageConfigDB } = require("../services/image_storage.service");
 const { validateImageFile, getActiveStorageConfig, getStorageProvider, buildObjectKey, detectStorageType } = require("../utils/imageStorage");
@@ -848,6 +848,14 @@ exports.deleteStoreTable = async (req, res) => {
 };
 
 
+// Category tile icon: a short emoji / symbol string, or null to clear. `undefined` = not sent.
+const parseCategoryIcon = (value) => {
+    if (value === undefined) return undefined;
+    const icon = String(value ?? "").trim();
+    if (!icon || /[<>]/.test(icon)) return null;
+    return [...icon].slice(0, 8).join("");
+};
+
 // Category default cooking time: 1-240 minutes, or null to clear. `undefined` = not sent.
 const parsePrepMinutes = (value) => {
     if (value === undefined) return undefined;
@@ -868,7 +876,7 @@ exports.addCategory = async (req, res) => {
             });
         }
 
-        const id = await addCategoryDB(title, tenantId, kitchen_station_id, sanitizeTranslations(req.body.translations), parsePrepMinutes(req.body.prep_minutes) ?? null);
+        const id = await addCategoryDB(title, tenantId, kitchen_station_id, sanitizeTranslations(req.body.translations), parsePrepMinutes(req.body.prep_minutes) ?? null, parseCategoryIcon(req.body.icon) ?? null);
         return res.status(200).json({
             success: true,
             message: req.__("category_added"),
@@ -910,7 +918,7 @@ exports.updateCategory = async (req, res) => {
             });
         }
 
-        await updateCategoryDB(id, title, tenantId, kitchen_station_id, sanitizeTranslations(req.body.translations), parsePrepMinutes(req.body.prep_minutes));
+        await updateCategoryDB(id, title, tenantId, kitchen_station_id, sanitizeTranslations(req.body.translations), parsePrepMinutes(req.body.prep_minutes), parseCategoryIcon(req.body.icon));
         return res.status(200).json({
             success: true,
             message: req.__("category_updated"),
@@ -924,6 +932,95 @@ exports.updateCategory = async (req, res) => {
     }
 };
 
+
+// Deletes a stored category image (local file or cloud object); external URLs need no cleanup.
+const deleteStoredCategoryImage = async (image) => {
+    if (!image) return;
+    const storageType = detectStorageType(image);
+    try {
+        if (storageType === "cloud") {
+            const storageConfig = await getActiveStorageConfig();
+            if (storageConfig.mode === "cloud") {
+                await getStorageProvider(storageConfig).delete(image);
+            }
+        } else if (storageType === "local") {
+            const imagePath = path.join(__dirname, "../../", image);
+            if (fs.existsSync(imagePath)) fs.unlinkSync(imagePath);
+        }
+    } catch (e) {
+        console.error("Category image delete failed:", e);
+    }
+};
+
+exports.uploadCategoryImage = async (req, res) => {
+    try {
+        const tenantId = req.user.tenant_id;
+        const id = req.params.id;
+        const file = req.files?.image;
+
+        const validation = validateImageFile(file);
+        if (!validation.valid) {
+            return res.status(400).json({ success: false, message: validation.error });
+        }
+
+        const category = await getCategoryImageDB(id, tenantId);
+        if (!category) {
+            return res.status(404).json({ success: false, message: req.__("please_provide_required_details") });
+        }
+
+        const storageConfig = await getActiveStorageConfig();
+        const uniqueId = nanoid();
+        let imageURL;
+
+        if (storageConfig.mode === "cloud") {
+            const provider = getStorageProvider(storageConfig);
+            const objectKey = buildObjectKey(tenantId, "categories", uniqueId);
+            await provider.upload(objectKey, file, file.mimetype);
+            imageURL = objectKey;
+            try {
+                await updateCategoryImageDB(id, imageURL, tenantId);
+            } catch (dbError) {
+                try { await provider.delete(objectKey); } catch (e) { console.error("S3 rollback failed:", e); }
+                throw dbError;
+            }
+        } else {
+            const tenantPublicDir = path.join(__dirname, `../../public/${tenantId}/`);
+            if (!fs.existsSync(tenantPublicDir)) {
+                fs.mkdirSync(tenantPublicDir, { recursive: true });
+            }
+            imageURL = `/public/${tenantId}/${uniqueId}`;
+            await file.mv(path.join(tenantPublicDir, uniqueId));
+            await updateCategoryImageDB(id, imageURL, tenantId);
+        }
+
+        await deleteStoredCategoryImage(category.image);
+
+        return res.status(200).json({ success: true, message: req.__("category_updated"), imageURL });
+    } catch (error) {
+        console.error(error);
+        return res.status(500).json({ success: false, message: req.__("something_went_wrong_try_later") });
+    }
+};
+
+exports.removeCategoryImage = async (req, res) => {
+    try {
+        const tenantId = req.user.tenant_id;
+        const id = req.params.id;
+
+        const category = await getCategoryImageDB(id, tenantId);
+        if (!category) {
+            return res.status(404).json({ success: false, message: req.__("please_provide_required_details") });
+        }
+
+        await updateCategoryImageDB(id, null, tenantId);
+        await deleteStoredCategoryImage(category.image);
+
+        return res.status(200).json({ success: true, message: req.__("category_updated") });
+    } catch (error) {
+        console.error(error);
+        return res.status(500).json({ success: false, message: req.__("something_went_wrong_try_later") });
+    }
+};
 
 exports.deleteCategory = async (req, res) => {
     try {

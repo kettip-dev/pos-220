@@ -1156,17 +1156,17 @@ exports.deleteStoreTableDB = async (id, tenantId) => {
     }
 };
 
-exports.addCategoryDB = async (title, tenantId, kitchenStationId = null, translations = null, prepMinutes = null) => {
+exports.addCategoryDB = async (title, tenantId, kitchenStationId = null, translations = null, prepMinutes = null, icon = null) => {
     const conn = await getMySqlPromiseConnection();
 
     try {
         const sql = `
         INSERT INTO categories
-        (title, tenant_id, kitchen_station_id, translations, prep_minutes)
-        VALUES (?, ?, ?, ?, ?);
+        (title, tenant_id, kitchen_station_id, translations, prep_minutes, icon)
+        VALUES (?, ?, ?, ?, ?, ?);
         `;
 
-        const [result] = await conn.query(sql, [title, tenantId, kitchenStationId ? Number(kitchenStationId) : null, translations || null, prepMinutes || null]);
+        const [result] = await conn.query(sql, [title, tenantId, kitchenStationId ? Number(kitchenStationId) : null, translations || null, prepMinutes || null, icon || null]);
         await invalidateTenantCatalog(tenantId);
         return result.insertId;
     } catch (error) {
@@ -1190,6 +1190,8 @@ exports.getCategoriesDB = async (tenantId) => {
               c.translations,
               c.kitchen_station_id,
               c.prep_minutes,
+              c.icon,
+              c.image,
               ks.name AS kitchen_station_name,
               ks.color AS kitchen_station_color
             FROM categories c
@@ -1208,7 +1210,7 @@ exports.getCategoriesDB = async (tenantId) => {
     });
 };
 
-exports.updateCategoryDB = async (id, title, tenantId, kitchenStationId = undefined, translations = undefined, prepMinutes = undefined) => {
+exports.updateCategoryDB = async (id, title, tenantId, kitchenStationId = undefined, translations = undefined, prepMinutes = undefined, icon = undefined) => {
     const conn = await getMySqlPromiseConnection();
 
     try {
@@ -1233,6 +1235,11 @@ exports.updateCategoryDB = async (id, title, tenantId, kitchenStationId = undefi
             params.push(prepMinutes || null);
         }
 
+        if (icon !== undefined) {
+            sql += `, icon = ?`;
+            params.push(icon || null);
+        }
+
         sql += ` WHERE id = ? AND tenant_id = ?;`;
         params.push(id, tenantId);
 
@@ -1242,6 +1249,32 @@ exports.updateCategoryDB = async (id, title, tenantId, kitchenStationId = undefi
     } catch (error) {
         console.error(error);
         throw error;
+    } finally {
+        conn.release();
+    }
+};
+
+exports.getCategoryImageDB = async (id, tenantId) => {
+    const conn = await getMySqlPromiseConnection();
+    try {
+        const [rows] = await conn.query(
+            `SELECT id, image FROM categories WHERE id = ? AND tenant_id = ? LIMIT 1;`,
+            [id, tenantId]
+        );
+        return rows[0] || null;
+    } finally {
+        conn.release();
+    }
+};
+
+exports.updateCategoryImageDB = async (id, image, tenantId) => {
+    const conn = await getMySqlPromiseConnection();
+    try {
+        await conn.query(
+            `UPDATE categories SET image = ? WHERE id = ? AND tenant_id = ?;`,
+            [image, id, tenantId]
+        );
+        await invalidateTenantCatalog(tenantId);
     } finally {
         conn.release();
     }

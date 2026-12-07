@@ -35,6 +35,7 @@ const { ensureDietaryTagsSchema } = require("../utils/dietaryTagsMigration");
 const { ensureDeliveryPlatformsSchema } = require("../utils/deliveryPlatformsMigration");
 const { ensureStaffAlertsSchema } = require("../utils/staffAlertsMigration");
 const { ensureExpensesSchema } = require("../utils/expensesMigration");
+const { ensureCategoryIconSchema } = require("../utils/categoryIconMigration");
 
 const dbBaseUrl = CONFIG.DATABASE_URL || "";
 const hasParams = dbBaseUrl.includes("?");
@@ -93,6 +94,7 @@ const MIGRATIONS = [
   ["delivery apps", ensureDeliveryPlatformsSchema],
   ["staff alerts", ensureStaffAlertsSchema],
   ["expenses", ensureExpensesSchema],
+  ["category icons", ensureCategoryIconSchema],
 ];
 
 exports.schemaReady = (async () => {

@@ -1,13 +1,13 @@
 import {
   IconBellRinging,
-  IconCheck,
   IconArmchair,
   IconChevronLeft,
   IconChevronRight,
+  IconLayoutGrid,
+  IconLayoutList,
   IconLock,
   IconMail,
   IconMapPin,
-  IconMenu,
   IconMinus,
   IconMoodEmpty,
   IconNotes,
@@ -17,12 +17,12 @@ import {
   IconSearch,
   IconShare,
   IconShieldCheck,
+  IconShoppingBag,
   IconToolsKitchen2,
   IconUsers,
   IconX,
 } from "@tabler/icons-react";
 import React, { useEffect, useMemo, useRef, useState } from "react";
-import { iconStroke } from "../config/config";
 import {
   callWaiterFromQrMenu,
   clearQRTableSession,
@@ -39,6 +39,7 @@ import toast from "react-hot-toast";
 import { useParams, useSearchParams, useNavigate } from "react-router-dom";
 import { getQRMenuLink } from "../helpers/QRMenuHelper";
 import DietaryTagBadges from "../components/DietaryTagBadges";
+import { CategoryIconTile } from "../components/menu/CategoryIcon";
 import { DIETARY_TAGS, parseDietaryTags, dietaryTagLabel } from "../config/dietaryTags";
 import { useTranslation } from "react-i18next";
 import LanguageChanger from "../components/LanguageChanger";
@@ -282,8 +283,11 @@ export default function QRMenuPage() {
       .map((category) => ({
         id: String(category.id),
         title: category.title,
+        icon: category.icon || null,
+        image: category.image || null,
         items: items.filter((item) => String(item.category_id) === String(category.id)),
-      }));
+      }))
+      .map((section) => ({ ...section, thumb: section.items.find((item) => item.image)?.image || null }));
 
     const uncategorized = items.filter((item) => !item.category_id);
     if (uncategorized.length > 0) {
@@ -291,6 +295,7 @@ export default function QRMenuPage() {
         id: "uncategorized",
         title: t("qr_menu.other", "Other"),
         items: uncategorized,
+        thumb: uncategorized.find((item) => item.image)?.image || null,
       });
     }
 
@@ -321,15 +326,45 @@ export default function QRMenuPage() {
     return () => window.removeEventListener("scroll", onScroll);
   }, [isLoading, menuSections]);
 
+  // Keep the active category tile centred in the vertical rail
   useEffect(() => {
     const bar = chipBarRef.current;
     const chip = bar?.querySelector(`[data-section="${activeSectionId}"]`);
     if (!bar || !chip) return;
     bar.scrollTo({
-      left: chip.offsetLeft - bar.clientWidth / 2 + chip.clientWidth / 2,
+      top: chip.offsetTop - bar.clientHeight / 2 + chip.clientHeight / 2,
       behavior: "smooth",
     });
   }, [activeSectionId]);
+
+  // Grid / list layout, remembered on this device
+  const [layoutMode, setLayoutMode] = useState(() => {
+    try {
+      return localStorage.getItem("qr_menu_layout") === "grid" ? "grid" : "list";
+    } catch {
+      return "list";
+    }
+  });
+  const changeLayoutMode = (mode) => {
+    setLayoutMode(mode);
+    try {
+      localStorage.setItem("qr_menu_layout", mode);
+    } catch {
+      /* storage unavailable */
+    }
+  };
+  const [isSearchOpen, setIsSearchOpen] = useState(false);
+
+  // Sticky header height drives the sticky category rail offset
+  const [headerHeight, setHeaderHeight] = useState(60);
+  useEffect(() => {
+    const el = stickyBarRef.current;
+    if (!el || typeof ResizeObserver === "undefined") return;
+    const ro = new ResizeObserver(() => setHeaderHeight(el.offsetHeight));
+    ro.observe(el);
+    setHeaderHeight(el.offsetHeight);
+    return () => ro.disconnect();
+  }, [isLoading, is_qr_menu_enabled]);
 
   useEffect(() => () => clearTimeout(autoScrollTimerRef.current), []);
 
@@ -622,7 +657,7 @@ export default function QRMenuPage() {
       return (
         <div
           onClick={(e) => e.stopPropagation()}
-          className="h-[42px] rounded-full bg-emerald-600 text-white flex items-center shadow-lg shadow-emerald-900/20 ring-2 ring-white dark:ring-zinc-950"
+          className="h-[42px] rounded-full bg-emerald-600 text-white flex items-center shadow-md shadow-emerald-900/20"
         >
           <button
             type="button"
@@ -632,9 +667,7 @@ export default function QRMenuPage() {
           >
             <IconMinus size={16} stroke={2.75} />
           </button>
-          <span className="min-w-[18px] text-center text-sm font-extrabold tabular-nums">
-            {simpleQty}
-          </span>
+          <span className="min-w-[16px] text-center text-sm font-extrabold tabular-nums">{simpleQty}</span>
           <button
             type="button"
             onClick={() => upsertCartItem(item, 1)}
@@ -659,345 +692,373 @@ export default function QRMenuPage() {
             toast.success(`${item.title} ${t("qr_menu.added", "added")}`);
           }
         }}
-        className="h-[42px] min-w-[42px] px-3.5 rounded-full bg-white dark:bg-zinc-800 text-emerald-700 dark:text-emerald-400 border border-slate-200 dark:border-zinc-700 shadow-lg shadow-slate-900/10 flex items-center justify-center gap-1 text-sm font-extrabold active:scale-95 transition cursor-pointer"
+        className="w-[42px] h-[42px] rounded-full bg-white dark:bg-zinc-800 text-emerald-600 dark:text-emerald-400 border border-slate-200 dark:border-zinc-700 shadow-md shadow-slate-900/10 flex items-center justify-center active:scale-95 transition cursor-pointer"
         aria-label={t("qr_menu.add", "Add")}
       >
-        <IconPlus size={16} stroke={3} />
-        <span>{t("qr_menu.add", "Add")}</span>
+        <IconPlus size={18} stroke={2.75} />
       </button>
     );
   };
 
-  return (
-    <div className="min-h-screen w-full bg-white dark:bg-zinc-950 text-slate-900 dark:text-slate-100 pb-32">
-      {/* 1. HERO HEADER */}
-      <header className="relative overflow-hidden bg-zinc-900 text-white">
-        {storeImage && (
-          <img
-            src={getImageURL(storeImage)}
-            alt=""
-            aria-hidden="true"
-            className="absolute inset-0 w-full h-full object-cover scale-125 blur-2xl opacity-60"
-          />
+  const isGrid = layoutMode === "grid";
+  const showSearch = isSearchOpen || Boolean(searchQuery);
+
+  const renderMenuItem = (item) => {
+    const { addons = [], variants = [], id, image, price, title, description } = item;
+    const hasVariantOrAddon = variants.length > 0 || addons.length > 0;
+    const simpleQty = !hasVariantOrAddon ? getSimpleItemQuantityInCart(id) : 0;
+    const isSoldOut = Number(item.is_sold_out) === 1;
+    const control = isSoldOut ? null : renderAddControl(item, hasVariantOrAddon, simpleQty);
+    const priceLabel = (
+      <span className="text-[15px] font-bold text-slate-900 dark:text-white tabular-nums">
+        {hasVariantOrAddon && variants.length > 0 && (
+          <span className="text-[11px] font-medium text-slate-400 mr-1">{t("qr_menu.from", "from")}</span>
         )}
-        <div className="absolute inset-0 bg-gradient-to-br from-emerald-900/70 via-zinc-900/60 to-zinc-950/90" />
+        {currency}
+        {Number(price).toFixed(2)}
+      </span>
+    );
+    const thumb = image ? (
+      <img
+        src={getImageURL(image)}
+        alt={title}
+        loading="lazy"
+        className={`w-full h-full object-cover${isSoldOut ? " grayscale" : ""}`}
+      />
+    ) : (
+      <div className="w-full h-full flex items-center justify-center text-slate-300 dark:text-zinc-600">
+        <IconToolsKitchen2 size={isGrid ? 34 : 26} stroke={1.5} />
+      </div>
+    );
+    const soldOutOverlay = isSoldOut && (
+      <span className="absolute inset-x-0 bottom-0 py-1 bg-black/55 text-white text-[10px] font-black uppercase tracking-wider text-center">
+        {t("qr_menu.sold_out", "Sold out")}
+      </span>
+    );
+    const cardProps = {
+      key: id,
+      onClick: () => { if (!isSoldOut) openItemModal(item); },
+      "aria-disabled": isSoldOut || undefined,
+    };
 
-        <div className="relative max-w-5xl mx-auto px-4 pt-4 pb-10 sm:pb-12">
-          <div className="flex items-center justify-end gap-2">
-            <button
-              type="button"
-              onClick={() => setIsWaiterModalOpen(true)}
-              className="h-[42px] px-3.5 rounded-full bg-white/15 hover:bg-white/25 backdrop-blur-md border border-white/20 text-white text-xs font-bold flex items-center gap-1.5 active:scale-95 transition cursor-pointer"
-            >
-              <IconBellRinging size={18} />
-              <span>{t("qr_menu.call_waiter", "Call Server")}</span>
-            </button>
-            <button
-              type="button"
-              onClick={() => setIsStoreModalOpen(true)}
-              className="w-[42px] h-[42px] rounded-full bg-white/15 hover:bg-white/25 backdrop-blur-md border border-white/20 text-white flex items-center justify-center active:scale-95 transition cursor-pointer"
-              aria-label="Store info"
-            >
-              <IconMenu stroke={iconStroke} size={20} />
-            </button>
+    if (isGrid) {
+      return (
+        <article
+          {...cardProps}
+          className={`group flex flex-col ${isSoldOut ? "opacity-60 cursor-not-allowed" : "cursor-pointer"}`}
+        >
+          <div className="relative aspect-square rounded-2xl overflow-hidden bg-slate-100 dark:bg-zinc-900">
+            {thumb}
+            {soldOutOverlay}
+            {control && <div className="absolute bottom-2 right-2">{control}</div>}
           </div>
+          <h3 className="mt-2 text-[14px] font-semibold leading-snug text-slate-900 dark:text-white line-clamp-2">
+            {title}
+          </h3>
+          <DietaryTagBadges tags={item.dietary_tags} variant="chips" className="mt-1" />
+          <div className="mt-0.5">{priceLabel}</div>
+        </article>
+      );
+    }
 
-          <div className="mt-5 flex items-center gap-4">
+    return (
+      <article
+        {...cardProps}
+        className={`py-3 flex gap-3 items-center border-b border-slate-100 dark:border-zinc-800/80 last:border-b-0 ${
+          isSoldOut ? "opacity-60 cursor-not-allowed" : "cursor-pointer"
+        }`}
+      >
+        <div className="relative shrink-0 w-[76px] h-[76px] sm:w-[92px] sm:h-[92px] rounded-2xl overflow-hidden bg-slate-100 dark:bg-zinc-900">
+          {thumb}
+          {soldOutOverlay}
+        </div>
+        <div className="flex-1 min-w-0">
+          <h3 className="text-[15px] font-semibold leading-snug text-slate-900 dark:text-white line-clamp-2">{title}</h3>
+          {description && (
+            <p className="mt-0.5 text-[12px] text-slate-500 dark:text-slate-400 line-clamp-1">{description}</p>
+          )}
+          <DietaryTagBadges tags={item.dietary_tags} variant="chips" className="mt-1" />
+          <div className="mt-1">{priceLabel}</div>
+        </div>
+        {control && <div className="shrink-0 self-end">{control}</div>}
+      </article>
+    );
+  };
+
+  return (
+    <div className="min-h-screen w-full bg-white dark:bg-zinc-950 text-slate-900 dark:text-slate-100 pb-28">
+      {/* 1. STICKY TOP BAR: store, search, layout toggle, call server */}
+      <header
+        ref={stickyBarRef}
+        className="sticky top-0 z-30 bg-white/95 dark:bg-zinc-950/95 backdrop-blur-md border-b border-slate-100 dark:border-zinc-800/80"
+      >
+        <div className="max-w-5xl mx-auto px-3 h-[60px] flex items-center gap-2">
+          <button
+            type="button"
+            onClick={() => setIsStoreModalOpen(true)}
+            className="flex-1 min-w-0 min-h-[42px] flex items-center gap-2.5 text-left cursor-pointer"
+          >
             {storeImage ? (
               <img
                 src={getImageURL(storeImage)}
                 alt={storeName}
-                className="w-16 h-16 sm:w-20 sm:h-20 rounded-2xl object-cover ring-2 ring-white/40 shadow-xl shrink-0"
+                className="w-9 h-9 rounded-xl object-cover ring-1 ring-slate-200 dark:ring-zinc-800 shrink-0"
               />
             ) : (
-              <div className="w-16 h-16 sm:w-20 sm:h-20 rounded-2xl bg-white/15 ring-2 ring-white/30 flex items-center justify-center shrink-0">
-                <IconToolsKitchen2 size={30} />
-              </div>
+              <span className="w-9 h-9 rounded-xl bg-emerald-50 dark:bg-emerald-950/50 text-emerald-600 flex items-center justify-center shrink-0">
+                <IconToolsKitchen2 size={18} />
+              </span>
             )}
-            <div className="min-w-0">
-              <h1 className="font-extrabold text-xl sm:text-3xl leading-tight tracking-tight line-clamp-2">
-                {storeName}
-              </h1>
-              {address && (
-                <button
-                  type="button"
-                  onClick={() => setIsStoreModalOpen(true)}
-                  className="mt-1 max-w-full text-left text-xs sm:text-sm text-white/75 flex items-center gap-1 cursor-pointer"
-                >
-                  <IconMapPin size={14} className="shrink-0" />
-                  <span className="truncate">{address}</span>
-                </button>
+            <span className="min-w-0">
+              <span className="block font-bold text-[15px] leading-tight truncate">{storeName}</span>
+              {storeTable && (
+                <span className="block text-[11px] text-slate-500 dark:text-slate-400 truncate">
+                  {t("tables.table", "Table")} {storeTable.table_title}
+                  {storeTable.floor ? ` · ${storeTable.floor}` : ""}
+                </span>
               )}
-            </div>
-          </div>
-        </div>
-      </header>
+            </span>
+          </button>
 
-      <div className="relative -mt-5 rounded-t-3xl bg-white dark:bg-zinc-950">
-        {/* 2. TABLE & ORDER STATUS */}
-        {is_qr_order_enabled && (
-          <div className="max-w-5xl mx-auto px-4 pt-4 flex flex-col sm:flex-row gap-2.5">
-            <button
-              type="button"
-              onClick={openTableVerificationModal}
-              className={`flex-1 min-h-[56px] p-2.5 pr-3 rounded-2xl border flex items-center gap-3 text-left active:scale-[0.99] transition cursor-pointer ${
-                storeTable && isTablePinVerified
-                  ? "bg-emerald-50 dark:bg-emerald-950/30 border-emerald-200 dark:border-emerald-900"
-                  : "bg-amber-50 dark:bg-amber-950/30 border-amber-200 dark:border-amber-900"
-              }`}
-            >
-              <span
-                className={`w-10 h-10 rounded-xl flex items-center justify-center shrink-0 text-white ${
-                  storeTable && isTablePinVerified ? "bg-emerald-600" : "bg-amber-500"
+          <button
+            type="button"
+            onClick={() => {
+              if (showSearch) {
+                setIsSearchOpen(false);
+                setState((prev) => ({ ...prev, searchQuery: "" }));
+              } else {
+                setIsSearchOpen(true);
+              }
+            }}
+            className={`w-[42px] h-[42px] rounded-full flex items-center justify-center active:scale-95 transition cursor-pointer ${
+              showSearch ? "bg-emerald-50 text-emerald-700 dark:bg-emerald-950/50 dark:text-emerald-400" : "text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-zinc-900"
+            }`}
+            aria-label={t("qr_menu.search", "Search")}
+          >
+            {showSearch ? <IconX size={20} /> : <IconSearch size={20} />}
+          </button>
+
+          <div className="h-[42px] p-1 rounded-full bg-slate-100 dark:bg-zinc-900 flex items-center">
+            {[
+              { mode: "list", Icon: IconLayoutList, label: t("qr_menu.list_view", "List view") },
+              { mode: "grid", Icon: IconLayoutGrid, label: t("qr_menu.grid_view", "Grid view") },
+            ].map(({ mode, Icon, label }) => (
+              <button
+                key={mode}
+                type="button"
+                onClick={() => changeLayoutMode(mode)}
+                aria-pressed={layoutMode === mode}
+                aria-label={label}
+                className={`w-[34px] h-[34px] rounded-full flex items-center justify-center transition active:scale-95 cursor-pointer ${
+                  layoutMode === mode
+                    ? "bg-white dark:bg-zinc-700 text-slate-900 dark:text-white shadow-sm"
+                    : "text-slate-400"
                 }`}
               >
-                {storeTable && isTablePinVerified ? (
-                  <IconShieldCheck size={20} />
-                ) : (
-                  <IconLock size={19} />
-                )}
-              </span>
-              <span className="flex-1 min-w-0">
-                <span className="block text-sm font-bold text-slate-900 dark:text-white truncate">
-                  {storeTable
-                    ? `${t("tables.table", "Table")} ${storeTable.table_title}${
-                        storeTable.floor ? ` • ${storeTable.floor}` : ""
-                      }`
-                    : t("qr_menu.select_table_pin", "Select Table & Enter PIN")}
-                </span>
-                <span className="block text-xs text-slate-500 dark:text-slate-400 truncate">
-                  {storeTable && isTablePinVerified
-                    ? t("qr_menu.pin_verified_hint", "PIN verified · You can order now")
-                    : t("qr_menu.pin_required_hint", "Enter your table PIN to start ordering")}
-                </span>
-              </span>
-              <IconChevronRight size={18} className="text-slate-400 shrink-0" />
-            </button>
-
-            {activeTableOrdersCount > 0 && (
-              <button
-                type="button"
-                onClick={goToOrderTracker}
-                className="min-h-[56px] p-2.5 pr-3 rounded-2xl border bg-sky-50 dark:bg-sky-950/30 border-sky-200 dark:border-sky-900 flex items-center gap-3 text-left active:scale-[0.99] transition cursor-pointer"
-              >
-                <span className="w-10 h-10 rounded-xl bg-sky-600 text-white flex items-center justify-center shrink-0">
-                  <IconReceipt2 size={20} />
-                </span>
-                <span className="flex-1 min-w-0 text-sm font-bold text-sky-900 dark:text-sky-200">
-                  {t("qr_menu.track_order", "Active Order / Bill")}
-                  <span className="block text-xs font-medium text-sky-700/80 dark:text-sky-300/80">
-                    {activeTableOrdersCount} {t("qr_menu.orders", "order(s)")}
-                  </span>
-                </span>
-                <IconChevronRight size={18} className="text-sky-400 shrink-0" />
+                <Icon size={18} />
               </button>
-            )}
+            ))}
           </div>
-        )}
 
-        {/* 3. STICKY SEARCH & CATEGORY TABS */}
-        <div
-          ref={stickyBarRef}
-          className="sticky top-0 z-30 bg-white/95 dark:bg-zinc-950/95 backdrop-blur-md border-b border-slate-100 dark:border-zinc-800/80"
-        >
-          <div className="max-w-5xl mx-auto px-4 pt-3 pb-2">
+          <button
+            type="button"
+            onClick={() => setIsWaiterModalOpen(true)}
+            className="w-[42px] h-[42px] rounded-full text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-zinc-900 flex items-center justify-center active:scale-95 transition cursor-pointer"
+            aria-label={t("qr_menu.call_waiter", "Call Server")}
+          >
+            <IconBellRinging size={20} />
+          </button>
+        </div>
+
+        {showSearch && (
+          <div className="max-w-5xl mx-auto px-3 pb-2.5">
             <div className="relative flex items-center">
               <IconSearch size={18} className="absolute left-3.5 text-slate-400 pointer-events-none" />
               <input
                 type="search"
                 name="search"
                 id="search"
-                className="w-full h-[44px] bg-slate-100 dark:bg-zinc-900 rounded-full pl-10 pr-10 text-sm outline-none border border-transparent focus:border-emerald-500 focus:bg-white dark:focus:bg-zinc-900 transition"
+                autoFocus
+                className="w-full h-[44px] bg-slate-100 dark:bg-zinc-900 rounded-full pl-10 pr-4 text-sm outline-none border border-transparent focus:border-emerald-500 focus:bg-white dark:focus:bg-zinc-900 transition"
                 placeholder={t("qr_menu.search_placeholder", "Search dishes, drinks...")}
                 value={searchQuery}
                 onChange={(e) => setState((prev) => ({ ...prev, searchQuery: e.target.value }))}
               />
-              {searchQuery && (
-                <button
-                  type="button"
-                  onClick={() => setState((prev) => ({ ...prev, searchQuery: "" }))}
-                  className="absolute right-1 w-[42px] h-[42px] rounded-full flex items-center justify-center text-slate-400 hover:text-slate-600"
-                  aria-label="Clear search"
-                >
-                  <IconX size={16} />
-                </button>
-              )}
             </div>
-            {dietFilterOptions.length > 0 && (
-              <div className="mt-2 flex gap-1.5 overflow-x-auto no-scrollbar">
-                {dietFilterOptions.map((tag) => {
-                  const on = dietFilter.includes(tag.code);
-                  const label = tag.kind === "allergen"
-                    ? t("dietary.no_tag", "No {{name}}", { name: dietaryTagLabel(t, tag).toLowerCase() })
-                    : dietaryTagLabel(t, tag);
-                  return (
-                    <button
-                      key={tag.code}
-                      type="button"
-                      aria-pressed={on}
-                      onClick={() => setDietFilter((prev) => (prev.includes(tag.code) ? prev.filter((c) => c !== tag.code) : [...prev, tag.code]))}
-                      className={`shrink-0 inline-flex items-center gap-1 h-[42px] px-3.5 rounded-full text-[13px] font-semibold whitespace-nowrap border transition active:scale-95 ${
-                        on
-                          ? "bg-emerald-600 border-emerald-600 text-white"
-                          : "bg-white dark:bg-zinc-900 border-slate-200 dark:border-zinc-700 text-slate-600 dark:text-slate-300"
-                      }`}
-                    >
-                      {label}
-                    </button>
-                  );
-                })}
-              </div>
-            )}
+          </div>
+        )}
+
+        {dietFilterOptions.length > 0 && (
+          <div className="max-w-5xl mx-auto px-3 pb-2.5">
+            <div className="flex gap-1.5 overflow-x-auto no-scrollbar">
+              {dietFilterOptions.map((tag) => {
+                const on = dietFilter.includes(tag.code);
+                const label = tag.kind === "allergen"
+                  ? t("dietary.no_tag", "No {{name}}", { name: dietaryTagLabel(t, tag).toLowerCase() })
+                  : dietaryTagLabel(t, tag);
+                return (
+                  <button
+                    key={tag.code}
+                    type="button"
+                    aria-pressed={on}
+                    onClick={() => setDietFilter((prev) => (prev.includes(tag.code) ? prev.filter((c) => c !== tag.code) : [...prev, tag.code]))}
+                    className={`shrink-0 inline-flex items-center h-[42px] px-3.5 rounded-full text-[13px] font-semibold whitespace-nowrap border transition active:scale-95 ${
+                      on
+                        ? "bg-emerald-600 border-emerald-600 text-white"
+                        : "bg-white dark:bg-zinc-900 border-slate-200 dark:border-zinc-700 text-slate-600 dark:text-slate-300"
+                    }`}
+                  >
+                    {label}
+                  </button>
+                );
+              })}
+            </div>
             {hasAllergenFilter && (
               <p className="mt-1.5 text-[11px] leading-snug text-amber-700 dark:text-amber-400">
                 {t("dietary.filter_disclaimer", "Based on the restaurant's labels. Kitchens share equipment, so please tell staff about any allergy.")}
               </p>
             )}
           </div>
+        )}
+      </header>
 
+      {/* 2. TABLE & ORDER STATUS (compact strip) */}
+      {is_qr_order_enabled && (!isTablePinVerified || activeTableOrdersCount > 0) && (
+        <div className="max-w-5xl mx-auto px-3 pt-3 flex gap-2">
+          {!(storeTable && isTablePinVerified) && (
+            <button
+              type="button"
+              onClick={openTableVerificationModal}
+              className="flex-1 min-w-0 min-h-[48px] px-3 rounded-2xl bg-amber-50 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-900 flex items-center gap-2.5 text-left active:scale-[0.99] transition cursor-pointer"
+            >
+              <IconLock size={18} className="text-amber-600 shrink-0" />
+              <span className="flex-1 min-w-0">
+                <span className="block text-[13px] font-bold text-slate-900 dark:text-white truncate">
+                  {storeTable
+                    ? `${t("tables.table", "Table")} ${storeTable.table_title}`
+                    : t("qr_menu.select_table_pin", "Select Table & Enter PIN")}
+                </span>
+                <span className="block text-[11px] text-slate-500 dark:text-slate-400 truncate">
+                  {t("qr_menu.pin_required_hint", "Enter your table PIN to start ordering")}
+                </span>
+              </span>
+              <IconChevronRight size={16} className="text-slate-400 shrink-0" />
+            </button>
+          )}
+          {activeTableOrdersCount > 0 && (
+            <button
+              type="button"
+              onClick={goToOrderTracker}
+              className="flex-1 min-w-0 min-h-[48px] px-3 rounded-2xl bg-sky-50 dark:bg-sky-950/30 border border-sky-200 dark:border-sky-900 flex items-center gap-2.5 text-left active:scale-[0.99] transition cursor-pointer"
+            >
+              <IconReceipt2 size={18} className="text-sky-600 shrink-0" />
+              <span className="flex-1 min-w-0 text-[13px] font-bold text-sky-900 dark:text-sky-200 truncate">
+                {t("qr_menu.track_order", "Active Order / Bill")}
+                <span className="block text-[11px] font-medium text-sky-700/80 dark:text-sky-300/80">
+                  {activeTableOrdersCount} {t("qr_menu.orders", "order(s)")}
+                </span>
+              </span>
+              <IconChevronRight size={16} className="text-sky-400 shrink-0" />
+            </button>
+          )}
+        </div>
+      )}
+
+      {/* 3. CATEGORY RAIL + MENU */}
+      {menuSections.length === 0 ? (
+        <div className="py-24 flex flex-col items-center justify-center text-center text-slate-400 gap-2">
+          <IconMoodEmpty size={44} stroke={1.5} />
+          <p className="text-sm font-semibold">{t("qr_menu.no_items_found", "No matching menu items found.")}</p>
+        </div>
+      ) : (
+        <div className="max-w-5xl mx-auto flex">
           {menuSections.length > 1 && (
-            <div className="max-w-5xl mx-auto">
-              <div ref={chipBarRef} className="flex gap-1 overflow-x-auto no-scrollbar px-2.5 scroll-smooth">
-                {menuSections.map((section) => {
-                  const isActive = activeSectionId === section.id;
-                  return (
-                    <button
-                      key={section.id}
-                      data-section={section.id}
-                      type="button"
-                      onClick={() => scrollToSection(section.id)}
-                      className={`relative h-[44px] px-3 text-sm whitespace-nowrap transition active:scale-95 cursor-pointer ${
+            <nav
+              ref={chipBarRef}
+              style={{ top: headerHeight, height: `calc(100dvh - ${headerHeight}px)` }}
+              className="sticky self-start shrink-0 w-[80px] sm:w-[100px] overflow-y-auto no-scrollbar border-r border-slate-100 dark:border-zinc-800/80 py-3 px-2 flex flex-col gap-2 scroll-smooth"
+              aria-label={t("qr_menu.categories", "Categories")}
+            >
+              {menuSections.map((section) => {
+                const isActive = activeSectionId === section.id;
+                return (
+                  <button
+                    key={section.id}
+                    data-section={section.id}
+                    type="button"
+                    onClick={() => scrollToSection(section.id)}
+                    aria-current={isActive || undefined}
+                    className="group flex flex-col items-center gap-1 py-1 active:scale-95 transition cursor-pointer"
+                  >
+                    {/* Uploaded category photo > emoji > first dish photo > initials */}
+                    <CategoryIconTile
+                      icon={section.icon}
+                      image={section.image || (!section.icon ? section.thumb : null)}
+                      title={section.title}
+                      emojiClassName="text-[28px] sm:text-[32px]"
+                      fallbackClassName={`text-lg ${isActive ? "text-emerald-600" : "text-slate-400"}`}
+                      className={`w-14 h-14 sm:w-16 sm:h-16 rounded-2xl transition ${
                         isActive
-                          ? "font-extrabold text-emerald-700 dark:text-emerald-400"
-                          : "font-semibold text-slate-500 dark:text-slate-400"
+                          ? "ring-2 ring-emerald-500 ring-offset-2 ring-offset-white dark:ring-offset-zinc-950 bg-emerald-50 dark:bg-emerald-950/50"
+                          : "bg-slate-100 dark:bg-zinc-900"
+                      }`}
+                    />
+                    <span
+                      className={`w-full text-center text-[11px] leading-tight line-clamp-2 break-words ${
+                        isActive ? "font-bold text-emerald-700 dark:text-emerald-400" : "font-medium text-slate-500 dark:text-slate-400"
                       }`}
                     >
                       {section.title}
-                      <span
-                        className={`absolute left-3 right-3 bottom-0 h-[3px] rounded-full transition ${
-                          isActive ? "bg-emerald-600" : "bg-transparent"
-                        }`}
-                      />
-                    </button>
-                  );
-                })}
-              </div>
-            </div>
+                    </span>
+                  </button>
+                );
+              })}
+            </nav>
           )}
-        </div>
 
-        {/* 4. MENU CATALOG, GROUPED BY CATEGORY */}
-        <main className="max-w-5xl mx-auto px-4">
-          {menuSections.length === 0 ? (
-            <div className="py-20 flex flex-col items-center justify-center text-center text-slate-400 gap-2">
-              <IconMoodEmpty size={44} stroke={1.5} />
-              <p className="text-sm font-semibold">
-                {t("qr_menu.no_items_found", "No matching menu items found.")}
-              </p>
-            </div>
-          ) : (
-            menuSections.map((section) => (
-              <section key={section.id} id={`menu-section-${section.id}`} className="pt-6">
-                <div className="flex items-baseline gap-2 mb-1 md:mb-3">
-                  <h2 className="text-lg sm:text-xl font-extrabold tracking-tight text-slate-900 dark:text-white">
+          <main className="flex-1 min-w-0 px-3 sm:px-4">
+            {menuSections.map((section) => (
+              <section key={section.id} id={`menu-section-${section.id}`} className="pt-4 pb-2">
+                <div className="flex items-baseline gap-2 mb-2">
+                  <h2 className="text-base sm:text-lg font-bold tracking-tight text-slate-900 dark:text-white">
                     {section.title}
                   </h2>
-                  <span className="text-xs font-semibold text-slate-400">{section.items.length}</span>
+                  <span className="text-xs font-medium text-slate-400">{section.items.length}</span>
                 </div>
-
-                <div className="grid grid-cols-1 md:grid-cols-2 md:gap-4">
-                  {section.items.map((item) => {
-                    const { addons = [], variants = [], id, image, price, title, description } = item;
-                    const hasVariantOrAddon = variants.length > 0 || addons.length > 0;
-                    const simpleQty = !hasVariantOrAddon ? getSimpleItemQuantityInCart(id) : 0;
-                    const isSoldOut = Number(item.is_sold_out) === 1;
-                    const soldOutBadge = (
-                      <span className="inline-flex items-center min-h-[36px] px-3 rounded-full bg-slate-200 dark:bg-zinc-800 text-slate-600 dark:text-slate-300 text-xs font-black uppercase tracking-wide">
-                        {t("qr_menu.sold_out", "Sold out")}
-                      </span>
-                    );
-
-                    return (
-                      <article
-                        key={id}
-                        onClick={() => { if (!isSoldOut) openItemModal(item); }}
-                        aria-disabled={isSoldOut || undefined}
-                        className={`${isSoldOut ? 'opacity-60 cursor-not-allowed ' : ''}py-4 flex gap-4 border-b border-slate-100 dark:border-zinc-800/80 last:border-b-0 md:p-4 md:border md:last:border md:rounded-2xl md:hover:border-emerald-500/40 md:hover:shadow-sm transition cursor-pointer`}
-                      >
-                        <div className="flex-1 min-w-0 flex flex-col">
-                          <h3 className="font-bold text-[15px] sm:text-base leading-snug text-slate-900 dark:text-white line-clamp-2">
-                            {title}
-                          </h3>
-                          {description && (
-                            <p className="mt-1 text-[13px] text-slate-500 dark:text-slate-400 line-clamp-2 leading-relaxed">
-                              {description}
-                            </p>
-                          )}
-                          <DietaryTagBadges tags={item.dietary_tags} variant="chips" className="mt-1.5" />
-                          <div className="mt-auto pt-2.5 flex items-center gap-2 flex-wrap">
-                            <span className="text-base font-extrabold text-slate-900 dark:text-white tabular-nums">
-                              {currency}
-                              {Number(price).toFixed(2)}
-                            </span>
-                            {hasVariantOrAddon && (
-                              <span className="text-[11px] font-semibold text-emerald-700 dark:text-emerald-400 bg-emerald-50 dark:bg-emerald-950/40 px-2 py-0.5 rounded-full">
-                                {t("qr_menu.customisable", "Customizable")}
-                              </span>
-                            )}
-                          </div>
-                          {!image && (
-                            <div className="mt-3 self-end">
-                              {isSoldOut ? soldOutBadge : renderAddControl(item, hasVariantOrAddon, simpleQty)}
-                            </div>
-                          )}
-                        </div>
-
-                        {image && (
-                          <div className="relative shrink-0 w-[112px] h-[112px] sm:w-[128px] sm:h-[128px] mb-3">
-                            <img
-                              src={getImageURL(image)}
-                              alt={title}
-                              className={`w-full h-full object-cover rounded-2xl bg-slate-100 dark:bg-zinc-800${isSoldOut ? ' grayscale' : ''}`}
-                              loading="lazy"
-                            />
-                            <div className="absolute -bottom-3 left-1/2 -translate-x-1/2">
-                              {isSoldOut ? soldOutBadge : renderAddControl(item, hasVariantOrAddon, simpleQty)}
-                            </div>
-                          </div>
-                        )}
-                      </article>
-                    );
-                  })}
+                <div
+                  className={
+                    isGrid
+                      ? "grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-x-3 gap-y-5"
+                      : "flex flex-col"
+                  }
+                >
+                  {section.items.map(renderMenuItem)}
                 </div>
               </section>
-            ))
-          )}
-        </main>
-      </div>
+            ))}
+          </main>
+        </div>
+      )}
 
-      {/* 5. STICKY BOTTOM VIEW CART BAR */}
+      {/* 4. FLOATING VIEW CART PILL */}
       {is_qr_order_enabled && totalCartQuantity > 0 && (
-        <div className="fixed bottom-0 left-0 right-0 z-40 px-3 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] bg-gradient-to-t from-white via-white/95 to-transparent dark:from-zinc-950 dark:via-zinc-950/95">
-          <div className="max-w-5xl mx-auto">
+        <div className="fixed z-40 left-0 right-0 bottom-0 pointer-events-none pb-[max(1rem,env(safe-area-inset-bottom))]">
+          <div className="max-w-5xl mx-auto px-4 flex justify-end">
             <button
               type="button"
               onClick={goToCart}
-              className="w-full min-h-[58px] bg-emerald-600 hover:bg-emerald-700 text-white py-3 pl-3 pr-4 rounded-2xl shadow-xl shadow-emerald-900/25 flex items-center justify-between gap-3 active:scale-[0.98] transition cursor-pointer"
+              className="pointer-events-auto relative h-[54px] pl-5 pr-4 rounded-full bg-emerald-600 hover:bg-emerald-700 text-white shadow-xl shadow-emerald-900/30 flex items-center gap-3 active:scale-95 transition cursor-pointer"
             >
-              <div className="flex items-center gap-3 min-w-0">
-                <span className="w-9 h-9 rounded-xl bg-white text-emerald-700 text-sm font-black flex items-center justify-center tabular-nums">
-                  {totalCartQuantity}
-                </span>
-                <span className="text-base font-extrabold">{t("qr_menu.view_cart", "View Cart")}</span>
-              </div>
-
-              <div className="flex items-center gap-1 text-base font-extrabold tabular-nums">
-                <span>
-                  {currency}
-                  {totalCartPrice.toFixed(2)}
-                </span>
-                <IconChevronRight size={20} stroke={2.5} />
-              </div>
+              <IconShoppingBag size={20} stroke={2.25} />
+              <span className="text-[15px] font-bold">{t("qr_menu.view_cart", "View Cart")}</span>
+              <span className="h-5 w-px bg-white/30" />
+              <span className="text-[15px] font-bold tabular-nums">
+                {currency}
+                {totalCartPrice.toFixed(2)}
+              </span>
+              <span className="absolute -top-1.5 -right-1.5 min-w-[24px] h-6 px-1.5 rounded-full bg-slate-900 dark:bg-white text-white dark:text-slate-900 text-xs font-black flex items-center justify-center tabular-nums ring-2 ring-white dark:ring-zinc-950">
+                {totalCartQuantity}
+              </span>
             </button>
           </div>
         </div>

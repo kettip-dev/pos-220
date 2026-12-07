@@ -17,7 +17,11 @@ import {
   useCategories,
   useStoreSettings,
   changeCategoryVisibilty,
+  uploadCategoryImage,
+  removeCategoryImage,
 } from "../../controllers/settings.controller";
+import imageCompression from "browser-image-compression";
+import { CategoryIconPicker, CategoryIconTile } from "../../components/menu/CategoryIcon";
 import { useMenuItems } from "../../controllers/menu_item.controller";
 import { useKitchenStations } from "../../controllers/kitchen_stations.controller";
 import PrepTimePresets, { isValidPrepInput } from "../../components/kitchen/PrepTimePresets";
@@ -54,6 +58,9 @@ export default function CategoriesPage() {
   const [addTranslations, setAddTranslations] = useState({});
   const [editTranslations, setEditTranslations] = useState({});
   const translationsEnabled = useTranslationsEnabled();
+  const EMPTY_ICON_DRAFT = { icon: "", image: null, file: null, removeImage: false };
+  const [addIconDraft, setAddIconDraft] = useState(EMPTY_ICON_DRAFT);
+  const [editIconDraft, setEditIconDraft] = useState(EMPTY_ICON_DRAFT);
 
   const { APIURL, data: categories, error, isLoading } = useCategories();
   const { data: menuItems } = useMenuItems();
@@ -84,6 +91,23 @@ export default function CategoriesPage() {
 
   const categoryList = Array.isArray(categories) ? categories : [];
 
+  // Uploads a newly picked photo, or removes the stored one, after the category is saved.
+  async function saveIconImage(categoryId, draft) {
+    if (!categoryId) return;
+    if (draft.file) {
+      const compressed = await imageCompression(draft.file, {
+        maxSizeMB: 0.3,
+        maxWidthOrHeight: 256,
+        useWebWorker: true,
+      });
+      const form = new FormData();
+      form.append("image", compressed);
+      await uploadCategoryImage(categoryId, form);
+    } else if (draft.removeImage && draft.image) {
+      await removeCategoryImage(categoryId);
+    }
+  }
+
   async function btnAdd() {
     const title = addTitle.trim();
     if (!title) {
@@ -96,8 +120,15 @@ export default function CategoriesPage() {
     }
     const toastId = toast.loading(t("categories.please_wait"));
     try {
-      const res = await addCategory(title, addStationId || null, translationsEnabled ? addTranslations : undefined, addPrep ? Number(addPrep) : null);
+      const res = await addCategory(title, addStationId || null, translationsEnabled ? addTranslations : undefined, addPrep ? Number(addPrep) : null, addIconDraft.icon.trim());
       if (res.status === 200) {
+        try {
+          await saveIconImage(res.data?.id, addIconDraft);
+        } catch (imageError) {
+          console.error(imageError);
+          toast.error(imageError?.response?.data?.message || t("categories.photo_upload_failed", "Category saved, but the photo could not be uploaded"));
+        }
+        setAddIconDraft(EMPTY_ICON_DRAFT);
         setAddTitle("");
         setAddStationId("");
         setAddPrep("");
@@ -128,8 +159,14 @@ export default function CategoriesPage() {
     }
     const toastId = toast.loading(t("categories.please_wait"));
     try {
-      const res = await updateCategory(id, title, editStationId || null, translationsEnabled ? editTranslations : undefined, editPrep ? Number(editPrep) : null);
+      const res = await updateCategory(id, title, editStationId || null, translationsEnabled ? editTranslations : undefined, editPrep ? Number(editPrep) : null, editIconDraft.icon.trim());
       if (res.status === 200) {
+        try {
+          await saveIconImage(id, editIconDraft);
+        } catch (imageError) {
+          console.error(imageError);
+          toast.error(imageError?.response?.data?.message || t("categories.photo_upload_failed", "Category saved, but the photo could not be uploaded"));
+        }
         setEditCategory(null);
         setEditTitle("");
         setEditStationId("");
@@ -201,6 +238,7 @@ export default function CategoriesPage() {
             setAddTitle("");
             setAddStationId("");
             setAddPrep("");
+            setAddIconDraft(EMPTY_ICON_DRAFT);
             setIsAddOpen(true);
           }}
           className="rounded-xl border border-restro-border-green transition active:scale-95 hover:shadow-md px-3.5 py-2 text-sm flex items-center gap-1.5 text-white bg-restro-green hover:bg-restro-green-button-hover font-semibold shrink-0 min-h-[42px]"
@@ -217,6 +255,7 @@ export default function CategoriesPage() {
             setAddTitle("");
             setAddStationId("");
             setAddPrep("");
+            setAddIconDraft(EMPTY_ICON_DRAFT);
             setIsAddOpen(true);
           }}
           className="group flex flex-col items-center justify-center gap-2 rounded-2xl border-2 border-dashed border-restro-border-green hover:border-restro-green/60 bg-restro-gray hover:bg-restro-button-hover transition-all duration-200 p-6 min-h-[140px] cursor-pointer active:scale-95"
@@ -234,7 +273,6 @@ export default function CategoriesPage() {
           const { id, title, is_enabled, kitchen_station_name, kitchen_station_color, kitchen_station_id, prep_minutes } = cat;
           const count = itemCounts[id] || 0;
           const gradient = CATEGORY_GRADIENTS[index % CATEGORY_GRADIENTS.length];
-          const initials = (title || "").slice(0, 2).toUpperCase();
 
           return (
             <div
@@ -248,9 +286,14 @@ export default function CategoriesPage() {
             >
               {/* Top color band with initials avatar */}
               <div className={clsx("h-16 bg-gradient-to-br flex items-center justify-center", gradient)}>
-                <div className="w-10 h-10 rounded-xl bg-white/20 backdrop-blur-sm flex items-center justify-center text-white font-bold text-base shadow-sm">
-                  {initials}
-                </div>
+                <CategoryIconTile
+                  icon={cat.icon}
+                  image={cat.image}
+                  title={title}
+                  className="w-11 h-11 rounded-xl bg-white/90 dark:bg-white/20 text-white shadow-sm"
+                  emojiClassName="text-2xl"
+                  fallbackClassName="text-base text-gray-700 dark:text-white"
+                />
               </div>
 
               {/* Body */}
@@ -323,6 +366,7 @@ export default function CategoriesPage() {
                     setEditStationId(kitchen_station_id ? String(kitchen_station_id) : "");
                     setEditPrep(prep_minutes ? String(prep_minutes) : "");
                     setEditTranslations(normalizeTranslations(cat.translations));
+                    setEditIconDraft({ icon: cat.icon || "", image: cat.image || null, file: null, removeImage: false });
                   }}
                   className="w-10 h-10 rounded-xl flex items-center justify-center transition active:scale-95 text-restro-text hover:bg-restro-button-hover"
                 >
@@ -348,7 +392,7 @@ export default function CategoriesPage() {
             className="absolute inset-0 bg-black/40 backdrop-blur-sm"
             onClick={() => setIsAddOpen(false)}
           />
-          <div className="relative w-full max-w-sm max-h-[90vh] overflow-y-auto bg-white dark:bg-[#1a1a1a] rounded-2xl shadow-2xl border border-restro-border-green p-6 z-10">
+          <div className="relative w-full max-w-md max-h-[90vh] overflow-y-auto bg-white dark:bg-[#1a1a1a] rounded-2xl shadow-2xl border border-restro-border-green p-6 z-10">
             <div className="flex items-center justify-between mb-4">
               <h3 className="text-lg font-bold text-restro-text">{t("categories.add_new_category")}</h3>
               <button
@@ -371,6 +415,9 @@ export default function CategoriesPage() {
                 className="text-sm w-full rounded-xl px-4 py-2.5 border border-restro-border-green dark:bg-black bg-restro-gray focus:outline-restro-border-green min-h-[42px]"
                 placeholder={t("categories.enter_category_title")}
               />
+            </div>
+            <div className="mb-4">
+              <CategoryIconPicker value={addIconDraft} onChange={setAddIconDraft} title={addTitle} />
             </div>
             <TranslationFields
               className="mb-4"
@@ -436,7 +483,7 @@ export default function CategoriesPage() {
             className="absolute inset-0 bg-black/40 backdrop-blur-sm"
             onClick={() => setEditCategory(null)}
           />
-          <div className="relative w-full max-w-sm max-h-[90vh] overflow-y-auto bg-white dark:bg-[#1a1a1a] rounded-2xl shadow-2xl border border-restro-border-green p-6 z-10">
+          <div className="relative w-full max-w-md max-h-[90vh] overflow-y-auto bg-white dark:bg-[#1a1a1a] rounded-2xl shadow-2xl border border-restro-border-green p-6 z-10">
             <div className="flex items-center justify-between mb-4">
               <h3 className="text-lg font-bold text-restro-text">{t("categories.update_category")}</h3>
               <button
@@ -459,6 +506,9 @@ export default function CategoriesPage() {
                 className="text-sm w-full rounded-xl px-4 py-2.5 border border-restro-border-green dark:bg-black bg-restro-gray focus:outline-restro-border-green min-h-[42px]"
                 placeholder={t("categories.enter_category_title")}
               />
+            </div>
+            <div className="mb-4">
+              <CategoryIconPicker value={editIconDraft} onChange={setEditIconDraft} title={editTitle} />
             </div>
             <TranslationFields
               className="mb-4"
