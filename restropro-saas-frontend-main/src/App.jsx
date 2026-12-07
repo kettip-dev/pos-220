@@ -9,6 +9,7 @@ import DashboardLayout from "./views/DashboardLayout";
 import DashboardPage from "./views/DashboardPage";
 import POSPage from "./views/POSPage";
 import OrdersPage from "./views/OrdersPage";
+import OnlineOrdersPage from "./views/OnlineOrdersPage";
 import KitchenPage from "./views/KitchenPage";
 import ReservationPage from "./views/ReservationPage";
 import WaitlistPage from "./views/WaitlistPage";
@@ -33,6 +34,7 @@ import PmsSettingsPage from "./views/SettingsViews/PmsSettingsPage";
 import TelegramSettingsPage from "./views/SettingsViews/TelegramSettingsPage";
 import SmsSettingsPage from "./views/SettingsViews/SmsSettingsPage";
 import DeliveryAppsSettingsPage from "./views/SettingsViews/DeliveryAppsSettingsPage";
+import OnlineOrderingSettingsPage from "./views/SettingsViews/OnlineOrderingSettingsPage";
 import StaffAlertsSettingsPage from "./views/SettingsViews/StaffAlertsSettingsPage";
 import TablesSettingsPage from "./views/SettingsViews/TableSettingsPage";
 import TablesPage from "./views/TablesPage";
@@ -223,6 +225,20 @@ export default function App() {
                   ]}
                 >
                   <OrdersPage />
+                </ScopeProtectedRoute>
+              }
+            />
+            <Route
+              path="online-orders"
+              element={
+                <ScopeProtectedRoute
+                  scopes={[
+                    SCOPES.POS,
+                    SCOPES.ORDERS,
+                    SCOPES.UPDATE_ORDER,
+                  ]}
+                >
+                  <RequiresSingleBusiness><OnlineOrdersPage /></RequiresSingleBusiness>
                 </ScopeProtectedRoute>
               }
             />
@@ -515,6 +531,7 @@ export default function App() {
               <Route path="telegram" element={<RequiresSingleBusiness><TelegramSettingsPage /></RequiresSingleBusiness>} />
               <Route path="sms" element={<RequiresSingleBusiness><SmsSettingsPage /></RequiresSingleBusiness>} />
               <Route path="delivery-apps" element={<RequiresSingleBusiness><DeliveryAppsSettingsPage /></RequiresSingleBusiness>} />
+              <Route path="online-ordering" element={<RequiresSingleBusiness><OnlineOrderingSettingsPage /></RequiresSingleBusiness>} />
               <Route path="staff-alerts" element={<RequiresSingleBusiness><StaffAlertsSettingsPage /></RequiresSingleBusiness>} />
               <Route path="hotel-pms" element={<RequiresSingleBusiness><PmsSettingsPage /></RequiresSingleBusiness>} />
               <Route path="thermal-printers" element={<RequiresSingleBusiness><ThermalPrintersPage /></RequiresSingleBusiness>} />

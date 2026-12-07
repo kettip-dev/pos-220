@@ -8,6 +8,7 @@ const {
   addKitchenDelayDB,
 } = require("../services/kitchen.service");
 const { notifyOrderReady } = require("../services/notification.service");
+const { syncOnlineOrderFromKitchenUpdate } = require("../services/online_ordering.service");
 
 const ALLOWED_ITEM_STATUSES = ["created", "preparing", "completed", "cancelled", "delivered"];
 
@@ -27,6 +28,13 @@ const emitToTenant = (req, event, payload) => {
 // also fire `ready_for_pickup` which the waiter app listens for specifically.
 const broadcastItemStatusChange = (req, status, payload) => {
   emitToTenant(req, "order_update", { source: "kitchen", ...payload });
+  // Keep linked mobile pickup/delivery orders synchronized with KDS status
+  if (status === "preparing" || status === "completed") {
+    syncOnlineOrderFromKitchenUpdate(req.app.get("io"), req.user.tenant_id, {
+      ...payload,
+      status,
+    });
+  }
   if (status === "completed") {
     emitToTenant(req, "ready_for_pickup", { source: "kitchen", ...payload });
     // Push ORDER_READY to the assigned waiter's devices. Fire-and-forget:

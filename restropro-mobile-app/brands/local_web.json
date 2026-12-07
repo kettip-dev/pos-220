@@ -1,0 +1,7 @@
+{
+  "APP_NAME": "Starbucks BKK",
+  "API_BASE_URL": "http://localhost:3000",
+  "STORE_CODE": "D330JN8oyuMuw_Q5dbTuk",
+  "PRIMARY_COLOR": "#00704A",
+  "GOOGLE_MAPS_API_KEY": ""
+}

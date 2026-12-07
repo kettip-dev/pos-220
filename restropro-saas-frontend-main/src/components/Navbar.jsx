@@ -65,9 +65,16 @@ export const getNavGroups = (t, options = {}) => {
     scopes: [
       SCOPES.INVOICES,
       SCOPES.VIEW_INVOICE_AUDIT_LOG,
+      SCOPES.POS,
+      SCOPES.ORDERS,
     ],
     features: [PLAN_FEATURES.INVOICES],
     items: [
+      {
+        text: t("navbar.online_orders", "Mobile Pickup & Delivery"),
+        path: "/dashboard/online-orders",
+        scopes: [SCOPES.POS, SCOPES.ORDERS, SCOPES.UPDATE_ORDER],
+      },
       {
         text: t("navbar.invoices", "Invoices & Receipts"),
         path: "/dashboard/invoices",

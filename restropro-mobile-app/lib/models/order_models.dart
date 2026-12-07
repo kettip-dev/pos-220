@@ -1,0 +1,212 @@
+class CustomerProfile {
+  final String phone;
+  final String name;
+  final String? email;
+
+  CustomerProfile({required this.phone, required this.name, this.email});
+
+  factory CustomerProfile.fromJson(Map<String, dynamic> json) => CustomerProfile(
+        phone: (json['phone'] ?? '').toString(),
+        name: (json['name'] ?? 'Guest').toString(),
+        email: json['email']?.toString(),
+      );
+}
+
+class CustomerAddress {
+  final int? id;
+  final String label;
+  final String addressText;
+  final String? landmarkNote;
+  final double lat;
+  final double lng;
+  final bool isDefault;
+
+  CustomerAddress({
+    this.id,
+    required this.label,
+    required this.addressText,
+    this.landmarkNote,
+    required this.lat,
+    required this.lng,
+    this.isDefault = false,
+  });
+
+  factory CustomerAddress.fromJson(Map<String, dynamic> json) => CustomerAddress(
+        id: (json['id'] as num?)?.toInt(),
+        label: (json['label'] ?? 'Home').toString(),
+        addressText: (json['address_text'] ?? '').toString(),
+        landmarkNote: json['landmark_note']?.toString(),
+        lat: (json['lat'] as num?)?.toDouble() ?? 0,
+        lng: (json['lng'] as num?)?.toDouble() ?? 0,
+        isDefault: json['is_default'] == true,
+      );
+
+  Map<String, dynamic> toJson() => {
+        'label': label,
+        'address_text': addressText,
+        'landmark_note': landmarkNote,
+        'lat': lat,
+        'lng': lng,
+        'is_default': isDefault,
+      };
+}
+
+class PaymentSession {
+  final String provider;
+  final String mode;
+  final String providerRef;
+  final double amount;
+  final String currency;
+  final String? qrString;
+  final String? qrImage;
+  final String? abapayDeeplink;
+  final String? checkoutUrl;
+  final String? expiresAt;
+  final bool canSimulateConfirm;
+
+  PaymentSession({
+    required this.provider,
+    required this.mode,
+    required this.providerRef,
+    required this.amount,
+    required this.currency,
+    this.qrString,
+    this.qrImage,
+    this.abapayDeeplink,
+    this.checkoutUrl,
+    this.expiresAt,
+    this.canSimulateConfirm = false,
+  });
+
+  factory PaymentSession.fromJson(Map<String, dynamic> json) => PaymentSession(
+        provider: (json['provider'] ?? 'aba_payway').toString(),
+        mode: (json['mode'] ?? 'sandbox_simulated').toString(),
+        providerRef: (json['providerRef'] ?? '').toString(),
+        amount: (json['amount'] as num?)?.toDouble() ?? 0,
+        currency: (json['currency'] ?? 'USD').toString(),
+        qrString: json['qrString']?.toString(),
+        qrImage: json['qrImage']?.toString(),
+        abapayDeeplink: json['abapayDeeplink']?.toString(),
+        checkoutUrl: json['checkoutUrl']?.toString(),
+        expiresAt: json['expiresAt']?.toString(),
+        canSimulateConfirm: json['canSimulateConfirm'] == true,
+      );
+}
+
+class OnlineOrderItem {
+  final int id;
+  final String itemTitle;
+  final String? variantTitle;
+  final double unitPrice;
+  final int quantity;
+  final double lineTotal;
+  final List<String> addonTitles;
+  final String? notes;
+
+  OnlineOrderItem({
+    required this.id,
+    required this.itemTitle,
+    this.variantTitle,
+    required this.unitPrice,
+    required this.quantity,
+    required this.lineTotal,
+    this.addonTitles = const [],
+    this.notes,
+  });
+
+  factory OnlineOrderItem.fromJson(Map<String, dynamic> json) => OnlineOrderItem(
+        id: (json['id'] as num?)?.toInt() ?? 0,
+        itemTitle: (json['item_title'] ?? '').toString(),
+        variantTitle: json['variant_title']?.toString(),
+        unitPrice: (json['unit_price'] as num?)?.toDouble() ?? 0,
+        quantity: (json['quantity'] as num?)?.toInt() ?? 1,
+        lineTotal: (json['line_total'] as num?)?.toDouble() ?? 0,
+        addonTitles: ((json['addons'] as List?) ?? [])
+            .map((a) => a is Map ? (a['title'] ?? '').toString() : a.toString())
+            .where((t) => t.isNotEmpty)
+            .toList(),
+        notes: json['notes']?.toString(),
+      );
+}
+
+class OnlineOrder {
+  final int id;
+  final String orderNumber;
+  final String fulfillmentType; // pickup | delivery
+  final String scheduleType; // asap | scheduled
+  final DateTime? scheduledFor;
+  final String status;
+  final int? etaMinutes;
+  final String? driverName;
+  final String? driverPhone;
+  final CustomerAddress? deliveryAddress;
+  final double? distanceKm;
+  final double deliveryFee;
+  final double subtotal;
+  final double taxTotal;
+  final double grandTotal;
+  final String paymentMethod;
+  final String paymentStatus;
+  final String? rejectionReason;
+  final DateTime? createdAt;
+  final List<OnlineOrderItem> items;
+  final PaymentSession? paymentPayload;
+
+  OnlineOrder({
+    required this.id,
+    required this.orderNumber,
+    required this.fulfillmentType,
+    required this.scheduleType,
+    this.scheduledFor,
+    required this.status,
+    this.etaMinutes,
+    this.driverName,
+    this.driverPhone,
+    this.deliveryAddress,
+    this.distanceKm,
+    required this.deliveryFee,
+    required this.subtotal,
+    required this.taxTotal,
+    required this.grandTotal,
+    required this.paymentMethod,
+    required this.paymentStatus,
+    this.rejectionReason,
+    this.createdAt,
+    required this.items,
+    this.paymentPayload,
+  });
+
+  factory OnlineOrder.fromJson(Map<String, dynamic> json) => OnlineOrder(
+        id: (json['id'] as num?)?.toInt() ?? 0,
+        orderNumber: (json['order_number'] ?? '').toString(),
+        fulfillmentType: (json['fulfillment_type'] ?? 'pickup').toString(),
+        scheduleType: (json['schedule_type'] ?? 'asap').toString(),
+        scheduledFor: json['scheduled_for'] != null
+            ? DateTime.tryParse(json['scheduled_for'].toString())
+            : null,
+        status: (json['status'] ?? 'pending_approval').toString(),
+        etaMinutes: (json['eta_minutes'] as num?)?.toInt(),
+        driverName: json['driver_name']?.toString(),
+        driverPhone: json['driver_phone']?.toString(),
+        deliveryAddress: json['delivery_address'] is Map<String, dynamic>
+            ? CustomerAddress.fromJson(json['delivery_address'] as Map<String, dynamic>)
+            : null,
+        distanceKm: (json['distance_km'] as num?)?.toDouble(),
+        deliveryFee: (json['delivery_fee'] as num?)?.toDouble() ?? 0,
+        subtotal: (json['subtotal'] as num?)?.toDouble() ?? 0,
+        taxTotal: (json['tax_total'] as num?)?.toDouble() ?? 0,
+        grandTotal: (json['grand_total'] as num?)?.toDouble() ?? 0,
+        paymentMethod: (json['payment_method'] ?? 'cod').toString(),
+        paymentStatus: (json['payment_status'] ?? 'unpaid').toString(),
+        rejectionReason: json['rejection_reason']?.toString(),
+        createdAt: json['created_at'] != null
+            ? DateTime.tryParse(json['created_at'].toString())
+            : null,
+        items: ((json['items'] as List?) ?? [])
+            .map((e) => OnlineOrderItem.fromJson(e as Map<String, dynamic>))
+            .toList(),
+        paymentPayload: json['payment_payload'] is Map<String, dynamic>
+            ? PaymentSession.fromJson(json['payment_payload'] as Map<String, dynamic>)
+            : null,
+      );
+}

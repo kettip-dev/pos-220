@@ -53,6 +53,8 @@ const deliveryPlatformRoutes = require("./routes/delivery_platform.routes");
 const staffAlertsRoutes = require("./routes/staff_alerts.routes");
 const expensesRoutes = require("./routes/expenses.routes");
 const networkRoutes = require("./routes/network.routes");
+const mobileOrderingRoutes = require("./routes/mobile_ordering.routes");
+const onlineOrdersPosRoutes = require("./routes/online_orders_pos.routes");
 // routes import
 
 
@@ -201,6 +203,8 @@ app.use("/api/v1/customer-groups", customerGroupsRoutes);
 app.use("/api/v1/profile", profileRoutes);
 app.use("/api/v1/register", registerRoutes);
 app.use("/api/v1/pms", pmsRoutes);
+app.use("/api/v1/mobile", mobileOrderingRoutes);
+app.use("/api/v1/online-orders", onlineOrdersPosRoutes);
 // routes
 
 app.get("/", (req, res)=>{

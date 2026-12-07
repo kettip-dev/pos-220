@@ -10,6 +10,7 @@ const { createServer } = require("http");
 const { Server } = require("socket.io");
 const { CONFIG } = require("./src/config");
 const { getTenantIdFromQRCode } = require("./src/services/settings.service");
+const { verifyCustomerToken } = require("./src/middlewares/mobile_auth.middleware");
 const { startDayEndReconciliationScheduler } = require("./src/schedulers/day_end_reconciliation.scheduler");
 const { attachPrintAgentNamespace } = require("./src/services/print_agent.service");
 const { flushAgentQueue, startPrintJobMaintenance } = require("./src/services/print_job.service");
@@ -62,6 +63,26 @@ io.on("connection", (socket)=>{
             }
         } catch (error) {
             console.error("[socket] join_qrmenu_backend error:", error);
+        }
+    });
+
+    // White-label customer mobile app: join tenant-scoped live order tracking room
+    socket.on("join_customer_online_orders", (payload = {}, ack) => {
+        try {
+            const { token, onlineOrderId } = payload || {};
+            if (!token) {
+                if (typeof ack === "function") ack({ ok: false, error: "Token required" });
+                return;
+            }
+            const decoded = verifyCustomerToken(token);
+            const phoneRoom = `customer:${decoded.tenant_id}:phone:${decoded.phone}`;
+            socket.join(phoneRoom);
+            if (onlineOrderId) {
+                socket.join(`customer:${decoded.tenant_id}:order:${Number(onlineOrderId)}`);
+            }
+            if (typeof ack === "function") ack({ ok: true, room: phoneRoom });
+        } catch (error) {
+            if (typeof ack === "function") ack({ ok: false, error: "Invalid token" });
         }
     });
 

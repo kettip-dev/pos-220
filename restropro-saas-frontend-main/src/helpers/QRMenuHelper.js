@@ -1,11 +1,27 @@
 import QRCode from "qrcode";
 import { FRONTEND_DOMAIN } from "../config/config";
 
-// FRONTEND_DOMAIN may be a comma-separated list (used for CORS on the backend).
-// Extract only the first entry to build valid QR menu URLs.
+// A host customers' phones can reach from the internet: a real domain,
+// not localhost, a bare IP, a .local name or a Tailscale (.ts.net) name.
+const isPublicHost = (hostname = "") => {
+  const h = hostname.toLowerCase();
+  if (!h || !h.includes(".")) return false;
+  if (h === "localhost" || h.endsWith(".localhost") || h.endsWith(".local")) return false;
+  if (h.endsWith(".ts.net")) return false;
+  if (/^\d{1,3}(\.\d{1,3}){3}$/.test(h) || h.includes(":")) return false;
+  return true;
+};
+
+// QR links use the domain staff are currently on (so a store served from
+// restro-pos.klebjeb.cloud prints klebjeb QR codes, not the build-time
+// primary domain). On a LAN IP / localhost / Tailscale address, fall back to
+// the configured primary domain (VITE_FRONTEND_DOMAIN, first entry).
 const getBaseUrl = () => {
+  if (typeof window !== "undefined" && window.location?.origin && isPublicHost(window.location.hostname)) {
+    return window.location.origin;
+  }
   const configured = FRONTEND_DOMAIN?.split(",")[0]?.trim();
-  if (configured) return configured;
+  if (configured) return configured.replace(/\/+$/, "");
   if (typeof window !== "undefined" && window.location?.origin) {
     return window.location.origin;
   }

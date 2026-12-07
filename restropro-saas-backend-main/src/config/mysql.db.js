@@ -36,8 +36,9 @@ const { ensureDeliveryPlatformsSchema } = require("../utils/deliveryPlatformsMig
 const { ensureStaffAlertsSchema } = require("../utils/staffAlertsMigration");
 const { ensureExpensesSchema } = require("../utils/expensesMigration");
 const { ensureCategoryIconSchema } = require("../utils/categoryIconMigration");
+const { ensureOnlineOrderingSchema } = require("../utils/onlineOrderingMigration");
 
-const dbBaseUrl = CONFIG.DATABASE_URL || "";
+const dbBaseUrl = CONFIG.DATABASE_URL || "mysql://restro:restropass@localhost:3306/restropro_saas";
 const hasParams = dbBaseUrl.includes("?");
 const tzParam = dbBaseUrl.includes("timezone=") ? "" : `${hasParams ? "&" : "?"}timezone=%2B07:00`;
 const fullDbUrl = `${dbBaseUrl}${tzParam}${dbBaseUrl.includes("?") || tzParam ? "&" : "?"}ssl={"rejectUnauthorized":false}&multipleStatements=true&dateStrings=false&waitForConnections=true&connectionLimit=99&enableKeepAlive=true&keepAliveInitialDelay=10000`;
@@ -95,6 +96,7 @@ const MIGRATIONS = [
   ["staff alerts", ensureStaffAlertsSchema],
   ["expenses", ensureExpensesSchema],
   ["category icons", ensureCategoryIconSchema],
+  ["online ordering", ensureOnlineOrderingSchema],
 ];
 
 exports.schemaReady = (async () => {

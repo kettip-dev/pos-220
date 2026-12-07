@@ -7,6 +7,7 @@ import {
   IconBrandTelegram,
   IconMessage2,
   IconTruckDelivery,
+  IconDeviceMobile,
   IconShieldExclamation,
   IconBed,
   IconChefHat,
@@ -130,6 +131,17 @@ export default function SettingsHomePage() {
       path: "/dashboard/settings/sms",
       category: t("settings.cat_general_operations", "General & Operations"),
       icon: <IconMessage2 stroke={iconStroke} className="w-6 h-6 text-[#59A352]" />,
+    },
+    {
+      id: "online-ordering",
+      title: t("settings.online_ordering", "Mobile App Ordering"),
+      description: t(
+        "settings.desc_online_ordering",
+        "Configure white-label Flutter app pickup & delivery, distance fee tiers, operating hours, and ABA PayWay / COD."
+      ),
+      path: "/dashboard/settings/online-ordering",
+      category: t("settings.cat_general_operations", "General & Operations"),
+      icon: <IconDeviceMobile stroke={iconStroke} className="w-6 h-6 text-rose-500" />,
     },
     {
       id: "hotel-pms",
