@@ -123,7 +123,7 @@ services:
         VITE_BACKEND: /api/v1
         VITE_BACKEND_SOCKET_IO: ""
         VITE_BACKEND_IMAGES_BASE_URL: ""
-        VITE_FRONTEND_DOMAIN: ${PRIMARY_FRONTEND_DOMAIN:-https://pos.allkh.app}
+        VITE_FRONTEND_DOMAIN: ${PRIMARY_FRONTEND_DOMAIN:-https://restro-pos.klebjeb.cloud}
         VITE_STRIPE_PRODUCT_SUBSCRIPTION_KEY: ${STRIPE_PRODUCT_SUBSCRIPTION_KEY:-price_1POsjYSCWiCS3BoQN2lnBMTz}
     container_name: restropro_frontend
     restart: always
