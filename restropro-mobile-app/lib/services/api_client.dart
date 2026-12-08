@@ -197,6 +197,15 @@ class MobileApiClient {
     }
   }
 
+  Future<LoyaltyInfo> fetchLoyalty() async {
+    try {
+      final res = await _dio.get('/loyalty');
+      return LoyaltyInfo.fromJson((res.data['loyalty'] as Map).cast<String, dynamic>());
+    } catch (e) {
+      throw Exception(_extractError(e));
+    }
+  }
+
   Future<OnlineOrder> fetchOrderDetail(int orderId) async {
     try {
       final res = await _dio.get('/orders/$orderId');

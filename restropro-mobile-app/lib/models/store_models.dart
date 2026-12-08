@@ -50,6 +50,7 @@ class StoreInfo {
   final String currency;
   final double exchangeRateUsdToKhr;
   final String brandPrimaryColor;
+  final String? bannerUrl;
   final double? storeLat;
   final double? storeLng;
 
@@ -63,6 +64,7 @@ class StoreInfo {
     required this.currency,
     required this.exchangeRateUsdToKhr,
     required this.brandPrimaryColor,
+    this.bannerUrl,
     required this.storeLat,
     required this.storeLng,
   });
@@ -77,6 +79,9 @@ class StoreInfo {
         currency: (json['currency'] ?? 'USD').toString(),
         exchangeRateUsdToKhr: (json['exchange_rate_usd_to_khr'] as num?)?.toDouble() ?? 4100,
         brandPrimaryColor: (json['brand_primary_color'] ?? '#E11D48').toString(),
+        bannerUrl: (json['brand_banner_url']?.toString().trim().isEmpty ?? true)
+            ? null
+            : json['brand_banner_url'].toString(),
         storeLat: (json['store_lat'] as num?)?.toDouble(),
         storeLng: (json['store_lng'] as num?)?.toDouble(),
       );
@@ -186,12 +191,53 @@ class MenuCategory {
   final int id;
   final String title;
 
-  MenuCategory({required this.id, required this.title});
+  /// Emoji icon set in POS Settings → Categories (optional).
+  final String? icon;
 
-  factory MenuCategory.fromJson(Map<String, dynamic> json) => MenuCategory(
-        id: (json['id'] as num?)?.toInt() ?? 0,
-        title: (json['title'] ?? '').toString(),
+  /// Uploaded category photo path (optional).
+  final String? image;
+
+  MenuCategory({required this.id, required this.title, this.icon, this.image});
+
+  factory MenuCategory.fromJson(Map<String, dynamic> json) {
+    String? clean(dynamic v) {
+      final s = v?.toString().trim();
+      return (s == null || s.isEmpty) ? null : s;
+    }
+
+    return MenuCategory(
+      id: (json['id'] as num?)?.toInt() ?? 0,
+      title: (json['title'] ?? '').toString(),
+      icon: clean(json['icon']),
+      image: clean(json['image']),
+    );
+  }
+}
+
+class LoyaltyInfo {
+  final bool enabled;
+  final int pointsBalance;
+  final String membershipTier;
+  final double dollarValuePerPoint;
+  final int minPointsToRedeem;
+
+  LoyaltyInfo({
+    required this.enabled,
+    required this.pointsBalance,
+    required this.membershipTier,
+    required this.dollarValuePerPoint,
+    required this.minPointsToRedeem,
+  });
+
+  factory LoyaltyInfo.fromJson(Map<String, dynamic> json) => LoyaltyInfo(
+        enabled: json['enabled'] == true,
+        pointsBalance: (json['points_balance'] as num?)?.toInt() ?? 0,
+        membershipTier: (json['membership_tier'] ?? 'Standard').toString(),
+        dollarValuePerPoint: (json['dollar_value_per_point'] as num?)?.toDouble() ?? 0,
+        minPointsToRedeem: (json['min_points_to_redeem'] as num?)?.toInt() ?? 0,
       );
+
+  double get redeemableValue => pointsBalance * dollarValuePerPoint;
 }
 
 class MenuItemModel {

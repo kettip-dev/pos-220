@@ -216,3 +216,10 @@ final customerOrdersProvider = FutureProvider<List<OnlineOrder>>((ref) async {
   if (!auth.isLoggedIn) return const [];
   return ref.watch(apiClientProvider).fetchOrders();
 });
+
+/// Loyalty points for the signed-in customer; null when signed out.
+final customerLoyaltyProvider = FutureProvider<LoyaltyInfo?>((ref) async {
+  final auth = ref.watch(authProvider);
+  if (!auth.isLoggedIn) return null;
+  return ref.watch(apiClientProvider).fetchLoyalty();
+});

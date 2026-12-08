@@ -1,12 +1,22 @@
-import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import '../models/store_models.dart';
 import '../providers/app_providers.dart';
+import '../services/prefs.dart';
+import '../theme/app_theme.dart';
+import '../widgets/common.dart';
+import 'home_screen.dart' show StoreLoadError;
 import 'item_detail_sheet.dart';
-import 'otp_login_sheet.dart';
 
+class _Section {
+  final MenuCategory category;
+  final List<MenuItemModel> items;
+  final GlobalKey key = GlobalKey();
+  _Section(this.category, this.items);
+}
+
+/// Menu with a sticky category rail (scroll-spy) and grid / list layouts.
 class MenuScreen extends ConsumerStatefulWidget {
   const MenuScreen({super.key});
 
@@ -15,398 +25,381 @@ class MenuScreen extends ConsumerStatefulWidget {
 }
 
 class _MenuScreenState extends ConsumerState<MenuScreen> {
-  int? _selectedCategoryId;
-  String _searchQuery = '';
+  final _scroll = ScrollController();
+  final _railScroll = ScrollController();
+  final _listKey = GlobalKey();
+  bool _grid = true;
+  bool _searching = false;
+  String _query = '';
+  int _active = 0;
+  bool _jumping = false;
+  List<_Section> _sections = const [];
+
+  @override
+  void initState() {
+    super.initState();
+    AppPrefs.menuGrid().then((g) {
+      if (mounted) setState(() => _grid = g);
+    });
+    _scroll.addListener(_onScroll);
+  }
+
+  @override
+  void dispose() {
+    _scroll.dispose();
+    _railScroll.dispose();
+    super.dispose();
+  }
+
+  List<_Section> _buildSections(StoreInitResponse data) {
+    final q = _query.trim().toLowerCase();
+    final byCat = <int, List<MenuItemModel>>{};
+    for (final item in data.menuItems) {
+      if (q.isNotEmpty &&
+          !item.title.toLowerCase().contains(q) &&
+          !item.description.toLowerCase().contains(q)) {
+        continue;
+      }
+      byCat.putIfAbsent(item.categoryId ?? -1, () => []).add(item);
+    }
+    final sections = <_Section>[
+      for (final c in data.categories)
+        if (byCat[c.id]?.isNotEmpty ?? false) _Section(c, byCat[c.id]!),
+    ];
+    final known = data.categories.map((c) => c.id).toSet();
+    final others = byCat.entries.where((e) => !known.contains(e.key)).expand((e) => e.value).toList();
+    if (others.isNotEmpty) sections.add(_Section(MenuCategory(id: -1, title: 'Other'), others));
+    return sections;
+  }
+
+  /// Highlight the section whose header has scrolled past the top edge.
+  void _onScroll() {
+    if (_jumping || _sections.isEmpty) return;
+    final listBox = _listKey.currentContext?.findRenderObject() as RenderBox?;
+    if (listBox == null) return;
+    final top = listBox.localToGlobal(Offset.zero).dy + 8;
+    var current = 0;
+    for (var i = 0; i < _sections.length; i++) {
+      final box = _sections[i].key.currentContext?.findRenderObject() as RenderBox?;
+      if (box == null) continue;
+      if (box.localToGlobal(Offset.zero).dy <= top) current = i;
+    }
+    if (_scroll.position.pixels >= _scroll.position.maxScrollExtent - 4) current = _sections.length - 1;
+    if (current != _active) {
+      setState(() => _active = current);
+      _revealRailTile(current);
+    }
+  }
+
+  void _revealRailTile(int i) {
+    if (!_railScroll.hasClients) return;
+    const tile = _CategoryRail.tileExtent;
+    final target = (i * tile - _railScroll.position.viewportDimension / 2 + tile / 2)
+        .clamp(0.0, _railScroll.position.maxScrollExtent);
+    _railScroll.animateTo(target, duration: const Duration(milliseconds: 250), curve: Curves.easeOut);
+  }
+
+  Future<void> _jumpTo(int i) async {
+    final ctx = _sections[i].key.currentContext;
+    if (ctx == null) return;
+    setState(() => _active = i);
+    _jumping = true;
+    await Scrollable.ensureVisible(ctx, duration: const Duration(milliseconds: 380), curve: Curves.easeOutCubic);
+    _jumping = false;
+  }
+
+  void _toggleLayout() {
+    setState(() => _grid = !_grid);
+    AppPrefs.setMenuGrid(_grid);
+  }
 
   @override
   Widget build(BuildContext context) {
     final storeAsync = ref.watch(storeInitProvider);
-    final cart = ref.watch(cartProvider);
-    final auth = ref.watch(authProvider);
-    final primary = Theme.of(context).colorScheme.primary;
-
     return storeAsync.when(
-      loading: () => const Scaffold(
-        body: Center(child: CircularProgressIndicator()),
-      ),
+      loading: () => const Scaffold(body: Center(child: CircularProgressIndicator())),
       error: (err, _) => Scaffold(
-        body: Center(
-          child: Padding(
-            padding: const EdgeInsets.all(24),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                const Icon(Icons.wifi_off_rounded, size: 52, color: Colors.grey),
-                const SizedBox(height: 12),
-                Text(
-                  'Could not load restaurant menu',
-                  style: Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.bold),
-                ),
-                const SizedBox(height: 6),
-                Text(err.toString(), textAlign: TextAlign.center, style: const TextStyle(color: Colors.grey)),
-                const SizedBox(height: 16),
-                FilledButton.icon(
-                  onPressed: () => ref.invalidate(storeInitProvider),
-                  icon: const Icon(Icons.refresh),
-                  label: const Text('Retry'),
-                ),
-              ],
-            ),
-          ),
-        ),
+        body: StoreLoadError(message: err.toString(), onRetry: () => ref.invalidate(storeInitProvider)),
       ),
       data: (data) {
-        final store = data.store;
+        _sections = _buildSections(data);
+        if (_active >= _sections.length) _active = 0;
+        // Re-sync the rail highlight after layout changes (grid/list, search).
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (mounted) _onScroll();
+        });
+        final cart = ref.watch(cartProvider);
         final ordering = data.ordering;
-
-        final filteredItems = data.menuItems.where((item) {
-          final matchesCat = _selectedCategoryId == null || item.categoryId == _selectedCategoryId;
-          final matchesSearch = _searchQuery.trim().isEmpty ||
-              item.title.toLowerCase().contains(_searchQuery.toLowerCase()) ||
-              item.description.toLowerCase().contains(_searchQuery.toLowerCase());
-          return matchesCat && matchesSearch;
-        }).toList();
 
         return Scaffold(
           appBar: AppBar(
-            title: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(store.name, style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 18)),
-                if (store.address.isNotEmpty)
-                  Text(
-                    store.address,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(fontSize: 12, color: Colors.grey),
-                  ),
-              ],
-            ),
+            leading: Navigator.of(context).canPop()
+                ? Padding(
+                    padding: const EdgeInsets.all(6),
+                    child: IconButton.filledTonal(
+                      style: IconButton.styleFrom(backgroundColor: AppTheme.surface),
+                      icon: const Icon(Icons.chevron_left_rounded),
+                      onPressed: () => context.pop(),
+                    ),
+                  )
+                : null,
+            title: _searching
+                ? TextField(
+                    autofocus: true,
+                    onChanged: (v) => setState(() {
+                      _query = v;
+                      _active = 0;
+                    }),
+                    decoration: const InputDecoration(
+                      hintText: 'Search menu',
+                      border: InputBorder.none,
+                    ),
+                  )
+                : _FulfillmentTitle(fulfillment: cart.fulfillmentType),
             actions: [
               IconButton(
-                tooltip: 'My Orders',
-                icon: const Icon(Icons.receipt_long_rounded),
-                onPressed: () async {
-                  if (!auth.isLoggedIn) {
-                    final ok = await showOtpLoginSheet(context);
-                    if (ok != true || !context.mounted) return;
-                  }
-                  if (context.mounted) context.push('/orders');
-                },
+                tooltip: _searching ? 'Close search' : 'Search',
+                icon: Icon(_searching ? Icons.close_rounded : Icons.search_rounded),
+                onPressed: () => setState(() {
+                  _searching = !_searching;
+                  if (!_searching) _query = '';
+                }),
               ),
-              IconButton(
-                tooltip: auth.isLoggedIn ? auth.customer!.name : 'Sign In',
-                icon: Icon(auth.isLoggedIn ? Icons.verified_user_rounded : Icons.person_outline_rounded),
-                onPressed: () async {
-                  if (!auth.isLoggedIn) {
-                    await showOtpLoginSheet(context);
-                  } else {
-                    _showAccountSheet(context);
-                  }
-                },
+              _LayoutToggle(grid: _grid, onToggle: _toggleLayout),
+              const SizedBox(width: 8),
+            ],
+            bottom: const PreferredSize(
+              preferredSize: Size.fromHeight(1),
+              child: Divider(height: 1, color: AppTheme.line),
+            ),
+          ),
+          body: Column(
+            children: [
+              if (ordering.closedMessage != null)
+                Container(
+                  width: double.infinity,
+                  color: ordering.isPaused ? Colors.amber.shade50 : Colors.red.shade50,
+                  padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 9),
+                  child: Text(
+                    ordering.closedMessage!,
+                    style: TextStyle(
+                      fontSize: 12.5,
+                      fontWeight: FontWeight.w600,
+                      color: ordering.isPaused ? Colors.amber.shade900 : Colors.red.shade700,
+                    ),
+                  ),
+                ),
+              Expanded(
+                child: _sections.isEmpty
+                    ? const Center(child: Text('No menu items found', style: TextStyle(color: AppTheme.muted)))
+                    : Row(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          _CategoryRail(
+                            controller: _railScroll,
+                            sections: _sections,
+                            data: data,
+                            active: _active,
+                            onTap: _jumpTo,
+                          ),
+                          const VerticalDivider(width: 1, color: AppTheme.line),
+                          Expanded(
+                            child: RefreshIndicator(
+                              onRefresh: () async => ref.invalidate(storeInitProvider),
+                              child: SingleChildScrollView(
+                                key: _listKey,
+                                controller: _scroll,
+                                physics: const AlwaysScrollableScrollPhysics(),
+                                padding: const EdgeInsets.fromLTRB(14, 4, 14, 110),
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                                  children: [
+                                    for (final s in _sections) ...[
+                                      Padding(
+                                        key: s.key,
+                                        padding: const EdgeInsets.only(top: 14, bottom: 6),
+                                        child: Text(
+                                          s.category.title,
+                                          style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: Color(0xFF55555C)),
+                                        ),
+                                      ),
+                                      for (final item in s.items)
+                                        _grid
+                                            ? _GridItem(item: item, imageUrl: data.resolveImageUrl(item.image))
+                                            : _ListItem(item: item, imageUrl: data.resolveImageUrl(item.image)),
+                                    ],
+                                  ],
+                                ),
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
               ),
             ],
           ),
-          body: RefreshIndicator(
-            onRefresh: () async => ref.invalidate(storeInitProvider),
-            child: Column(
-              children: [
-                // Store closed or paused banner
-                if (ordering.closedMessage != null)
-                  Container(
-                    width: double.infinity,
-                    color: ordering.isPaused ? Colors.amber.shade100 : Colors.red.shade50,
-                    padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
-                    child: Row(
-                      children: [
-                        Icon(
-                          ordering.isPaused ? Icons.pause_circle_filled : Icons.schedule,
-                          size: 18,
-                          color: ordering.isPaused ? Colors.amber.shade900 : Colors.red.shade700,
-                        ),
-                        const SizedBox(width: 8),
-                        Expanded(
-                          child: Text(
-                            ordering.closedMessage!,
-                            style: TextStyle(
-                              fontSize: 12.5,
-                              fontWeight: FontWeight.w600,
-                              color: ordering.isPaused ? Colors.amber.shade900 : Colors.red.shade800,
-                            ),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-
-                // Pickup / Delivery segmented selector
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(16, 12, 16, 6),
-                  child: Row(
-                    children: [
-                      if (ordering.pickupEnabled)
-                        Expanded(
-                          child: _FulfillmentChip(
-                            label: 'Pickup (${ordering.prepTimeMinutes}m)',
-                            icon: Icons.shopping_bag_outlined,
-                            selected: cart.fulfillmentType == 'pickup',
-                            primary: primary,
-                            onTap: () => ref.read(cartProvider.notifier).setFulfillmentType('pickup'),
-                          ),
-                        ),
-                      if (ordering.pickupEnabled && ordering.deliveryEnabled) const SizedBox(width: 10),
-                      if (ordering.deliveryEnabled)
-                        Expanded(
-                          child: _FulfillmentChip(
-                            label: 'Delivery',
-                            icon: Icons.delivery_dining_rounded,
-                            selected: cart.fulfillmentType == 'delivery',
-                            primary: primary,
-                            onTap: () async {
-                              ref.read(cartProvider.notifier).setFulfillmentType('delivery');
-                              if (cart.deliveryAddress == null) {
-                                context.push('/address-picker');
-                              }
-                            },
-                          ),
-                        ),
-                    ],
-                  ),
-                ),
-
-                // Delivery address bar when delivery mode is active
-                if (cart.fulfillmentType == 'delivery')
-                  InkWell(
-                    onTap: () => context.push('/address-picker'),
-                    child: Container(
-                      margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
-                      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-                      decoration: BoxDecoration(
-                        color: Colors.grey.shade100,
-                        borderRadius: BorderRadius.circular(14),
-                      ),
-                      child: Row(
-                        children: [
-                          Icon(Icons.location_on_rounded, color: primary, size: 20),
-                          const SizedBox(width: 8),
-                          Expanded(
-                            child: Text(
-                              cart.deliveryAddress != null
-                                  ? '${cart.deliveryAddress!.label}: ${cart.deliveryAddress!.addressText}'
-                                  : 'Tap to pin your delivery address on map',
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600),
-                            ),
-                          ),
-                          const Icon(Icons.chevron_right_rounded, size: 20, color: Colors.grey),
-                        ],
-                      ),
-                    ),
-                  ),
-
-                // Search bar
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
-                  child: TextField(
-                    onChanged: (v) => setState(() => _searchQuery = v),
-                    decoration: InputDecoration(
-                      hintText: 'Search menu...',
-                      prefixIcon: const Icon(Icons.search_rounded),
-                      filled: true,
-                      fillColor: Colors.grey.shade100,
-                      contentPadding: const EdgeInsets.symmetric(vertical: 0, horizontal: 14),
-                      border: OutlineInputBorder(
-                        borderRadius: BorderRadius.circular(14),
-                        borderSide: BorderSide.none,
-                      ),
-                    ),
-                  ),
-                ),
-
-                // Category horizontal pills
-                SizedBox(
-                  height: 44,
-                  child: ListView(
-                    scrollDirection: Axis.horizontal,
-                    padding: const EdgeInsets.symmetric(horizontal: 16),
-                    children: [
-                      Padding(
-                        padding: const EdgeInsets.only(right: 8),
-                        child: ChoiceChip(
-                          label: const Text('All'),
-                          selected: _selectedCategoryId == null,
-                          onSelected: (_) => setState(() => _selectedCategoryId = null),
-                        ),
-                      ),
-                      ...data.categories.map(
-                        (cat) => Padding(
-                          padding: const EdgeInsets.only(right: 8),
-                          child: ChoiceChip(
-                            label: Text(cat.title),
-                            selected: _selectedCategoryId == cat.id,
-                            onSelected: (_) => setState(() => _selectedCategoryId = cat.id),
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-
-                const SizedBox(height: 6),
-
-                // Menu items list
-                Expanded(
-                  child: filteredItems.isEmpty
-                      ? const Center(child: Text('No menu items found'))
-                      : ListView.separated(
-                          padding: const EdgeInsets.fromLTRB(16, 6, 16, 100),
-                          itemCount: filteredItems.length,
-                          separatorBuilder: (_, __) => const SizedBox(height: 10),
-                          itemBuilder: (context, idx) {
-                            final item = filteredItems[idx];
-                            final imgUrl = data.resolveImageUrl(item.image);
-                            return _MenuItemCard(
-                              item: item,
-                              imageUrl: imgUrl,
-                              primary: primary,
-                              onTap: item.isSoldOut
-                                  ? null
-                                  : () => showItemDetailSheet(context, item, imgUrl),
-                            );
-                          },
-                        ),
-                ),
-              ],
-            ),
-          ),
-
-          // Sticky floating cart CTA
-          bottomSheet: cart.isEmpty
-              ? null
-              : SafeArea(
-                  child: Padding(
-                    padding: const EdgeInsets.fromLTRB(16, 8, 16, 14),
-                    child: SizedBox(
-                      width: double.infinity,
-                      height: 54,
-                      child: FilledButton(
-                        onPressed: () => context.push('/checkout'),
-                        style: FilledButton.styleFrom(
-                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-                        ),
-                        child: Row(
-                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                          children: [
-                            Container(
-                              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                              decoration: BoxDecoration(
-                                color: Colors.white24,
-                                borderRadius: BorderRadius.circular(10),
-                              ),
-                              child: Text(
-                                '${cart.totalCount}',
-                                style: const TextStyle(fontWeight: FontWeight.w800),
-                              ),
-                            ),
-                            const Text(
-                              'View Cart & Checkout',
-                              style: TextStyle(fontWeight: FontWeight.w800, fontSize: 15),
-                            ),
-                            Text(
-                              '\$${cart.subtotal.toStringAsFixed(2)}',
-                              style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 15),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ),
-                  ),
-                ),
+          floatingActionButtonLocation: FloatingActionButtonLocation.endFloat,
+          floatingActionButton: cart.isEmpty ? null : _ViewCartPill(count: cart.totalCount, total: cart.subtotal),
         );
       },
     );
   }
+}
 
-  void _showAccountSheet(BuildContext context) {
-    final auth = ref.read(authProvider);
-    showModalBottomSheet(
-      context: context,
-      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(24))),
-      builder: (_) => Padding(
-        padding: const EdgeInsets.all(24),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(auth.customer?.name ?? 'Customer',
-                style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
-            const SizedBox(height: 4),
-            Text(auth.customer?.phone ?? '', style: const TextStyle(color: Colors.grey)),
-            const SizedBox(height: 20),
-            ListTile(
-              contentPadding: EdgeInsets.zero,
-              leading: const Icon(Icons.receipt_long_rounded),
-              title: const Text('My Orders'),
-              onTap: () {
-                Navigator.pop(context);
-                context.push('/orders');
-              },
+class _FulfillmentTitle extends StatelessWidget {
+  final String fulfillment;
+  const _FulfillmentTitle({required this.fulfillment});
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Text(
+          fulfillment == 'delivery' ? 'DELIVERY' : 'PICK UP',
+          style: const TextStyle(fontWeight: FontWeight.w700, letterSpacing: 0.5),
+        ),
+      ],
+    );
+  }
+}
+
+class _LayoutToggle extends StatelessWidget {
+  final bool grid;
+  final VoidCallback onToggle;
+  const _LayoutToggle({required this.grid, required this.onToggle});
+
+  @override
+  Widget build(BuildContext context) {
+    Widget icon(IconData d, bool on) => Icon(d, size: 22, color: on ? AppTheme.ink : const Color(0xFFC9C9CF));
+    return Tooltip(
+      message: grid ? 'Switch to list' : 'Switch to grid',
+      child: InkWell(
+        onTap: onToggle,
+        borderRadius: BorderRadius.circular(10),
+        child: SizedBox(
+          height: 44,
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 6),
+            child: Row(
+              children: [
+                icon(Icons.grid_view_rounded, grid),
+                const SizedBox(width: 6),
+                icon(Icons.view_agenda_outlined, !grid),
+              ],
             ),
-            ListTile(
-              contentPadding: EdgeInsets.zero,
-              leading: const Icon(Icons.logout_rounded, color: Colors.red),
-              title: const Text('Sign Out', style: TextStyle(color: Colors.red)),
-              onTap: () async {
-                Navigator.pop(context);
-                await ref.read(authProvider.notifier).logout();
-              },
-            ),
-          ],
+          ),
         ),
       ),
     );
   }
 }
 
-class _FulfillmentChip extends StatelessWidget {
-  final String label;
-  final IconData icon;
+// ---------------------------------------------------------------------------
+// Category rail
+// ---------------------------------------------------------------------------
+
+class _CategoryRail extends StatelessWidget {
+  final ScrollController controller;
+  final List<_Section> sections;
+  final StoreInitResponse data;
+  final int active;
+  final ValueChanged<int> onTap;
+
+  const _CategoryRail({
+    required this.controller,
+    required this.sections,
+    required this.data,
+    required this.active,
+    required this.onTap,
+  });
+
+  static const tileExtent = 92.0;
+
+  @override
+  Widget build(BuildContext context) {
+    return SizedBox(
+      width: 86,
+      child: ListView.builder(
+        controller: controller,
+        padding: const EdgeInsets.only(top: 8, bottom: 110),
+        itemCount: sections.length,
+        itemExtent: tileExtent,
+        itemBuilder: (_, i) {
+          final s = sections[i];
+          return _RailTile(
+            category: s.category,
+            fallbackPhoto: data.resolveImageUrl(s.items.firstWhere((m) => m.image != null, orElse: () => s.items.first).image),
+            photo: data.resolveImageUrl(s.category.image),
+            selected: i == active,
+            onTap: () => onTap(i),
+          );
+        },
+      ),
+    );
+  }
+}
+
+class _RailTile extends StatelessWidget {
+  final MenuCategory category;
+  final String? photo;
+  final String? fallbackPhoto;
   final bool selected;
-  final Color primary;
   final VoidCallback onTap;
 
-  const _FulfillmentChip({
-    required this.label,
-    required this.icon,
+  const _RailTile({
+    required this.category,
+    required this.photo,
+    required this.fallbackPhoto,
     required this.selected,
-    required this.primary,
     required this.onTap,
   });
 
+  /// Category photo > emoji icon > first dish photo > initials.
+  Widget _art() {
+    if (photo != null) return NetImage(photo);
+    if (category.icon != null) {
+      return Center(child: Text(category.icon!, style: const TextStyle(fontSize: 26)));
+    }
+    if (fallbackPhoto != null) return NetImage(fallbackPhoto);
+    final initials = category.title.trim().isEmpty ? '?' : category.title.trim()[0].toUpperCase();
+    return Center(
+      child: Text(initials, style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 18, color: AppTheme.muted)),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
-    return InkWell(
+    final brand = Theme.of(context).colorScheme.primary;
+    return Pressable(
       onTap: onTap,
-      borderRadius: BorderRadius.circular(14),
-      child: Container(
-        height: 46,
-        decoration: BoxDecoration(
-          color: selected ? primary.withOpacity(0.12) : Colors.grey.shade100,
-          borderRadius: BorderRadius.circular(14),
-          border: Border.all(color: selected ? primary : Colors.transparent, width: 1.5),
-        ),
-        child: Row(
-          mainAxisAlignment: MainAxisAlignment.center,
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+        child: Column(
           children: [
-            Icon(icon, size: 18, color: selected ? primary : Colors.grey.shade700),
-            const SizedBox(width: 6),
+            AnimatedContainer(
+              duration: const Duration(milliseconds: 180),
+              width: 54,
+              height: 54,
+              decoration: BoxDecoration(
+                color: selected ? AppTheme.tint(brand, 0.12) : AppTheme.surface,
+                borderRadius: BorderRadius.circular(14),
+                border: Border.all(color: selected ? brand : Colors.transparent, width: 1.4),
+              ),
+              clipBehavior: Clip.antiAlias,
+              child: ClipRRect(borderRadius: BorderRadius.circular(12.5), child: _art()),
+            ),
+            const SizedBox(height: 4),
             Text(
-              label,
+              category.title,
+              maxLines: 2,
+              overflow: TextOverflow.ellipsis,
+              textAlign: TextAlign.center,
               style: TextStyle(
-                fontWeight: FontWeight.w700,
-                fontSize: 13.5,
-                color: selected ? primary : Colors.grey.shade800,
+                height: 1.15,
+                fontSize: 10,
+                fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
+                color: selected ? brand : AppTheme.muted,
               ),
             ),
           ],
@@ -416,108 +409,160 @@ class _FulfillmentChip extends StatelessWidget {
   }
 }
 
-class _MenuItemCard extends StatelessWidget {
-  final MenuItemModel item;
-  final String? imageUrl;
-  final Color primary;
-  final VoidCallback? onTap;
+// ---------------------------------------------------------------------------
+// Items
+// ---------------------------------------------------------------------------
 
-  const _MenuItemCard({
-    required this.item,
-    required this.imageUrl,
-    required this.primary,
-    required this.onTap,
-  });
+class _SoldOutTag extends StatelessWidget {
+  const _SoldOutTag();
 
   @override
   Widget build(BuildContext context) {
-    return InkWell(
-      onTap: onTap,
-      borderRadius: BorderRadius.circular(18),
-      child: Container(
-        padding: const EdgeInsets.all(12),
-        decoration: BoxDecoration(
-          color: Colors.white,
-          borderRadius: BorderRadius.circular(18),
-          border: Border.all(color: Colors.grey.shade200),
-        ),
-        child: Row(
-          children: [
-            ClipRRect(
-              borderRadius: BorderRadius.circular(14),
-              child: SizedBox(
-                width: 82,
-                height: 82,
-                child: imageUrl != null
-                    ? CachedNetworkImage(
-                        imageUrl: imageUrl!,
-                        fit: BoxFit.cover,
-                        errorWidget: (_, __, ___) => _placeholder(),
-                      )
-                    : _placeholder(),
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+      decoration: BoxDecoration(color: Colors.red.shade50, borderRadius: BorderRadius.circular(8)),
+      child: Text('Sold out', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: Colors.red.shade700)),
+    );
+  }
+}
+
+/// Large photo with the name and price centered below (grid mode).
+class _GridItem extends StatelessWidget {
+  final MenuItemModel item;
+  final String? imageUrl;
+  const _GridItem({required this.item, required this.imageUrl});
+
+  @override
+  Widget build(BuildContext context) {
+    final soldOut = item.isSoldOut;
+    return Pressable(
+      onTap: soldOut ? null : () => showItemDetailSheet(context, item, imageUrl),
+      child: Opacity(
+        opacity: soldOut ? 0.5 : 1,
+        child: Padding(
+          padding: const EdgeInsets.only(bottom: 22, top: 4),
+          child: Column(
+            children: [
+              AspectRatio(
+                aspectRatio: 1.55,
+                child: ClipRRect(borderRadius: BorderRadius.circular(18), child: NetImage(imageUrl)),
               ),
-            ),
-            const SizedBox(width: 12),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    item.title,
-                    style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 15),
-                  ),
-                  if (item.description.isNotEmpty) ...[
-                    const SizedBox(height: 3),
-                    Text(
-                      item.description,
-                      maxLines: 2,
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(fontSize: 12.5, color: Colors.grey.shade600),
-                    ),
-                  ],
-                  const SizedBox(height: 8),
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                    children: [
-                      Text(
-                        '\$${item.price.toStringAsFixed(2)}',
-                        style: TextStyle(fontWeight: FontWeight.w900, fontSize: 15, color: primary),
-                      ),
-                      if (item.isSoldOut)
-                        Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                          decoration: BoxDecoration(
-                            color: Colors.red.shade50,
-                            borderRadius: BorderRadius.circular(8),
-                          ),
-                          child: Text(
-                            'Sold Out',
-                            style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: Colors.red.shade700),
-                          ),
-                        )
-                      else
-                        Container(
-                          width: 34,
-                          height: 34,
-                          decoration: BoxDecoration(
-                            color: primary,
-                            borderRadius: BorderRadius.circular(10),
-                          ),
-                          child: const Icon(Icons.add_rounded, color: Colors.white, size: 20),
-                        ),
-                    ],
-                  ),
-                ],
+              const SizedBox(height: 10),
+              Text(
+                item.title,
+                textAlign: TextAlign.center,
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 15),
               ),
-            ),
-          ],
+              const SizedBox(height: 4),
+              soldOut
+                  ? const _SoldOutTag()
+                  : Text(money(item.price), style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w500)),
+            ],
+          ),
         ),
       ),
     );
   }
+}
 
-  Widget _placeholder() => Container(
-        color: Colors.grey.shade100,
-        child: const Icon(Icons.fastfood_rounded, color: Colors.grey, size: 30),
-      );
+/// Compact thumbnail row (list mode).
+class _ListItem extends StatelessWidget {
+  final MenuItemModel item;
+  final String? imageUrl;
+  const _ListItem({required this.item, required this.imageUrl});
+
+  @override
+  Widget build(BuildContext context) {
+    final brand = Theme.of(context).colorScheme.primary;
+    final soldOut = item.isSoldOut;
+    return Pressable(
+      onTap: soldOut ? null : () => showItemDetailSheet(context, item, imageUrl),
+      child: Opacity(
+        opacity: soldOut ? 0.5 : 1,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(vertical: 7),
+          child: Row(
+            children: [
+              ClipRRect(
+                borderRadius: BorderRadius.circular(12),
+                child: SizedBox(width: 60, height: 60, child: NetImage(imageUrl)),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(item.title, maxLines: 2, overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 14)),
+                    const SizedBox(height: 4),
+                    soldOut
+                        ? const _SoldOutTag()
+                        : Text(money(item.price), style: const TextStyle(fontSize: 13.5, fontWeight: FontWeight.w500)),
+                  ],
+                ),
+              ),
+              if (!soldOut)
+                Container(
+                  width: 32,
+                  height: 32,
+                  decoration: BoxDecoration(color: AppTheme.tint(brand, 0.12), borderRadius: BorderRadius.circular(10)),
+                  child: Icon(Icons.add_rounded, color: brand, size: 20),
+                ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _ViewCartPill extends StatelessWidget {
+  final int count;
+  final double total;
+  const _ViewCartPill({required this.count, required this.total});
+
+  @override
+  Widget build(BuildContext context) {
+    final brand = Theme.of(context).colorScheme.primary;
+    return Stack(
+      clipBehavior: Clip.none,
+      children: [
+        Pressable(
+          onTap: () => context.push('/checkout'),
+          child: Container(
+            height: 48,
+            padding: const EdgeInsets.symmetric(horizontal: 20),
+            decoration: BoxDecoration(
+              color: brand,
+              borderRadius: BorderRadius.circular(24),
+              boxShadow: [BoxShadow(color: brand.withValues(alpha: 0.35), blurRadius: 16, offset: const Offset(0, 6))],
+            ),
+            alignment: Alignment.center,
+            child: Text(
+              'View cart · ${money(total)}',
+              style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w700, fontSize: 15),
+            ),
+          ),
+        ),
+        Positioned(
+          right: -4,
+          top: -8,
+          child: Container(
+            constraints: const BoxConstraints(minWidth: 22),
+            height: 22,
+            padding: const EdgeInsets.symmetric(horizontal: 6),
+            decoration: BoxDecoration(
+              color: AppTheme.ink,
+              borderRadius: BorderRadius.circular(11),
+              border: Border.all(color: Colors.white, width: 1.5),
+            ),
+            alignment: Alignment.center,
+            child: Text('$count', style: const TextStyle(color: Colors.white, fontSize: 11.5, fontWeight: FontWeight.w700)),
+          ),
+        ),
+      ],
+    );
+  }
 }
