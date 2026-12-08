@@ -15,6 +15,7 @@ const {
   createOrder,
   listCustomerOrders,
   getCustomerOrderDetail,
+  getCustomerLoyalty,
   simulateSandboxPaymentConfirm,
   paymentGatewayWebhook,
 } = require("../controllers/mobile_ordering.controller");
@@ -62,6 +63,8 @@ router.post("/:storeCode/auth/verify-otp", resolveMobileTenant, otpVerifyLimiter
 // Authenticated customer endpoints
 router.patch("/:storeCode/profile", resolveMobileTenant, requireCustomerAuth, updateProfile);
 router.post("/:storeCode/auth/fcm-token", resolveMobileTenant, requireCustomerAuth, registerFcmToken);
+
+router.get("/:storeCode/loyalty", resolveMobileTenant, requireCustomerAuth, getCustomerLoyalty);
 
 router.get("/:storeCode/addresses", resolveMobileTenant, requireCustomerAuth, listAddresses);
 router.post("/:storeCode/addresses", resolveMobileTenant, requireCustomerAuth, createAddress);

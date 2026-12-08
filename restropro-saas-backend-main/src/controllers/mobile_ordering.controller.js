@@ -6,6 +6,7 @@ const { getAllMenuItemsDB, getAllAddonsDB, getAllVariantsDB } = require("../serv
 const { getCategoriesDB, getStoreSettingDB } = require("../services/settings.service");
 const { getSuperAdminImageStorageConfigDB } = require("../services/image_storage.service");
 const { signCustomerToken } = require("../middlewares/mobile_auth.middleware");
+const { getTenantLoyaltySettingsDB, getCustomerLoyaltySummaryDB } = require("../services/loyalty.service");
 const {
   getOnlineOrderingSettingsDB,
   evaluateStoreAvailability,
@@ -264,6 +265,30 @@ exports.listCustomerOrders = async (req, res) => {
   } catch (error) {
     console.error("[mobile_ordering] listCustomerOrders error:", error);
     return res.status(500).json({ success: false, message: "Could not load orders." });
+  }
+};
+
+exports.getCustomerLoyalty = async (req, res) => {
+  try {
+    const [settings, summary] = await Promise.all([
+      getTenantLoyaltySettingsDB(req.mobileTenantId),
+      getCustomerLoyaltySummaryDB(req.customer.phone, req.mobileTenantId),
+    ]);
+    return res.status(200).json({
+      success: true,
+      loyalty: {
+        enabled: Boolean(settings?.is_enabled),
+        points_balance: summary?.points_balance || 0,
+        lifetime_points_earned: summary?.lifetime_points_earned || 0,
+        membership_tier: summary?.membership_tier || "Standard",
+        points_per_dollar_spent: Number(settings?.points_per_dollar_spent || 0),
+        dollar_value_per_point: Number(settings?.dollar_value_per_point || 0),
+        min_points_to_redeem: Number(settings?.min_points_to_redeem || 0),
+      },
+    });
+  } catch (error) {
+    console.error("[mobile_ordering] getCustomerLoyalty error:", error);
+    return res.status(500).json({ success: false, message: "Could not load loyalty points." });
   }
 };
 
