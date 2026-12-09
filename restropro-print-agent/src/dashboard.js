@@ -11,7 +11,7 @@ const { log } = require("./logger");
  *  - checks the Host header, so a web page cannot reach it via DNS rebinding;
  *  - actions are POST with a custom header + JSON body, which browsers will not
  *    send cross-site without a CORS preflight (which we never approve);
- *  - never shows or changes the agent token.
+ *  - never shows or changes an agent token (only its last 6 characters).
  */
 
 const DEFAULT_PORT = 17171;
@@ -192,11 +192,12 @@ const PAGE_HTML = `<!doctype html>
     <p class="hint">The agent must be <b>Connected</b> for the POS to print here.</p>
     <div id="statusPill" class="pill warn"><span class="dot"></span>Loading…</div>
     <dl style="margin-top:12px" id="statusList"></dl>
+    <div id="connList" style="margin-top:12px"></div>
   </section>
 
   <section class="card">
     <h2>USB / installed printers</h2>
-    <p class="hint">Printers installed in Windows. Use the exact name in POS → Thermal Printers → USB / Installed. Virtual printers (PDF, OneNote, XPS) save to a file and cannot print receipts.</p>
+    <p class="hint">Printers installed on this computer. Use the exact name in POS → Thermal Printers → USB / Installed. Virtual printers (PDF, OneNote, XPS) save to a file and cannot print receipts.</p>
     <div id="usbList" class="empty">Loading…</div>
     <div class="row" style="margin-top:8px"><button onclick="loadPrinters()">Refresh list</button></div>
   </section>
@@ -263,18 +264,30 @@ async function loadStatus() {
   try {
     const s = await api("/api/status");
     const pill = $("statusPill");
+    const conns = s.connections || [];
+    const many = conns.length > 1;
     if (!s.configured) { pill.className = "pill warn"; pill.innerHTML = '<span class="dot"></span>Not set up'; }
-    else if (s.connected) { pill.className = "pill ok"; pill.innerHTML = '<span class="dot"></span>Connected'; }
+    else if (many && s.connected && !s.allConnected) { pill.className = "pill warn"; pill.innerHTML = '<span class="dot"></span>' + s.connectedCount + " of " + conns.length + " connected"; }
+    else if (s.connected) { pill.className = "pill ok"; pill.innerHTML = '<span class="dot"></span>Connected' + (many ? " (" + conns.length + " tokens)" : ""); }
     else { pill.className = "pill bad"; pill.innerHTML = '<span class="dot"></span>Offline'; }
     $("hdr").textContent = "Print agent v" + s.version + " on " + s.hostname;
-    const rows = [
+    const rows = many ? [
+      ["Agent started", new Date(s.startedAt).toLocaleString()],
+      ["Jobs printed", s.printed + (s.failed ? " (" + s.failed + " failed)" : "")],
+    ] : [
       ["POS server", s.serverUrl || "—"],
+      ["Token", conns[0] ? conns[0].label : "—"],
       ["Connected since", s.connectedAt ? new Date(s.connectedAt).toLocaleString() : "—"],
       ["Last problem", s.lastError || "—"],
       ["Agent started", new Date(s.startedAt).toLocaleString()],
       ["Jobs printed", s.printed + (s.failed ? " (" + s.failed + " failed)" : "")],
     ];
     $("statusList").innerHTML = rows.map(([k, v]) => "<dt>" + esc(k) + "</dt><dd>" + esc(v) + "</dd>").join("");
+    // One row per token (the POS shows the same last 6 characters next to each agent).
+    $("connList").innerHTML = !many ? "" : conns.map((c) =>
+      '<div class="item"><div><div class="name">' + esc(c.label) + '</div><div class="meta">' + esc(c.serverUrl) +
+      (c.lastError && !c.connected ? " · " + esc(c.lastError) : "") + " · " + c.printed + " printed" + (c.failed ? ", " + c.failed + " failed" : "") +
+      '</div></div><span class="pill ' + (c.connected ? "ok" : "bad") + '"><span class="dot"></span>' + (c.connected ? "Connected" : "Offline") + "</span></div>").join("");
   } catch (e) {
     $("statusPill").className = "pill bad"; $("statusPill").innerHTML = '<span class="dot"></span>Agent not responding';
   }
@@ -354,7 +367,7 @@ async function loadJobs() {
     if (!jobs.length) { box.className = "empty scroll-x"; box.textContent = "No jobs yet."; return; }
     box.className = "scroll-x";
     box.innerHTML = "<table><tr><th>Time</th><th>Job</th><th>Printer</th><th>Result</th></tr>" + jobs.map((j) =>
-      "<tr><td>" + esc(new Date(j.at).toLocaleTimeString()) + "</td><td>" + esc(j.label) + "</td><td>" + esc(j.printer) +
+      "<tr><td>" + esc(new Date(j.at).toLocaleTimeString()) + "</td><td>" + esc(j.label) + (j.source ? '<div class="meta">' + esc(j.source) + "</div>" : "") + "</td><td>" + esc(j.printer) +
       '</td><td style="color:' + (j.ok ? "var(--ok)" : "var(--bad)") + '">' + (j.ok ? "✓ Printed" : "✗ " + esc(j.error)) + "</td></tr>").join("") + "</table>";
   } catch (_) {}
 }

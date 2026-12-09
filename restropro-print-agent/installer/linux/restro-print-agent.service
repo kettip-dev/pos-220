@@ -1,0 +1,23 @@
+[Unit]
+Description=Bong POS Print Agent
+Documentation=http://localhost:17171
+After=network-online.target cups.service
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=@SERVICE_USER@
+Group=@SERVICE_USER@
+Environment=RESTRO_AGENT_HOME=@DATA_DIR@
+ExecStart=@INSTALL_DIR@/restro-print-agent --service
+Restart=always
+RestartSec=5
+# The agent keeps its own rotating log in @DATA_DIR@/logs; the journal gets the same lines.
+NoNewPrivileges=true
+ProtectSystem=full
+ProtectHome=true
+PrivateTmp=true
+ReadWritePaths=@DATA_DIR@
+
+[Install]
+WantedBy=multi-user.target

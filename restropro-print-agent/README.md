@@ -16,7 +16,43 @@ reconnects. Jobs older than 15 minutes expire, so staff never get stale kitchen 
 
 - An always-on computer on the same network as the printers (Windows PC, mini PC,
   Mac, or Raspberry Pi)
-- Windows 10/11 (64-bit) with the installer below, **or** Node.js 18+ on any OS
+- Windows 10/11 (64-bit) with the installer below, Linux with systemd (x64, or
+  arm64 / armv7 such as a Raspberry Pi) with the Linux package below, **or**
+  Node.js 18+ on any OS
+
+## One agent, several restaurants (multiple tokens)
+
+One computer can print for several restaurants or POS servers. Add one agent in
+each restaurant's **Print Agents** settings and give all the tokens to the same
+agent. It opens one connection per token; the POS sees each as its own agent.
+
+```bash
+restro-print-agent --server https://pos.example.com --token rpa_aaa --token rpa_bbb   # set the tokens
+restro-print-agent --add-token rpa_ccc --name "Branch 3"                              # add one, keep the others
+restro-print-agent --add-token rpa_ddd --server https://pos2.example.com              # token for another server
+restro-print-agent --list-tokens                                                      # shows the last 6 characters only
+restro-print-agent --remove-token a1b2c3                                              # by its last characters
+restro-print-agent --test                                                             # checks every token
+```
+
+A running agent picks up added and removed tokens within 15 seconds, no restart
+needed. **Printer Tools** shows each token's connection. `config.json` then looks like:
+
+```json
+{
+  "serverUrl": "https://pos.example.com",
+  "connections": [
+    { "token": "rpa_aaa" },
+    { "name": "Branch 3", "token": "rpa_ccc" },
+    { "token": "rpa_ddd", "serverUrl": "https://pos2.example.com" }
+  ]
+}
+```
+
+A single token is still saved as `{ "serverUrl", "token" }`, which older agents read.
+On Windows run these from an Administrator terminal in the program folder
+(`restro-print-agent.exe ...`). Running the Windows installer with a token
+replaces all tokens with that one; leave the token empty to keep them.
 
 ## Windows: one-click installer (recommended)
 
@@ -116,11 +152,49 @@ SmartScreen warns users that the publisher is unknown.
      agent reports (or run `npm run list-printers` on the agent computer).
 4. Click **Test Print**.
 
+## Linux: systemd package (recommended)
+
+1. Download `restro-print-agent-<version>-linux-<arch>.tar.gz` for the computer's
+   CPU (`uname -m`: `x86_64` → `x64`, `aarch64` → `arm64`, `armv7l` → `armv7l`).
+2. Install (Node.js is built in):
+
+   ```bash
+   tar -xzf restro-print-agent-*-linux-x64.tar.gz
+   cd restro-print-agent-*-linux-x64
+   sudo ./install.sh --server https://your-pos-domain --token rpa_xxx [--token rpa_yyy]
+   ```
+
+The agent runs as the `restro-print-agent` systemd service (user `restro-print`),
+starts at boot and restarts if it stops. Running `install.sh` again upgrades it
+and keeps its settings; `sudo ./uninstall.sh [--purge]` removes it.
+
+| What | Where |
+|---|---|
+| Program | `/opt/restro-print-agent/restro-print-agent` (`restro-print-agent` command in `/usr/local/bin`) |
+| Settings (tokens) | `/var/lib/restro-print-agent/config.json` (service user only; use `sudo`) |
+| Log | `journalctl -u restro-print-agent -f`, or `/var/lib/restro-print-agent/logs/agent.log` |
+| Printer Tools | http://localhost:17171 on that computer |
+
+USB printers print through CUPS: add the printer as a CUPS queue (a raw queue is
+enough, e.g. `sudo lpadmin -p Kitchen -E -v usb://EPSON/TM-T82 -m raw`) and use its
+name in POS. `restro-print-agent --list-printers` shows the names.
+
+### Building the Linux packages
+
+```bash
+npm run build:linux                         # x64 + arm64, in Docker (Docker Desktop on Windows / macOS)
+npm run build:linux -- --arch x64,arm64,armv7l
+```
+
+Output in `dist/linux/`: one `.tar.gz` (and `.sha256`) per CPU. Each is built in the
+official `node:22` Docker image for that CPU, so it runs on glibc 2.28+
+(Ubuntu 20.04+, Debian 10+, Raspberry Pi OS). On a Linux machine,
+`bash installer/linux/build.sh` builds for its own CPU without Docker.
+
 ## Run automatically at startup
 
-Windows: use the installer above; it sets this up for you.
-
-Linux / Raspberry Pi:
+Windows: use the installer above. Linux: use the systemd package above.
+From source on any OS you can also use pm2:
 
 ```bash
 npm install -g pm2
