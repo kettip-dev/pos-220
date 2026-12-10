@@ -89,6 +89,8 @@ export default function POSPage() {
   const [activeCourse, setActiveCourse] = useState(1);
   const [holdLaterCourses, setHoldLaterCourses] = useState(true);
   const [seatPickerIndex, setSeatPickerIndex] = useState(null);
+  // Tap a ticket line to select it; its actions open under it (one line at a time).
+  const [selectedLineIndex, setSelectedLineIndex] = useState(null);
   const [isOpenItemOpen, setIsOpenItemOpen] = useState(false);
   const [comboItem, setComboItem] = useState(null);
   const [upsellPairs, setUpsellPairs] = useState({});
@@ -375,6 +377,9 @@ export default function POSPage() {
   const isPrepaidOnly = posBillingMode === "prepaid";
   const isPostpaidOnly = posBillingMode === "postpaid";
   const isKitchenEnabled = storeSettings?.is_kitchen_enabled !== 0 && storeSettings?.is_kitchen_enabled !== false && storeSettings?.isKitchenEnabled !== false;
+  // Courses are opt-in per terminal (Settings → POS Layout).
+  const coursesEnabled = isKitchenEnabled && displayPrefs.useCourses;
+  const currentCourse = coursesEnabled ? activeCourse : 1;
 
   // Check if cart has duplicate identical lines that can be merged
   const hasDuplicateLines = React.useMemo(() => {
@@ -473,6 +478,7 @@ export default function POSPage() {
     if (!cartItems || cartItems.length === 0) {
       setActiveCourse(1);
       setSeatPickerIndex(null);
+      setSelectedLineIndex(null);
       setDismissedSuggestions([]);
     }
   }, [cartItems?.length]);
@@ -1347,7 +1353,7 @@ export default function POSPage() {
       ...item,
       quantity: quantityToAdd,
       notes: item.notes || null,
-      course: item.course ?? activeCourse,
+      course: item.course ?? currentCourse,
     };
 
     if (!canPrepareMenuItem(item, quantityToAdd)) {
@@ -1400,6 +1406,8 @@ export default function POSPage() {
   }
 
   function removeItemFromCart(index) {
+    setSelectedLineIndex(null);
+    setSeatPickerIndex(null);
     setState({
       ...state,
       cartItems: cartItems.filter((c,i)=> i !== index)
@@ -1562,7 +1570,7 @@ export default function POSPage() {
   };
 
   const handleAddConfiguredItemToCart = (incomingItem) => {
-    const configuredItem = { ...incomingItem, course: incomingItem.course ?? activeCourse };
+    const configuredItem = { ...incomingItem, course: incomingItem.course ?? currentCourse };
     const quantityToAdd = Number(configuredItem.quantity) || 1;
     if (isBlockedBySoldOut(configuredItem, quantityToAdd)) return;
 
@@ -2725,7 +2733,7 @@ export default function POSPage() {
   const buildSendCart = (lines, deliveryType) => {
     const list = lines || [];
     const isDineIn = (deliveryType || 'dinein') === 'dinein';
-    if (!isDineIn || !holdLaterCourses || !isKitchenEnabled) return list.map((l) => ({ ...l, hold: false }));
+    if (!isDineIn || !holdLaterCourses || !coursesEnabled) return list.map((l) => ({ ...l, hold: false }));
     const firstCourse = Math.min(...list.map((l) => Number(l.course) || 1));
     return list.map((l) => ({ ...l, hold: (Number(l.course) || 1) > firstCourse }));
   };
@@ -2746,7 +2754,7 @@ export default function POSPage() {
       const lines = [];
       items.forEach((it) => {
         if (it.custom_title && state.openItemId) {
-          lines.push({ id: state.openItemId, title: it.custom_title, custom_title: it.custom_title, price: Number(it.price) || 0, quantity: Number(it.quantity) || 1, notes: it.notes || null, recipeItems: [], addons: [], variants: [], course: activeCourse });
+          lines.push({ id: state.openItemId, title: it.custom_title, custom_title: it.custom_title, price: Number(it.price) || 0, quantity: Number(it.quantity) || 1, notes: it.notes || null, recipeItems: [], addons: [], variants: [], course: currentCourse });
           return;
         }
         const menu = (state.menuItems || []).find((m) => String(m.id) === String(it.item_id));
@@ -2766,7 +2774,7 @@ export default function POSPage() {
           variant: variant || null,
           addons_ids: addons.map((a) => String(a.id)),
           addons,
-          course: activeCourse,
+          course: currentCourse,
         });
       });
       if (lines.length > 0) {
@@ -2838,12 +2846,11 @@ export default function POSPage() {
     });
   };
 
-  const cycleLineCourse = (index) => {
+  const setLineCourse = (index, course) => {
     setState((prev) => {
       const next = [...(prev.cartItems || [])];
       if (!next[index]) return prev;
-      const current = Number(next[index].course) || 1;
-      next[index] = { ...next[index], course: current >= 4 ? 1 : current + 1 };
+      next[index] = { ...next[index], course };
       return { ...prev, cartItems: next };
     });
     playTapSound();
@@ -3331,18 +3338,18 @@ export default function POSPage() {
 
       {/* Main Split Layout: Catalog + Cart Sidebar (side set per terminal) - Fluid Edge-to-Edge Tablet Height */}
       <div className={clsx(
-        'mt-1.5 sm:mt-2 flex-1 min-h-0 h-full flex flex-col gap-2.5 sm:gap-3 overflow-hidden',
+        'mt-1.5 sm:mt-2 flex-1 min-h-0 h-full flex flex-col gap-2.5 sm:gap-3 md:gap-0 overflow-hidden',
         isTicketLeft ? 'md:flex-row-reverse' : 'md:flex-row'
       )}>
 
         {/* Catalog Panel (70%) */}
-        <div className="h-full md:w-[68%] lg:w-[70%] flex flex-row overflow-hidden border rounded-xl border-[#E3E5E8] dark:border-slate-800 bg-white dark:bg-slate-900 shadow-2xs">
+        <div className="h-full md:w-[68%] lg:w-[70%] flex flex-row overflow-hidden bg-white dark:bg-slate-900">
           {/* Vertical category rail (tablet/desktop). Scales to any number of categories:
               one column, natural vertical scroll, full names, selection always visible. */}
           <nav
             ref={categoryRailRef}
             aria-label={t('pos.categories', 'Categories')}
-            className="hidden md:flex w-[150px] lg:w-[172px] shrink-0 flex-col gap-1.5 p-2 overflow-y-auto overscroll-contain border-r border-[#E3E5E8] dark:border-slate-800 bg-[#F7F8FA] dark:bg-slate-950/40"
+            className="hidden md:flex w-[150px] lg:w-[172px] shrink-0 flex-col overflow-y-auto overscroll-contain border-r border-[#E3E5E8] dark:border-slate-800 bg-[#F7F8FA] dark:bg-slate-950/40 divide-y divide-[#ECEEF1] dark:divide-slate-800"
           >
             {categoryTiles.map(({ id, label, count, tone, icon: TileIcon }) => {
               const isSelected = selectedCategory === id;
@@ -3354,10 +3361,10 @@ export default function POSPage() {
                   aria-pressed={isSelected}
                   onClick={() => selectCategory(id)}
                   className={clsx(
-                    "relative shrink-0 min-h-[48px] pl-3.5 pr-2 py-2 rounded-xl border text-left flex items-center gap-2 overflow-hidden transition active:scale-95 touch-manipulation select-none cursor-pointer",
+                    "relative shrink-0 min-h-[48px] pl-3.5 pr-2 py-2 text-left flex items-center gap-2 overflow-hidden transition-colors active:brightness-95 touch-manipulation select-none cursor-pointer",
                     isSelected
-                      ? clsx(tone.solid, "text-white border-transparent shadow-md")
-                      : "bg-white dark:bg-slate-900 text-gray-800 dark:text-slate-100 border-[#E3E5E8] dark:border-slate-700 hover:bg-[#F4F5F8] dark:hover:bg-slate-800"
+                      ? clsx(tone.solid, "text-white")
+                      : "text-gray-800 dark:text-slate-100 hover:bg-white dark:hover:bg-slate-900"
                   )}
                 >
                   <span className={clsx("absolute left-0 inset-y-0 w-1.5", isSelected ? "bg-white/35" : tone.solid)} />
@@ -3777,7 +3784,8 @@ export default function POSPage() {
           "flex flex-col border-[#E3E5E8] dark:border-slate-800 bg-white dark:bg-slate-900",
           "fixed inset-x-0 bottom-0 z-50 max-h-[88vh] rounded-t-3xl shadow-[0_24px_60px_rgba(15,23,42,0.25)] dark:shadow-none dark:max-md:border dark:max-md:border-b-0 transition-transform duration-300 ease-out",
           isMobileCartOpen ? "translate-y-0" : "translate-y-full",
-          "md:static md:z-auto md:h-full md:w-[32%] lg:w-[30%] md:max-h-none md:rounded-xl md:border md:shadow-2xs md:translate-y-0 md:transition-none md:relative overflow-hidden"
+          "md:static md:z-auto md:h-full md:w-[32%] lg:w-[30%] md:max-h-none md:rounded-none md:border-0 md:shadow-none md:translate-y-0 md:transition-none md:relative overflow-hidden",
+          isTicketLeft ? "md:border-r" : "md:border-l"
         )}>
           {/* Mobile sheet drag handle */}
           <div className="md:hidden flex flex-col items-center flex-shrink-0 pt-2 pb-1">
@@ -3977,8 +3985,8 @@ export default function POSPage() {
           ) : null}
 
           {/* Course bar (dine-in): new items join the active course; later courses are held */}
-          {selectedDiningOption === "dinein" && isKitchenEnabled && (
-            <div className="shrink-0 px-3 py-1.5 border-b border-[#E3E5E8] dark:border-slate-800 flex items-center gap-1.5 overflow-x-auto no-scrollbar">
+          {selectedDiningOption === "dinein" && coursesEnabled && (
+            <div className="shrink-0 px-3 py-1 border-b border-[#E3E5E8] dark:border-slate-800 flex items-center gap-1 overflow-x-auto no-scrollbar">
               <span className="text-[10px] font-bold uppercase tracking-wider text-gray-400 shrink-0 mr-0.5">
                 {t('pos_ops.course', 'Course')}
               </span>
@@ -3989,16 +3997,16 @@ export default function POSPage() {
                   onClick={() => setActiveCourse(c)}
                   aria-pressed={activeCourse === c}
                   className={clsx(
-                    "min-h-[36px] min-w-[42px] px-2 rounded-lg text-xs font-black border transition active:scale-95 cursor-pointer shrink-0",
+                    "min-h-[42px] min-w-[42px] px-2 rounded-lg text-xs font-black transition active:scale-95 cursor-pointer shrink-0",
                     activeCourse === c
-                      ? "bg-[#0D233A] text-white border-[#0D233A]"
-                      : "bg-[#F4F5F8] dark:bg-slate-800 text-gray-600 dark:text-slate-300 border-[#E3E5E8] dark:border-slate-700"
+                      ? "bg-[#0D233A] text-white"
+                      : "text-gray-500 dark:text-slate-400 hover:bg-[#F4F5F8] dark:hover:bg-slate-800"
                   )}
                 >
                   C{c}
                 </button>
               ))}
-              <label className="ml-auto flex items-center gap-1.5 text-[11px] font-semibold text-gray-600 dark:text-slate-300 shrink-0 cursor-pointer min-h-[36px]">
+              <label className="ml-auto flex items-center gap-1.5 text-[11px] font-semibold text-gray-600 dark:text-slate-300 shrink-0 cursor-pointer min-h-[42px] pl-2">
                 <input
                   type="checkbox"
                   className="w-4 h-4 accent-[#2CA01C]"
@@ -4011,7 +4019,7 @@ export default function POSPage() {
           )}
 
           {/* Cart Items List Area */}
-          <div onScroll={handleCartScroll} className='flex-1 flex flex-col gap-2 overflow-y-auto px-3 py-2.5 scrollbar-thin'>
+          <div onScroll={handleCartScroll} className='flex-1 flex flex-col divide-y divide-gray-100 dark:divide-slate-800 overflow-y-auto scrollbar-thin'>
             {cartItems?.length === 0 ? (
               <div className="flex flex-col items-center justify-center h-full text-center py-12 px-4 opacity-80">
                 <div className="w-14 h-14 rounded-full bg-[#F4F5F8] dark:bg-slate-800 border border-[#E3E5E8] dark:border-slate-700 flex items-center justify-center text-gray-400 mb-3">
@@ -4030,29 +4038,70 @@ export default function POSPage() {
                   const itemTotal = price * quantity;
                   const itemDiscount = liveCartSummary.itemDiscounts?.[id] || 0;
                   const isEditingThisNote = editingNoteIndex === i;
+                  const isSelected = selectedLineIndex === i;
+                  const lineCourse = Number(cartItem.course) || 1;
+                  const showCourseBadge = selectedDiningOption === "dinein" && coursesEnabled;
+                  const toggleLine = () => {
+                    setSelectedLineIndex(isSelected ? null : i);
+                    setSeatPickerIndex(null);
+                  };
 
                   return (
-                    <div 
-                      key={i} 
-                      className="text-xs rounded-xl p-2.5 border border-[#E3E5E8] dark:border-slate-800 bg-white dark:bg-slate-900 shadow-2xs transition hover:border-gray-300 select-none"
+                    <div
+                      key={i}
+                      className={clsx(
+                        "text-xs px-3 py-2 transition-colors select-none",
+                        isSelected ? "bg-sky-50 dark:bg-slate-800/70" : "bg-white dark:bg-slate-900"
+                      )}
                     >
-                      <div className="flex items-start justify-between gap-2">
+                      {/* Line summary: tap to select and open its actions */}
+                      <div
+                        role="button"
+                        tabIndex={0}
+                        aria-expanded={isSelected}
+                        onClick={toggleLine}
+                        onKeyDown={(e) => {
+                          if (e.key === 'Enter' || e.key === ' ') {
+                            e.preventDefault();
+                            toggleLine();
+                          }
+                        }}
+                        className="flex items-start gap-2 cursor-pointer touch-manipulation outline-none"
+                      >
+                        <span
+                          className={clsx(
+                            "shrink-0 min-w-[26px] h-[22px] px-1 rounded-md flex items-center justify-center text-[12px] font-black font-mono",
+                            isSelected ? "bg-[#0D233A] text-white" : "bg-[#F4F5F8] dark:bg-slate-800 text-gray-700 dark:text-slate-200"
+                          )}
+                        >
+                          {quantity}
+                        </span>
+
                         <div className="flex-1 min-w-0">
-                          <p className="font-bold text-gray-800 dark:text-slate-100 truncate text-[13px] leading-tight">
-                            <span className="text-gray-400 text-xs font-normal mr-1">#{i + 1}</span>
+                          <p className="font-bold text-gray-800 dark:text-slate-100 truncate text-[13px] leading-[22px]">
                             {title}
                           </p>
 
-                          {/* Variant & Addons Tag Chips */}
-                          {(variant || (addons && addons.length > 0)) && (
-                            <div className="flex flex-wrap gap-1 mt-1">
+                          {/* Variant, addons, course & seat */}
+                          {(variant || addons?.length > 0 || showCourseBadge || cartItem.seat) && (
+                            <div className="flex flex-wrap gap-1 mt-0.5">
+                              {showCourseBadge && (
+                                <span className="text-[10px] font-black px-1.5 py-0.5 rounded bg-sky-500/15 text-sky-700 dark:text-sky-300">
+                                  C{lineCourse}
+                                </span>
+                              )}
+                              {cartItem.seat && (
+                                <span className="text-[10px] font-black px-1.5 py-0.5 rounded bg-emerald-500/15 text-emerald-700 dark:text-emerald-300">
+                                  S{cartItem.seat}
+                                </span>
+                              )}
                               {variant && (
-                                <span className="text-[10px] font-semibold px-1.5 py-0.5 rounded bg-[#F4F5F8] dark:bg-slate-800 text-gray-600 dark:text-gray-300 border border-[#E3E5E8] dark:border-slate-700">
+                                <span className="text-[10px] font-semibold px-1.5 py-0.5 rounded bg-[#F4F5F8] dark:bg-slate-800 text-gray-600 dark:text-gray-300">
                                   {variant.title}
                                 </span>
                               )}
                               {addons?.map((addon, aIdx) => (
-                                <span key={aIdx} className="text-[10px] font-semibold px-1.5 py-0.5 rounded bg-[#F4F5F8] dark:bg-slate-800 text-[#008489] dark:text-emerald-400 border border-[#E3E5E8] dark:border-slate-700">
+                                <span key={aIdx} className="text-[10px] font-semibold px-1.5 py-0.5 rounded bg-[#F4F5F8] dark:bg-slate-800 text-[#008489] dark:text-emerald-400">
                                   +{addon.title}
                                 </span>
                               ))}
@@ -4062,7 +4111,7 @@ export default function POSPage() {
                           {/* Item-level promotion discount badge */}
                           {itemDiscount > 0 && (
                             <div className="mt-1 flex items-center gap-1">
-                              <span className="text-[10px] font-bold px-1.5 py-0.5 rounded bg-emerald-100 dark:bg-emerald-950/70 text-emerald-800 dark:text-emerald-300 border border-emerald-300 dark:border-emerald-800 flex items-center gap-1 shadow-2xs">
+                              <span className="text-[10px] font-bold px-1.5 py-0.5 rounded bg-emerald-100 dark:bg-emerald-950/70 text-emerald-800 dark:text-emerald-300 flex items-center gap-1">
                                 <IconTag size={11} />
                                 Deal: -{currency}{Number(itemDiscount).toFixed(2)}
                               </span>
@@ -4073,7 +4122,7 @@ export default function POSPage() {
                           {cartItem.combo?.components?.length > 0 && (
                             <div className="flex flex-wrap gap-1 mt-1">
                               {cartItem.combo.components.map((c, cIdx) => (
-                                <span key={cIdx} className="text-[10px] font-semibold px-1.5 py-0.5 rounded bg-sky-50 dark:bg-sky-950/50 text-sky-800 dark:text-sky-300 border border-sky-200 dark:border-sky-900">
+                                <span key={cIdx} className="text-[10px] font-semibold px-1.5 py-0.5 rounded bg-sky-50 dark:bg-sky-950/50 text-sky-800 dark:text-sky-300">
                                   {c.title}{c.extra_price > 0 ? ` +${currency}${Number(c.extra_price).toFixed(2)}` : ''}
                                 </span>
                               ))}
@@ -4084,10 +4133,10 @@ export default function POSPage() {
                           {cartItem.adjust?.type && (
                             <div className="mt-1 flex items-center gap-1">
                               <span className={clsx(
-                                "text-[10px] font-black px-1.5 py-0.5 rounded border flex items-center gap-1 uppercase",
+                                "text-[10px] font-black px-1.5 py-0.5 rounded flex items-center gap-1 uppercase",
                                 cartItem.adjust.type === 'comp'
-                                  ? "bg-violet-100 dark:bg-violet-950/60 text-violet-800 dark:text-violet-300 border-violet-300 dark:border-violet-800"
-                                  : "bg-amber-100 dark:bg-amber-950/60 text-amber-800 dark:text-amber-300 border-amber-300 dark:border-amber-800"
+                                  ? "bg-violet-100 dark:bg-violet-950/60 text-violet-800 dark:text-violet-300"
+                                  : "bg-amber-100 dark:bg-amber-950/60 text-amber-800 dark:text-amber-300"
                               )}>
                                 {cartItem.adjust.type === 'comp' ? <IconGift size={11} /> : <IconDiscount2 size={11} />}
                                 {cartItem.adjust.type === 'comp'
@@ -4100,16 +4149,9 @@ export default function POSPage() {
                             </div>
                           )}
 
-                          {/* Existing notes indicator */}
+                          {/* Note */}
                           {notes && !isEditingThisNote && (
-                            <div 
-                              onClick={() => {
-                                setEditingNoteIndex(i);
-                                setInlineNoteText(notes || '');
-                              }}
-                              className="mt-1.5 flex items-center gap-1 text-[11px] text-amber-700 dark:text-amber-300 bg-amber-500/15 border border-amber-500/30 px-2 py-0.5 rounded-lg cursor-pointer hover:bg-amber-500/25 transition"
-                              title="Click to edit notes"
-                            >
+                            <div className="mt-1 flex items-center gap-1 text-[11px] text-amber-700 dark:text-amber-300">
                               <IconNote size={12} className="shrink-0 text-amber-600" />
                               <span className="truncate">{notes}</span>
                             </div>
@@ -4117,7 +4159,7 @@ export default function POSPage() {
                         </div>
 
                         {/* Line Total & Unit Price */}
-                        <div className="text-right shrink-0">
+                        <div className="text-right shrink-0 leading-tight pt-0.5">
                           {itemDiscount > 0 ? (
                             <>
                               <p className="font-black text-emerald-600 dark:text-emerald-400 text-sm font-mono">
@@ -4130,10 +4172,12 @@ export default function POSPage() {
                           ) : (
                             <>
                               <p className="font-black text-gray-900 dark:text-white text-sm font-mono">{currency}{itemTotal.toFixed(2)}</p>
-                              <p className="text-[10px] text-gray-400 font-mono">
-                                {cartItem.adjust?.type && <span className="line-through mr-1">{currency}{Number(cartItem.adjust.original_price || 0).toFixed(2)}</span>}
-                                {currency}{Number(price).toFixed(2)} ea
-                              </p>
+                              {(quantity > 1 || cartItem.adjust?.type) && (
+                                <p className="text-[10px] text-gray-400 font-mono">
+                                  {cartItem.adjust?.type && <span className="line-through mr-1">{currency}{Number(cartItem.adjust.original_price || 0).toFixed(2)}</span>}
+                                  {currency}{Number(price).toFixed(2)} ea
+                                </p>
+                              )}
                             </>
                           )}
                         </div>
@@ -4141,14 +4185,14 @@ export default function POSPage() {
 
                       {/* Inline Note Editor Box */}
                       {isEditingThisNote && (
-                        <div className="mt-2 p-2 rounded-xl bg-[#F4F5F8] dark:bg-slate-800 border border-[#E3E5E8] dark:border-slate-700 space-y-1.5 animate-in fade-in duration-150">
-                          <div className="flex flex-wrap gap-1">
+                        <div className="mt-2 p-2 rounded-xl bg-[#F4F5F8] dark:bg-slate-800 space-y-1.5 animate-in fade-in duration-150">
+                          <div className="flex flex-wrap gap-1.5">
                             {["No onions", "Less spicy", "No ice", "Extra sauce", "Allergy alert"].map((preset) => (
                               <button
                                 key={preset}
                                 type="button"
                                 onClick={() => setInlineNoteText(prev => prev ? `${prev}, ${preset}` : preset)}
-                                className="text-[10px] px-1.5 py-0.5 rounded border border-gray-300 dark:border-slate-700 bg-white dark:bg-slate-900 hover:bg-gray-50 font-semibold text-gray-600 cursor-pointer"
+                                className="min-h-[42px] text-xs px-2.5 rounded-lg bg-white dark:bg-slate-900 font-semibold text-gray-600 dark:text-slate-300 active:scale-95 cursor-pointer"
                               >
                                 +{preset}
                               </button>
@@ -4161,7 +4205,7 @@ export default function POSPage() {
                               value={inlineNoteText}
                               onChange={(e) => setInlineNoteText(e.target.value)}
                               placeholder="Kitchen instructions..."
-                              className="flex-1 text-xs px-2.5 py-1.5 rounded-lg border border-gray-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-gray-800 dark:text-white outline-none"
+                              className="flex-1 min-h-[42px] text-sm px-3 rounded-lg bg-white dark:bg-slate-900 text-gray-800 dark:text-white outline-none focus:ring-2 focus:ring-[#2CA01C]/40"
                               onKeyDown={(e) => {
                                 if (e.key === 'Enter') {
                                   handleSaveInlineNote(i, inlineNoteText);
@@ -4171,165 +4215,173 @@ export default function POSPage() {
                             <button
                               type="button"
                               onClick={() => handleSaveInlineNote(i, inlineNoteText)}
-                              className="px-2.5 py-1.5 rounded-lg bg-[#2CA01C] text-white text-xs font-bold hover:bg-[#248417] active:scale-95 cursor-pointer"
+                              className="min-w-[42px] min-h-[42px] rounded-lg bg-[#2CA01C] text-white flex items-center justify-center hover:bg-[#248417] active:scale-95 cursor-pointer"
                               title="Save note"
                             >
-                              <IconCheck size={14} stroke={3} />
+                              <IconCheck size={18} stroke={3} />
                             </button>
                             <button
                               type="button"
                               onClick={() => setEditingNoteIndex(null)}
-                              className="p-1.5 rounded-lg bg-white dark:bg-slate-900 text-gray-400 hover:text-gray-700 cursor-pointer"
+                              className="min-w-[42px] min-h-[42px] rounded-lg bg-white dark:bg-slate-900 text-gray-400 hover:text-gray-700 flex items-center justify-center active:scale-95 cursor-pointer"
                               title="Cancel"
                             >
-                              <IconX size={14} stroke={iconStroke} />
+                              <IconX size={18} stroke={iconStroke} />
                             </button>
                           </div>
                         </div>
                       )}
 
-                      {/* Steppers & Line Actions */}
-                      <div className="flex items-center justify-between mt-2 pt-2 border-t border-gray-100 dark:border-slate-800">
-                        {/* Stepper: clean borderless and backgroundless icons */}
-                        <div className="flex items-center gap-0.5 select-none">
-                          <button
-                            type="button"
-                            onClick={() => minusCartItemQuantity(i, quantity)}
-                            className="min-w-[32px] min-h-[32px] flex items-center justify-center text-gray-700 dark:text-slate-200 hover:text-red-500 active:scale-90 transition cursor-pointer touch-manipulation"
-                            title="Decrease"
-                          >
-                            <IconMinus size={20} stroke={2.5} />
-                          </button>
-                          <span className="min-w-[26px] text-center font-bold text-xs sm:text-sm text-gray-900 dark:text-white font-mono">{quantity}</span>
-                          <button
-                            type="button"
-                            onClick={() => addCartItemQuantity(i, quantity)}
-                            className="min-w-[32px] min-h-[32px] flex items-center justify-center text-gray-700 dark:text-slate-200 hover:text-[#2CA01C] dark:hover:text-[#2CA01C] active:scale-90 transition cursor-pointer touch-manipulation"
-                            title="Increase"
-                          >
-                            <IconPlus size={20} stroke={2.5} />
-                          </button>
-                          {selectedDiningOption === "dinein" && (
-                            <>
-                              {isKitchenEnabled && (
-                                <button
-                                  type="button"
-                                  onClick={() => cycleLineCourse(i)}
-                                  title={t('pos_ops.change_course', 'Change course')}
-                                  className={clsx(
-                                    "ml-1 min-w-[34px] min-h-[32px] px-1.5 rounded-lg text-[11px] font-black border transition active:scale-90 cursor-pointer touch-manipulation",
-                                    (Number(cartItem.course) || 1) > 1
-                                      ? "bg-sky-500/15 border-sky-500/40 text-sky-700 dark:text-sky-300"
-                                      : "bg-[#F4F5F8] dark:bg-slate-800 border-[#E3E5E8] dark:border-slate-700 text-gray-500"
-                                  )}
-                                >
-                                  C{Number(cartItem.course) || 1}
-                                </button>
-                              )}
+                      {/* Actions for the selected line */}
+                      {isSelected && (
+                        <div className="mt-2 space-y-2 animate-in fade-in duration-150">
+                          <div className="flex items-center gap-2 flex-wrap">
+                            {/* Quantity stepper */}
+                            <div className="flex items-center rounded-xl bg-white dark:bg-slate-900 shadow-2xs">
+                              <button
+                                type="button"
+                                onClick={() => minusCartItemQuantity(i, quantity)}
+                                className="w-[46px] h-[46px] flex items-center justify-center text-gray-700 dark:text-slate-200 active:scale-95 transition cursor-pointer touch-manipulation"
+                                aria-label={t('pos_ops.decrease', 'Decrease')}
+                              >
+                                <IconMinus size={20} stroke={2.5} />
+                              </button>
+                              <span className="min-w-[32px] text-center font-black text-base text-gray-900 dark:text-white font-mono">{quantity}</span>
+                              <button
+                                type="button"
+                                onClick={() => addCartItemQuantity(i, quantity)}
+                                className="w-[46px] h-[46px] flex items-center justify-center text-[#2CA01C] active:scale-95 transition cursor-pointer touch-manipulation"
+                                aria-label={t('pos_ops.increase', 'Increase')}
+                              >
+                                <IconPlus size={20} stroke={2.5} />
+                              </button>
+                            </div>
+
+                            {/* Course (dine-in, when courses are on) */}
+                            {selectedDiningOption === "dinein" && coursesEnabled && (
+                              <div className="flex items-center gap-1 p-1 rounded-xl bg-white dark:bg-slate-900 shadow-2xs">
+                                {[1, 2, 3, 4].map((c) => (
+                                  <button
+                                    key={c}
+                                    type="button"
+                                    onClick={() => setLineCourse(i, c)}
+                                    aria-pressed={lineCourse === c}
+                                    className={clsx(
+                                      "min-w-[42px] h-[38px] rounded-lg text-xs font-black transition active:scale-95 cursor-pointer touch-manipulation",
+                                      lineCourse === c ? "bg-sky-600 text-white" : "text-gray-500 dark:text-slate-400"
+                                    )}
+                                  >
+                                    C{c}
+                                  </button>
+                                ))}
+                              </div>
+                            )}
+
+                            {/* Seat (dine-in) */}
+                            {selectedDiningOption === "dinein" && (
                               <button
                                 type="button"
                                 onClick={() => setSeatPickerIndex(seatPickerIndex === i ? null : i)}
-                                title={t('pos_ops.seat', 'Seat')}
+                                aria-expanded={seatPickerIndex === i}
                                 className={clsx(
-                                  "ml-1 min-w-[34px] min-h-[32px] px-1.5 rounded-lg text-[11px] font-black border transition active:scale-90 cursor-pointer touch-manipulation",
+                                  "h-[46px] px-3 rounded-xl text-xs font-black flex items-center gap-1.5 shadow-2xs transition active:scale-95 cursor-pointer touch-manipulation",
                                   cartItem.seat
-                                    ? "bg-emerald-500/15 border-emerald-500/40 text-emerald-700 dark:text-emerald-300"
-                                    : "bg-[#F4F5F8] dark:bg-slate-800 border-[#E3E5E8] dark:border-slate-700 text-gray-500"
+                                    ? "bg-emerald-600 text-white"
+                                    : "bg-white dark:bg-slate-900 text-gray-600 dark:text-slate-300"
                                 )}
                               >
-                                {cartItem.seat ? `S${cartItem.seat}` : 'S–'}
+                                <IconArmchair2 size={17} stroke={iconStroke} />
+                                {cartItem.seat ? `${t('pos_ops.seat', 'Seat')} ${cartItem.seat}` : t('pos_ops.seat', 'Seat')}
                               </button>
-                            </>
+                            )}
+                          </div>
+
+                          {/* Seat picker */}
+                          {seatPickerIndex === i && (
+                            <div className="flex flex-wrap items-center gap-1.5">
+                              {Array.from({ length: Math.max(4, Math.min(20, Number(guestCount) || 1)) }, (_, k) => k + 1).map((seatNo) => (
+                                <button
+                                  key={seatNo}
+                                  type="button"
+                                  onClick={() => setLineSeat(i, seatNo)}
+                                  className={clsx(
+                                    "min-w-[42px] min-h-[42px] rounded-xl text-sm font-black active:scale-95 transition cursor-pointer",
+                                    Number(cartItem.seat) === seatNo
+                                      ? "bg-emerald-600 text-white"
+                                      : "bg-white dark:bg-slate-900 text-gray-700 dark:text-slate-200"
+                                  )}
+                                >
+                                  {seatNo}
+                                </button>
+                              ))}
+                              <button
+                                type="button"
+                                onClick={() => setLineSeat(i, null)}
+                                className="min-h-[42px] px-3 rounded-xl text-xs font-bold bg-white dark:bg-slate-900 text-gray-500 active:scale-95 cursor-pointer"
+                              >
+                                {t('pos_ops.no_seat', 'Shared')}
+                              </button>
+                            </div>
                           )}
-                        </div>
 
-                        {/* Note toggle, Duplicate, and Delete actions */}
-                        <div className="flex items-center gap-1.5 select-none">
-                          {/* Note Button */}
-                          <button
-                            type="button"
-                            onClick={() => {
-                              if (isEditingThisNote) {
-                                setEditingNoteIndex(null);
-                              } else {
-                                setEditingNoteIndex(i);
-                                setInlineNoteText(notes || '');
-                              }
-                            }}
-                            title={t('pos.add_notes', 'Note')}
-                            className={clsx(
-                              "min-w-[34px] min-h-[34px] rounded-lg transition text-xs flex items-center justify-center border cursor-pointer touch-manipulation active:scale-90",
-                              notes 
-                                ? "bg-amber-500/15 border-amber-500/40 text-amber-700 dark:text-amber-400 font-bold" 
-                                : "bg-[#F4F5F8] dark:bg-slate-800 border-[#E3E5E8] dark:border-slate-700 text-gray-500 hover:text-gray-800"
-                            )}
-                          >
-                            <IconNote size={15} stroke={iconStroke} />
-                          </button>
-
-                          {/* Comp / Discount Button */}
-                          <button
-                            type="button"
-                            onClick={() => setAdjustLineIndex(i)}
-                            title={t('pos_ops.comp_or_discount', 'Comp or discount')}
-                            aria-label={t('pos_ops.comp_or_discount', 'Comp or discount')}
-                            className={clsx(
-                              "min-w-[34px] min-h-[34px] rounded-lg transition text-xs flex items-center justify-center border cursor-pointer touch-manipulation active:scale-90",
-                              cartItem.adjust?.type
-                                ? "bg-violet-500/15 border-violet-500/40 text-violet-700 dark:text-violet-300"
-                                : "bg-[#F4F5F8] dark:bg-slate-800 border-[#E3E5E8] dark:border-slate-700 text-gray-500 hover:text-gray-800"
-                            )}
-                          >
-                            <IconGift size={15} stroke={iconStroke} />
-                          </button>
-
-                          {/* Duplicate Item Button */}
-                          <button
-                            type="button"
-                            onClick={() => handleDuplicateCartItem(i)}
-                            title={t('pos.duplicate', 'Duplicate item')}
-                            className="min-w-[34px] min-h-[34px] rounded-lg bg-[#F4F5F8] dark:bg-slate-800 border border-[#E3E5E8] dark:border-slate-700 text-gray-500 hover:text-gray-800 flex items-center justify-center transition active:scale-90 cursor-pointer touch-manipulation"
-                          >
-                            <IconCopy size={15} stroke={iconStroke} />
-                          </button>
-
-                          {/* Remove Item Button */}
-                          <button
-                            type="button"
-                            onClick={() => removeItemFromCart(i)}
-                            title={t('pos.remove_item', 'Remove')}
-                            className="min-w-[34px] min-h-[34px] rounded-lg bg-[#F4F5F8] dark:bg-slate-800 border border-[#E3E5E8] dark:border-slate-700 text-gray-500 hover:text-red-600 hover:bg-red-50 dark:hover:bg-red-950/40 flex items-center justify-center transition active:scale-90 cursor-pointer touch-manipulation"
-                          >
-                            <IconTrash size={15} stroke={iconStroke} />
-                          </button>
-                        </div>
-                      </div>
-
-                      {/* Seat picker */}
-                      {seatPickerIndex === i && (
-                        <div className="mt-2 flex flex-wrap items-center gap-1.5">
-                          {Array.from({ length: Math.max(4, Math.min(20, Number(guestCount) || 1)) }, (_, k) => k + 1).map((seatNo) => (
-                            <button
-                              key={seatNo}
-                              type="button"
-                              onClick={() => setLineSeat(i, seatNo)}
-                              className={clsx(
-                                "min-w-[42px] min-h-[42px] rounded-xl text-sm font-black border active:scale-95 transition cursor-pointer",
-                                Number(cartItem.seat) === seatNo
-                                  ? "bg-emerald-600 text-white border-emerald-600"
-                                  : "bg-[#F4F5F8] dark:bg-slate-800 border-[#E3E5E8] dark:border-slate-700 text-gray-700 dark:text-slate-200"
-                              )}
-                            >
-                              {seatNo}
-                            </button>
-                          ))}
-                          <button
-                            type="button"
-                            onClick={() => setLineSeat(i, null)}
-                            className="min-h-[42px] px-3 rounded-xl text-xs font-bold border border-[#E3E5E8] dark:border-slate-700 text-gray-500 active:scale-95 cursor-pointer"
-                          >
-                            {t('pos_ops.no_seat', 'Shared')}
-                          </button>
+                          {/* Line actions */}
+                          <div className="grid grid-cols-4 gap-1.5">
+                            {[
+                              {
+                                key: 'note',
+                                icon: IconNote,
+                                label: t('pos.add_notes', 'Note'),
+                                active: !!notes || isEditingThisNote,
+                                activeClass: "bg-amber-500 text-white",
+                                onClick: () => {
+                                  if (isEditingThisNote) {
+                                    setEditingNoteIndex(null);
+                                  } else {
+                                    setEditingNoteIndex(i);
+                                    setInlineNoteText(notes || '');
+                                  }
+                                },
+                              },
+                              {
+                                key: 'adjust',
+                                icon: IconGift,
+                                label: t('pos_ops.comp_short', 'Comp / Disc'),
+                                active: !!cartItem.adjust?.type,
+                                activeClass: "bg-violet-600 text-white",
+                                onClick: () => setAdjustLineIndex(i),
+                              },
+                              {
+                                key: 'duplicate',
+                                icon: IconCopy,
+                                label: t('pos_ops.duplicate_short', 'Duplicate'),
+                                onClick: () => handleDuplicateCartItem(i),
+                              },
+                              {
+                                key: 'remove',
+                                icon: IconTrash,
+                                label: t('pos.remove_item', 'Remove'),
+                                danger: true,
+                                onClick: () => removeItemFromCart(i),
+                              },
+                            ].map(({ key, icon: Icon, label, active, activeClass, danger, onClick }) => (
+                              <button
+                                key={key}
+                                type="button"
+                                onClick={onClick}
+                                className={clsx(
+                                  "min-h-[52px] rounded-xl flex flex-col items-center justify-center gap-0.5 text-[11px] font-bold shadow-2xs transition active:scale-95 cursor-pointer touch-manipulation",
+                                  active
+                                    ? activeClass
+                                    : danger
+                                      ? "bg-white dark:bg-slate-900 text-red-600 dark:text-red-400"
+                                      : "bg-white dark:bg-slate-900 text-gray-700 dark:text-slate-200"
+                                )}
+                              >
+                                <Icon size={18} stroke={iconStroke} />
+                                <span className="truncate max-w-full px-1">{label}</span>
+                              </button>
+                            ))}
+                          </div>
                         </div>
                       )}
                     </div>

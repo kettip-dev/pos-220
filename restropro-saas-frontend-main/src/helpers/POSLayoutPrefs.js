@@ -14,6 +14,7 @@ export const DEFAULT_DISPLAY_PREFS = {
   showImages: true, // photo tiles; off = colour-coded text tiles (fastest to scan)
   showPrice: true,
   showCategory: true, // category name under the item (only in "All" / Favorites)
+  useCourses: false, // dine-in course bar (C1–C4) with hold & fire
 };
 
 function notify() {
@@ -73,6 +74,7 @@ export function getDisplayPrefs() {
     ["showImages", "showPrice", "showCategory"].forEach((k) => {
       prefs[k] = prefs[k] !== false;
     });
+    prefs.useCourses = prefs.useCourses === true;
     return prefs;
   } catch {
     return { ...DEFAULT_DISPLAY_PREFS };

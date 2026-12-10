@@ -5535,7 +5535,11 @@
     "reason_loyal_guest": "Regular guest",
     "reason_staff_discount": "Staff discount",
     "reason_price_match": "Price match",
-    "reason_other": "Other"
+    "reason_other": "Other",
+    "comp_short": "Comp / Disc",
+    "duplicate_short": "Duplicate",
+    "decrease": "Decrease",
+    "increase": "Increase"
   },
   "combos": {
     "saved": "Combo saved",

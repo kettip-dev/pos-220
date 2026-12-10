@@ -5506,7 +5506,11 @@
     "reason_loyal_guest": "ភ្ញៀវប្រចាំ",
     "reason_staff_discount": "បញ្ចុះតម្លៃបុគ្គលិក",
     "reason_price_match": "ផ្គូផ្គងតម្លៃ",
-    "reason_other": "ផ្សេងៗ"
+    "reason_other": "ផ្សេងៗ",
+    "comp_short": "ឥតគិតថ្លៃ / បញ្ចុះ",
+    "duplicate_short": "ចម្លង",
+    "decrease": "បន្ថយ",
+    "increase": "បន្ថែម"
   },
   "combos": {
     "saved": "បានរក្សាទុកឈុត",

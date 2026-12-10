@@ -11,6 +11,7 @@ import {
   IconTag,
   IconCurrencyDollar,
   IconCoffee,
+  IconListNumbers,
 } from "@tabler/icons-react";
 import { useTranslation } from "react-i18next";
 import Page from "../../components/Page";
@@ -232,6 +233,20 @@ export default function POSLayoutSettingsPage() {
                 onChange={(v) => update({ showCategory: v })}
               />
             </div>
+          </Section>
+
+          {/* Order ticket features */}
+          <Section
+            title={t("pos_layout.ticket_features", "Order ticket")}
+            description={t("pos_layout.ticket_features_desc", "Turn on only what this terminal's staff use, to keep the ticket simple.")}
+          >
+            <ToggleRow
+              icon={IconListNumbers}
+              label={t("pos_layout.use_courses", "Courses (hold & fire)")}
+              hint={t("pos_layout.use_courses_hint", "Dine-in: put items in courses C1–C4 and hold later courses until fired. Needs the kitchen enabled.")}
+              checked={prefs.useCourses}
+              onChange={(v) => update({ useCourses: v })}
+            />
           </Section>
 
           {/* Ticket side */}
