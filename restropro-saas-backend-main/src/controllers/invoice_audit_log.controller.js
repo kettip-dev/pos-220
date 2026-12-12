@@ -1,6 +1,7 @@
 const {
   getInvoiceAuditLogsDB,
   getInvoiceAuditLogsForInvoiceDB,
+  getInvoiceTimelineDB,
 } = require("../services/invoice_audit_log.service");
 
 const labelBusinesses = (rows, scope) => {
@@ -70,6 +71,36 @@ exports.getInvoiceAuditLogForInvoice = async (req, res) => {
     return res.status(500).json({
       success: false,
       message: req.__("something_went_wrong_try_later"), // Translate message
+    });
+  }
+};
+
+
+exports.getInvoiceTimeline = async (req, res) => {
+  try {
+    const scope = req.dataScope;
+    const invoiceId = Number(req.params.invoiceId);
+    if (!Number.isInteger(invoiceId) || invoiceId <= 0) {
+      return res.status(400).json({ success: false, message: req.__("please_provide_required_details") });
+    }
+
+    const timeline = await getInvoiceTimelineDB(scope, invoiceId);
+    if (!timeline) {
+      return res.status(404).json({ success: false, message: req.__("invoice_not_found") });
+    }
+
+    const { businessTenantId, ...invoice } = timeline.invoice;
+    return res.status(200).json({
+      invoice: businessTenantId != null
+        ? { ...invoice, businessTenantId, business: scope.businessNames?.[businessTenantId] || `#${businessTenantId}` }
+        : invoice,
+      events: timeline.events,
+    });
+  } catch (error) {
+    console.error(error);
+    return res.status(500).json({
+      success: false,
+      message: req.__("something_went_wrong_try_later"),
     });
   }
 };

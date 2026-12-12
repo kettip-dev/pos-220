@@ -4,6 +4,7 @@ import { useNavigate } from "react-router-dom";
 import Page from "../components/Page";
 import { isAllBusinessesScope } from "../helpers/BusinessScope";
 import {
+  IconAlertTriangle,
   IconArrowDown,
   IconArrowUp,
   IconArrowsSort,
@@ -43,6 +44,7 @@ import { getUserDetailsInLocalStorage } from "../helpers/UserDetails";
 import { SCOPES, hasFullBusinessAccess } from "../config/scopes";
 import DeleteModal from "../components/DeleteModal";
 import InvoiceAuditLogModal from "../components/InvoiceAuditLogModal";
+import { recordInvoiceReprint } from "../controllers/invoiceAuditLog.controller";
 import InvoiceDetailsDrawer from "../components/InvoiceDetailsDrawer";
 import RefundModal from "../components/register/RefundModal";
 import { IconReceiptRefund } from "@tabler/icons-react";
@@ -434,6 +436,9 @@ export default function InvoicesPage() {
       list = list.filter((inv) => inv.status !== "VOID");
     } else if (state.statusFilter === "VOID") {
       list = list.filter((inv) => inv.status === "VOID");
+    } else if (state.statusFilter === "ACTIVITY") {
+      // Voided, refunded, reprinted or written off after the sale.
+      list = list.filter((inv) => Number(inv.after_payment_activity) > 0);
     }
 
     list.sort((a, b) => {
@@ -464,11 +469,13 @@ export default function InvoicesPage() {
   const kpiStats = useMemo(() => {
     let paidCount = 0;
     let voidCount = 0;
+    let activityCount = 0;
     let netRevenue = 0;
     let taxAndService = 0;
     let totalDiscounts = 0;
 
     baseInvoicesList.forEach((inv) => {
+      if (Number(inv.after_payment_activity) > 0) activityCount += 1;
       if (inv.status === "VOID") {
         voidCount += 1;
       } else {
@@ -485,6 +492,7 @@ export default function InvoicesPage() {
       totalCount: baseInvoicesList.length,
       paidCount,
       voidCount,
+      activityCount,
       netRevenue,
       taxAndService,
       totalDiscounts,
@@ -774,6 +782,8 @@ export default function InvoicesPage() {
           orderId: orderIds,
           paymentMethod: paymentMethodText,
         });
+        // Every print from the invoice list is a reprint: the original was printed at checkout.
+        recordInvoiceReprint(invoiceId, "invoices");
       }
     } catch (error) {
       const message =
@@ -877,6 +887,11 @@ export default function InvoicesPage() {
     { key: "ALL", label: t("invoices.all", "All"), count: kpiStats.totalCount },
     { key: "PAID", label: t("invoices.paid", "Paid"), count: kpiStats.paidCount },
     { key: "VOID", label: t("invoices.void", "Void"), count: kpiStats.voidCount },
+    {
+      key: "ACTIVITY",
+      label: t("invoices.changed_after_payment", "Changed after payment"),
+      count: kpiStats.activityCount,
+    },
   ];
 
   const customRangeLabel =
@@ -1109,6 +1124,8 @@ export default function InvoicesPage() {
                       active
                         ? tab.key === "VOID"
                           ? "bg-rose-100 text-rose-700 dark:bg-rose-950/60 dark:text-rose-400"
+                          : tab.key === "ACTIVITY"
+                          ? "bg-orange-100 text-orange-700 dark:bg-orange-950/60 dark:text-orange-400"
                           : "bg-emerald-100 text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-400"
                         : "bg-slate-200/70 text-slate-500 dark:bg-neutral-700 dark:text-slate-400"
                     )}
@@ -1365,9 +1382,11 @@ export default function InvoicesPage() {
                   payment_type_id,
                   business,
                   status,
+                  after_payment_activity,
                 } = invoice;
 
                 const isVoid = status === "VOID";
+                const afterPaymentCount = Number(after_payment_activity) || 0;
                 const isSelected = selectedInvoices.has(invoice_id);
                 const orderIdsArr = orders?.map((o) => o.order_id) || [];
                 const tokenIdsArr =
@@ -1518,6 +1537,21 @@ export default function InvoicesPage() {
                           <span className="w-1.5 h-1.5 rounded-full bg-emerald-500" />
                           {t("invoices.paid_badge", "PAID")}
                         </span>
+                      )}
+                      {afterPaymentCount > 0 && (
+                        <button
+                          type="button"
+                          disabled={!canViewAuditLog}
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            if (canViewAuditLog) btnOpenAuditLogModal(invoice_id);
+                          }}
+                          title={t("invoices.after_payment_activity_title", "{{count}} change(s) after payment: void, refund, reprint or write-off", { count: afterPaymentCount })}
+                          className="ms-1 inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-full text-[11px] font-semibold bg-orange-50 text-orange-700 dark:bg-orange-950/60 dark:text-orange-300 ring-1 ring-inset ring-orange-200/70 dark:ring-orange-800 enabled:active:scale-95"
+                        >
+                          <IconAlertTriangle size={12} stroke={iconStroke} />
+                          {afterPaymentCount}
+                        </button>
                       )}
                     </td>
 
@@ -1753,6 +1787,7 @@ export default function InvoicesPage() {
         isOpen={auditLogModal.open}
         onClose={closeAuditLogModal}
         invoiceId={auditLogModal.invoice}
+        currency={state.currency}
       />
 
       <InvoiceDetailsDrawer

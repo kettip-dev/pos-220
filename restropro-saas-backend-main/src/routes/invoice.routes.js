@@ -16,6 +16,7 @@ const {
   voidInvoice,
   getRefundableItems,
   refundInvoice,
+  recordInvoiceReprint,
 } = require("../controllers/invoice.controller");
 
 const router = Router();
@@ -84,6 +85,18 @@ router.post(
   authorize([SCOPES.REFUND_INVOICES]),
   attachRegisterSessionOptional,
   refundInvoice
+);
+
+// Receipt reprints go on the invoice's activity trail (reprint-then-void is a
+// classic cash-theft pattern, so the owner can see and be alerted to it).
+router.post(
+  "/:id/reprint",
+  isLoggedIn,
+  isAuthenticated,
+  isSubscriptionActive,
+  authorize([SCOPES.INVOICES, SCOPES.POS]),
+  attachRegisterSessionOptional,
+  recordInvoiceReprint
 );
 
 module.exports = router;

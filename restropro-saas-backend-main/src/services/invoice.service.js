@@ -53,6 +53,10 @@ exports.getInvoicesDB = async (type, from, to, scope) => {
             i.voided_at,
             i.voided_by,
             i.void_reason,
+            i.created_by,
+            (SELECT COUNT(*) FROM invoice_audit_log al
+              WHERE al.tenant_id = i.tenant_id AND al.invoice_id = i.id
+                AND al.action IN ('VOID', 'REFUND', 'REPRINT', 'WRITE_OFF')) AS after_payment_activity,
             o.table_id,
             st.table_title,
             st.\`floor\`,
@@ -165,6 +169,10 @@ exports.searchInvoicesDB = async (search, scope) => {
       i.voided_at,
       i.voided_by,
       i.void_reason,
+      i.created_by,
+      (SELECT COUNT(*) FROM invoice_audit_log al
+        WHERE al.tenant_id = i.tenant_id AND al.invoice_id = i.id
+          AND al.action IN ('VOID', 'REFUND', 'REPRINT', 'WRITE_OFF')) AS after_payment_activity,
       o.table_id,
       st.table_title,
       st.\`floor\`,
@@ -417,7 +425,7 @@ exports.getInvoiceOrdersDB = async (orderIds, scope) => {
  * already been Z-closed changes that day's takings, so it needs
  * `allowClosedSession` (REGISTER_MANAGE).
  */
-exports.voidInvoiceDB = async (invoiceId, tenantId, reason, username, { session = null, allowClosedSession = false } = {}) => {
+exports.voidInvoiceDB = async (invoiceId, tenantId, reason, username, { session = null, allowClosedSession = false, approvedBy = null } = {}) => {
   const conn = await getMySqlPromiseConnection();
   try {
     await conn.beginTransaction();
@@ -464,12 +472,21 @@ exports.voidInvoiceDB = async (invoiceId, tenantId, reason, username, { session 
     const { restoreGiftCardsForInvoiceTx } = require("./gift_card.service");
     await restoreGiftCardsForInvoiceTx(conn, { tenantId, invoiceId: Number(invoiceId), username });
 
-    await conn.query(
-      `INSERT INTO invoice_audit_log
-       (tenant_id, invoice_id, invoice_number, action, performed_by, reason, previous_status, new_status)
-       VALUES (?, ?, ?, 'VOID', ?, ?, ?, 'VOID')`,
-      [tenantId, invoiceId, invoiceId, username, reason, invoice.status]
-    );
+    const { logInvoiceActivityTx } = require("./invoice_audit_log.service");
+    await logInvoiceActivityTx(conn, {
+      tenantId,
+      invoiceId: Number(invoiceId),
+      action: "VOID",
+      performedBy: username,
+      approvedBy,
+      reason,
+      amount: Number(invoice.total || 0),
+      previousStatus: invoice.status,
+      newStatus: "VOID",
+      registerId: payoutSession?.register_id || null,
+      sessionId: payoutSession?.id || null,
+      details: collectedNet !== Number(invoice.total || 0) ? { moneyReturned: collectedNet } : null,
+    });
 
     await recordReversalTx(conn, {
       tenantId,

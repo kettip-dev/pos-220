@@ -42,3 +42,14 @@ export async function getInvoiceAuditLogsForInvoice(invoiceId) {
     throw error;
   }
 }
+
+export async function getInvoiceTimeline(invoiceId) {
+  return ApiClient.get(`/invoice-audit-logs/invoice/${invoiceId}/timeline`);
+}
+
+/** Put a receipt reprint on the invoice's activity trail. Never blocks printing. */
+export function recordInvoiceReprint(invoiceId, source = "invoices") {
+  return ApiClient.post(`/invoices/${invoiceId}/reprint`, { source }).catch((error) => {
+    console.warn("Could not record reprint", error?.message);
+  });
+}

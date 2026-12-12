@@ -36,6 +36,7 @@ import { CURRENCIES } from "../config/currencies.config";
 import { useTheme } from "../contexts/ThemeContext";
 import { getImageURL } from "../helpers/ImageHelper";
 import { triggerPrintReceipt } from "../helpers/ReceiptHelper";
+import { recordInvoiceReprint } from "../controllers/invoiceAuditLog.controller";
 import { getInvoiceOrders, getInvoicesInit } from "../controllers/invoices.controller";
 import { useCustomer360, useCustomerInvoices, saveCustomerProfileNotes } from "../controllers/customers.controller";
 import { useCustomerLoyaltyHistory, adjustCustomerPoints } from "../controllers/loyalty.controller";
@@ -703,6 +704,7 @@ function BillsTab({ phone, init, money, t }) {
         orderId: invoice.order_id,
         paymentMethod: invoice.payment_type,
       });
+      recordInvoiceReprint(invoice.invoice_no, "customer360");
     } catch (error) {
       toast.dismiss();
       toast.error(error?.response?.data?.message || t("invoices.error_processing_request", "Could not load the receipt"));

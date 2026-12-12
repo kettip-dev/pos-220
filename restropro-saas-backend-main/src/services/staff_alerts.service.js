@@ -33,6 +33,7 @@ exports.getStaffAlertSettingsDB = async (tenantId) => {
       min_amount: r ? Number(r.min_amount) : d.minAmount,
       peer_multiple: r ? Number(r.peer_multiple) : d.peerMultiple,
       max_no_sales: r ? Number(r.max_no_sales) : d.maxNoSales,
+      max_reprints: r && r.max_reprints != null ? Number(r.max_reprints) : d.maxReprints,
     };
   } finally {
     conn.release();
@@ -48,14 +49,16 @@ exports.updateStaffAlertSettingsDB = async (tenantId, body = {}) => {
     clamp(body.min_amount, 0, 1000000, d.minAmount),
     clamp(body.peer_multiple, 1.1, 20, d.peerMultiple),
     Math.round(clamp(body.max_no_sales, 0, 1000, d.maxNoSales)),
+    Math.round(clamp(body.max_reprints, 0, 1000, d.maxReprints)),
   ];
   const conn = await getMySqlPromiseConnection();
   try {
     await conn.query(
-      `INSERT INTO staff_alert_settings (tenant_id, is_enabled, max_rate_percent, min_amount, peer_multiple, max_no_sales)
-       VALUES (?, ?, ?, ?, ?, ?)
+      `INSERT INTO staff_alert_settings (tenant_id, is_enabled, max_rate_percent, min_amount, peer_multiple, max_no_sales, max_reprints)
+       VALUES (?, ?, ?, ?, ?, ?, ?)
        ON DUPLICATE KEY UPDATE is_enabled = VALUES(is_enabled), max_rate_percent = VALUES(max_rate_percent),
-         min_amount = VALUES(min_amount), peer_multiple = VALUES(peer_multiple), max_no_sales = VALUES(max_no_sales)`,
+         min_amount = VALUES(min_amount), peer_multiple = VALUES(peer_multiple), max_no_sales = VALUES(max_no_sales),
+         max_reprints = VALUES(max_reprints)`,
       values
     );
   } finally {
@@ -95,6 +98,7 @@ const buildMessage = (store, date, result) => {
         r.comp_amount > 0 ? `comps ${money(r.comp_amount)}` : null,
         r.item_discount_amount > 0 ? `item discounts ${money(r.item_discount_amount)}` : null,
         r.item_void_amount > 0 ? `item voids ${money(r.item_void_amount)}` : null,
+        r.reprints > 0 ? `${r.reprints} reprints` : null,
       ].filter(Boolean);
       if (parts.length) lines.push(`   ${escapeHtml(parts.join(" · "))}`);
     });

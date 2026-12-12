@@ -17,6 +17,7 @@ const { refundInvoiceDB, getRefundableItemsDB, getInvoiceRefundsDB, REFUND_REASO
 const { hasScope, resolveManagerApproval } = require("../middlewares/register.middleware");
 const { sendRegisterError } = require("./register.controller");
 const { SCOPES } = require("../config/user.config");
+const { recordInvoiceReprintDB } = require("../services/invoice_audit_log.service");
 
 exports.getInvoicesInit = async (req, res) => {
   try {
@@ -197,9 +198,23 @@ exports.voidInvoice = async (req, res) => {
       });
     }
 
+    // Void needs no manager today, but the audit trail records one when present:
+    // a register manager voiding counts as self-approved, and a cashier may
+    // attach a manager's Quick PIN.
+    const isManager = await hasScope(req, SCOPES.REGISTER_MANAGE);
+    let approvedBy = isManager ? username : null;
+    if (!isManager && req.body?.managerPin) {
+      const approval = await resolveManagerApproval(req, SCOPES.REGISTER_MANAGE);
+      if (!approval.approved) {
+        return res.status(403).json({ success: false, code: approval.reason, message: "Invalid manager PIN." });
+      }
+      approvedBy = approval.approvedBy;
+    }
+
     const result = await voidInvoiceDB(invoiceId, tenantId, reason, username, {
       session: req.registerSession,
-      allowClosedSession: await hasScope(req, SCOPES.REGISTER_MANAGE),
+      allowClosedSession: isManager,
+      approvedBy,
     });
 
     const io = req.app.get("io");
@@ -443,5 +458,28 @@ exports.getInvoiceOrders = async (req, res) => {
       success: false,
       message: req.__("something_went_wrong_try_later"), // Translate message
     });
+  }
+};
+
+
+/** Log a receipt reprint on the invoice's activity trail. Printing itself happens on the client. */
+exports.recordInvoiceReprint = async (req, res) => {
+  try {
+    const invoiceId = Number(req.params.id);
+    if (!Number.isInteger(invoiceId) || invoiceId <= 0) {
+      return res.status(400).json({ success: false, message: req.__("please_provide_required_details") });
+    }
+    const reprintNo = await recordInvoiceReprintDB(req.user.tenant_id, invoiceId, {
+      username: req.user.username,
+      session: req.registerSession,
+      source: req.body?.source,
+    });
+    if (reprintNo == null) {
+      return res.status(404).json({ success: false, message: req.__("invoice_not_found") });
+    }
+    return res.status(200).json({ success: true, reprintNo });
+  } catch (error) {
+    console.error(error);
+    return res.status(500).json({ success: false, message: req.__("something_went_wrong_try_later") });
   }
 };

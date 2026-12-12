@@ -1291,7 +1291,9 @@
     "showing_range": "Showing {{from}}–{{to}} of {{total}}",
     "page_of": "Page {{page}} of {{pages}}",
     "previous": "Previous",
-    "next": "Next"
+    "next": "Next",
+    "changed_after_payment": "Changed after payment",
+    "after_payment_activity_title": "{{count}} change(s) after payment: void, refund, reprint or write-off"
   },
   "inactive_subscription": {
     "loading_message": "Please wait...",
@@ -3891,7 +3893,29 @@
     "status_change": "Status change",
     "unknown_user": "Unknown",
     "no_history_for_invoice": "No audit history for this invoice.",
-    "audit_log_action_title": "Audit Log"
+    "audit_log_action_title": "Audit Log",
+    "timeline_title": "Invoice #{{invoiceId}} activity",
+    "created_by": "Created by",
+    "paid_by": "Payment taken by",
+    "total": "Total",
+    "after_payment": "after payment",
+    "by": "By",
+    "approved_by": "Approved by",
+    "close": "Close",
+    "column_approved_by": "Approved by",
+    "column_amount": "Amount",
+    "action_order_opened": "Order opened",
+    "action_item_comp": "Item comp",
+    "action_item_discount": "Item discount",
+    "action_item_void": "Item void",
+    "action_item_restore": "Item restored",
+    "action_created": "Created",
+    "action_payment": "Paid",
+    "action_pay_later": "Pay later",
+    "action_due_payment": "Due payment",
+    "action_reprint": "Reprint",
+    "action_refund": "Refund",
+    "action_write_off": "Write-off"
   },
   "tables": {
     "status_available": "Free",
@@ -5766,7 +5790,9 @@
     "no_telegram": "Set up Telegram (bot and chat) first",
     "send_failed": "Telegram send failed",
     "no_activity": "No sales or exceptions recorded today yet.",
-    "row_numbers": "Sales {{sales}} · taken off {{off}} ({{rate}})"
+    "row_numbers": "Sales {{sales}} · taken off {{off}} ({{rate}})",
+    "max_reprints": "Receipt reprints in a day",
+    "max_reprints_hint": "Flag at this many or more. 0 turns this check off. A bill voided after a reprint is always flagged."
   },
   "expenses": {
     "title": "Expenses",

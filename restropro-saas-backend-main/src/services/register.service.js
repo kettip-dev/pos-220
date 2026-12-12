@@ -1348,12 +1348,20 @@ exports.refundInvoiceDB = async (tenantId, invoiceId, { session, refundType, amo
       );
     }
 
-    await conn.query(
-      `INSERT INTO invoice_audit_log
-       (tenant_id, invoice_id, invoice_number, action, performed_by, reason, previous_status, new_status)
-       VALUES (?, ?, ?, 'REFUND', ?, ?, ?, ?)`,
-      [tenantId, invoiceId, invoiceId, username, `[${reasonCode}] Refund #${refundNo} ${refundAmount}${reason ? `: ${reason}` : ""}`, invoice.status, invoice.status]
-    ).catch((error) => {
+    await require("./invoice_audit_log.service").logInvoiceActivityTx(conn, {
+      tenantId,
+      invoiceId: Number(invoiceId),
+      action: "REFUND",
+      performedBy: username,
+      approvedBy,
+      reason: `[${reasonCode}] Refund #${refundNo} ${refundAmount}${reason ? `: ${reason}` : ""}`,
+      amount: Number(refundAmount),
+      previousStatus: invoice.status,
+      newStatus: invoice.status,
+      registerId: session?.register_id || null,
+      sessionId: session?.id || null,
+      details: { refundNo, refundType },
+    }).catch((error) => {
       // invoice_audit_log.action may be an ENUM without REFUND on older schemas; the refund itself still stands.
       console.warn("[refund] audit log insert skipped:", error.message);
     });

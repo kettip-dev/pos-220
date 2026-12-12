@@ -49,6 +49,7 @@ export default function StaffAlertsSettingsPage() {
   const [minAmount, setMinAmount] = useState("10");
   const [peer, setPeer] = useState("2.5");
   const [noSales, setNoSales] = useState("5");
+  const [reprints, setReprints] = useState("3");
   const [saving, setSaving] = useState(false);
   const [checking, setChecking] = useState(false);
   const [check, setCheck] = useState(null);
@@ -60,6 +61,7 @@ export default function StaffAlertsSettingsPage() {
     setMinAmount(String(data.min_amount));
     setPeer(String(data.peer_multiple));
     setNoSales(String(data.max_no_sales));
+    setReprints(String(data.max_reprints ?? 3));
   }, [data]);
 
   const save = async (e) => {
@@ -72,6 +74,7 @@ export default function StaffAlertsSettingsPage() {
         min_amount: Number(minAmount),
         peer_multiple: Number(peer),
         max_no_sales: Number(noSales),
+        max_reprints: Number(reprints),
       });
       await mutate();
       toast.success(t("staff_alerts.saved", "Saved"));
@@ -178,6 +181,12 @@ export default function StaffAlertsSettingsPage() {
             hint={t("staff_alerts.max_no_sales_hint", "Flag at this many or more. 0 turns this check off.")}
             value={noSales}
             onChange={setNoSales}
+          />
+          <NumberField
+            label={t("staff_alerts.max_reprints", "Receipt reprints in a day")}
+            hint={t("staff_alerts.max_reprints_hint", "Flag at this many or more. 0 turns this check off. A bill voided after a reprint is always flagged.")}
+            value={reprints}
+            onChange={setReprints}
           />
         </div>
 

@@ -1,5 +1,6 @@
 const { getMySqlPromiseConnection } = require("../config/mysql.db");
 const { registerError, cashBucketsForLine, getPaymentTypesMapTx, writeAuditTx } = require("./register.service");
+const { logInvoiceActivityTx } = require("./invoice_audit_log.service");
 
 /**
  * Pay Later (customer credit / house accounts).
@@ -110,16 +111,16 @@ exports.markInvoiceOnAccountTx = async (conn, { tenantId, invoiceId, credit, use
      WHERE id = ? AND tenant_id = ?`,
     [credit.paidNow > 0 ? "partial" : "unpaid", credit.balanceDue, credit.balanceDue, credit.dueDate, credit.note, invoiceId, tenantId]
   );
-  await conn.query(
-    `INSERT INTO invoice_audit_log
-     (tenant_id, invoice_id, invoice_number, action, performed_by, reason, previous_status, new_status)
-     VALUES (?, ?, ?, 'PAY_LATER', ?, ?, 'NEW', ?)`,
-    [
-      tenantId, invoiceId, invoiceId, username,
-      `Put ${credit.balanceDue.toFixed(2)} on account${credit.dueDate ? ` (due ${credit.dueDate})` : ""}${credit.note ? `: ${credit.note}` : ""}`,
-      credit.paidNow > 0 ? "PARTIAL" : "UNPAID",
-    ]
-  );
+  await logInvoiceActivityTx(conn, {
+    tenantId,
+    invoiceId,
+    action: "PAY_LATER",
+    performedBy: username,
+    reason: `Put ${credit.balanceDue.toFixed(2)} on account${credit.dueDate ? ` (due ${credit.dueDate})` : ""}${credit.note ? `: ${credit.note}` : ""}`,
+    amount: credit.balanceDue,
+    previousStatus: "NEW",
+    newStatus: credit.paidNow > 0 ? "PARTIAL" : "UNPAID",
+  });
 };
 
 /* -------------------------------------------------------------------------- */
@@ -374,16 +375,18 @@ exports.collectCustomerPaymentDB = async (tenantId, phone, { session, amount, pa
          WHERE id = ? AND tenant_id = ?`,
         [Math.max(0, alloc.balanceAfter), settled ? "paid" : "partial", alloc.invoiceId, tenantId]
       );
-      await conn.query(
-        `INSERT INTO invoice_audit_log
-         (tenant_id, invoice_id, invoice_number, action, performed_by, reason, previous_status, new_status)
-         VALUES (?, ?, ?, 'DUE_PAYMENT', ?, ?, ?, ?)`,
-        [
-          tenantId, alloc.invoiceId, alloc.invoiceId, username,
-          `Collected ${alloc.amount.toFixed(2)} by ${type.title}${reference ? ` (ref ${String(reference).slice(0, 100)})` : ""}; balance ${Math.max(0, alloc.balanceAfter).toFixed(2)}`,
-          "OWED", settled ? "PAID" : "PARTIAL",
-        ]
-      );
+      await logInvoiceActivityTx(conn, {
+        tenantId,
+        invoiceId: alloc.invoiceId,
+        action: "DUE_PAYMENT",
+        performedBy: username,
+        reason: `Collected ${alloc.amount.toFixed(2)} by ${type.title}${reference ? ` (ref ${String(reference).slice(0, 100)})` : ""}; balance ${Math.max(0, alloc.balanceAfter).toFixed(2)}`,
+        amount: alloc.amount,
+        previousStatus: "OWED",
+        newStatus: settled ? "PAID" : "PARTIAL",
+        registerId: session?.register_id || null,
+        sessionId: session?.id || null,
+      });
     }
 
     if (session) {
@@ -440,12 +443,16 @@ exports.writeOffInvoiceBalanceDB = async (tenantId, phone, invoiceId, { reason, 
        WHERE id = ? AND tenant_id = ?`,
       [amount, invoiceId, tenantId]
     );
-    await conn.query(
-      `INSERT INTO invoice_audit_log
-       (tenant_id, invoice_id, invoice_number, action, performed_by, reason, previous_status, new_status)
-       VALUES (?, ?, ?, 'WRITE_OFF', ?, ?, 'OWED', 'WRITTEN_OFF')`,
-      [tenantId, invoiceId, invoiceId, username, `Wrote off ${amount.toFixed(2)}: ${String(reason).slice(0, 400)}`]
-    );
+    await logInvoiceActivityTx(conn, {
+      tenantId,
+      invoiceId: Number(invoiceId),
+      action: "WRITE_OFF",
+      performedBy: username,
+      reason: `Wrote off ${amount.toFixed(2)}: ${String(reason).slice(0, 400)}`,
+      amount,
+      previousStatus: "OWED",
+      newStatus: "WRITTEN_OFF",
+    });
     await conn.commit();
     return { invoiceId: Number(invoiceId), amount };
   } catch (error) {

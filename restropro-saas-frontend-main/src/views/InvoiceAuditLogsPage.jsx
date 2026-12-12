@@ -18,6 +18,7 @@ import { mutate } from "swr";
 import { useInvoiceAuditLogs } from "../controllers/invoiceAuditLog.controller";
 import { useTheme } from "../contexts/ThemeContext";
 import { isAllBusinessesScope } from "../helpers/BusinessScope";
+import { ACTIVITY_TONES, AUDIT_LOG_ACTIONS, activityLabel, activityMeta } from "../config/invoiceActivity";
 
 const DATE_FILTERS = [
   { key: "today", value: "invoices.today" },
@@ -128,7 +129,9 @@ export default function InvoiceAuditLogsPage() {
             className="px-3 py-1.5 rounded-lg bg-restro-gray border border-restro-border-green outline-none text-sm"
           >
             <option value="">{t('auditLogs.action_all')}</option>
-            <option value="VOID">{t('auditLogs.action_void')}</option>
+            {AUDIT_LOG_ACTIONS.map((action) => (
+              <option key={action} value={action}>{activityLabel(t, action)}</option>
+            ))}
           </select>
           <button
             onClick={btnSearch}
@@ -190,6 +193,8 @@ export default function InvoiceAuditLogsPage() {
                   <th className="py-3 px-3">{t('auditLogs.column_invoice_number')}</th>
                   <th className="py-3 px-3 text-center">{t('auditLogs.column_action')}</th>
                   <th className="py-3 px-3">{t('auditLogs.column_performed_by')}</th>
+                  <th className="py-3 px-3">{t('auditLogs.column_approved_by', 'Approved by')}</th>
+                  <th className="py-3 px-3 text-right">{t('auditLogs.column_amount', 'Amount')}</th>
                   <th className="py-3 px-3 max-w-xs">{t('auditLogs.column_reason')}</th>
                   <th className="py-3 px-3 text-center">{t('auditLogs.column_previous_status')}</th>
                   <th className="py-3 px-3 text-center">{t('auditLogs.column_new_status')}</th>
@@ -215,25 +220,35 @@ export default function InvoiceAuditLogsPage() {
                       #{log.invoice_number}
                     </td>
                     <td className="py-3 px-3 text-center whitespace-nowrap">
-                      <span className="inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-bold tracking-wider uppercase border bg-[#fee2e2] text-[#991b1b] dark:bg-rose-950/70 dark:text-rose-400 border-[#fecaca] dark:border-rose-800">
-                        {t('auditLogs.action_void')}
+                      <span className={clsx("inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-bold tracking-wider uppercase border", (ACTIVITY_TONES[activityMeta(log.action).tone] || ACTIVITY_TONES.slate).badge)}>
+                        {activityLabel(t, log.action)}
                       </span>
                     </td>
                     <td className="py-3 px-3 text-slate-700 dark:text-slate-300">
                       {log.performed_by_name || log.performed_by || t('auditLogs.unknown_user')}
                     </td>
+                    <td className="py-3 px-3 text-slate-600 dark:text-slate-400">
+                      {log.approved_by && log.approved_by !== log.performed_by ? log.approved_by : "—"}
+                    </td>
+                    <td className="py-3 px-3 text-right tabular-nums text-slate-700 dark:text-slate-300">
+                      {log.amount != null ? Number(log.amount).toFixed(2) : "—"}
+                    </td>
                     <td className="py-3 px-3 max-w-xs truncate text-slate-600 dark:text-slate-400" title={log.reason}>
                       {log.reason}
                     </td>
                     <td className="py-3 px-3 text-center whitespace-nowrap">
-                      <span className="inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-bold tracking-wider uppercase border bg-[#dcfce7] text-[#15803d] dark:bg-emerald-950/70 dark:text-emerald-400 border-[#bbf7d0] dark:border-emerald-800">
-                        {log.previous_status}
-                      </span>
+                      {log.previous_status ? (
+                        <span className="inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-bold tracking-wider uppercase border bg-[#dcfce7] text-[#15803d] dark:bg-emerald-950/70 dark:text-emerald-400 border-[#bbf7d0] dark:border-emerald-800">
+                          {log.previous_status}
+                        </span>
+                      ) : "—"}
                     </td>
                     <td className="py-3 px-3 text-center whitespace-nowrap">
-                      <span className="inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-bold tracking-wider uppercase border bg-[#fee2e2] text-[#991b1b] dark:bg-rose-950/70 dark:text-rose-400 border-[#fecaca] dark:border-rose-800">
-                        {log.new_status}
-                      </span>
+                      {log.new_status ? (
+                        <span className={clsx("inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-bold tracking-wider uppercase border", log.new_status === "VOID" || log.new_status === "WRITTEN_OFF" ? ACTIVITY_TONES.red.badge : ACTIVITY_TONES.slate.badge)}>
+                          {log.new_status}
+                        </span>
+                      ) : "—"}
                     </td>
                   </tr>
                 ))}

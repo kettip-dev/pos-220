@@ -13,6 +13,7 @@ const DEFAULT_STAFF_ALERT_SETTINGS = {
   minAmount: 10, // ignore anything smaller than this (currency units)
   peerMultiple: 2.5, // exception rate this many times the team's rate
   maxNoSales: 5, // drawer opens with no sale in the period
+  maxReprints: 3, // receipt reprints in the period (0 = off)
 };
 
 const round2 = (n) => Math.round(Number(n || 0) * 100) / 100;
@@ -70,6 +71,14 @@ function flagStaffActivity(rawRows, settings = DEFAULT_STAFF_ALERT_SETTINGS, fmt
     }
     if (Number(s.maxNoSales) > 0 && Number(r.no_sales || 0) >= Number(s.maxNoSales)) {
       flags.push({ code: "no_sale_drawer", text: `${r.no_sales} drawer opens with no sale` });
+    }
+    // A reprinted receipt handed to the guest, then the bill voided and the cash
+    // kept, is the classic till-skimming pattern: any occurrence is worth a look.
+    if (Number(r.reprint_then_void || 0) > 0) {
+      flags.push({ code: "reprint_then_void", text: `${r.reprint_then_void} bill${Number(r.reprint_then_void) === 1 ? "" : "s"} voided after a receipt reprint` });
+    }
+    if (Number(s.maxReprints) > 0 && Number(r.reprints || 0) >= Number(s.maxReprints)) {
+      flags.push({ code: "reprints", text: `${r.reprints} receipt reprints (limit ${Number(s.maxReprints)})` });
     }
     return { ...r, flags, flag_text: flags.map((f) => f.text).join("; ") };
   });

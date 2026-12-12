@@ -3145,7 +3145,7 @@ const getCashierExceptionsReport = async (conn, type, from, to, tenantIds, curre
 const collectStaffActivity = async (conn, type, from, to, tenantIds) => {
   const created = getFilterCondition("created_at", type, from, to);
   const voided = getFilterCondition("voided_at", type, from, to);
-  const [sales, voids, refunds, discounts, lines, movements] = await Promise.all([
+  const [sales, voids, refunds, discounts, lines, movements, reprints, reprintVoids] = await Promise.all([
     query(conn, `
       SELECT created_by AS username, COUNT(*) AS bills, COALESCE(SUM(total), 0) AS amount
       FROM invoices WHERE tenant_id IN (?) AND ${nonVoidInvoiceFilter("")} AND ${created.filter}
@@ -3176,6 +3176,22 @@ const collectStaffActivity = async (conn, type, from, to, tenantIds) => {
       FROM register_cash_movements WHERE tenant_id IN (?) AND ${created.filter}
       GROUP BY created_by
     `, [tenantIds, ...created.params]),
+    query(conn, `
+      SELECT performed_by AS username, COUNT(*) AS count
+      FROM invoice_audit_log WHERE tenant_id IN (?) AND action = 'REPRINT' AND ${created.filter}
+      GROUP BY performed_by
+    `, [tenantIds, ...created.params]),
+    query(conn, `
+      SELECT i.voided_by AS username, COUNT(*) AS count
+      FROM invoices i
+      WHERE i.tenant_id IN (?) AND i.status = 'VOID' AND ${voided.filter}
+        AND EXISTS (
+          SELECT 1 FROM invoice_audit_log al
+          WHERE al.tenant_id = i.tenant_id AND al.invoice_id = i.id
+            AND al.action = 'REPRINT' AND al.created_at <= i.voided_at
+        )
+      GROUP BY i.voided_by
+    `, [tenantIds, ...voided.params]),
   ]);
 
   const byUser = new Map();
@@ -3186,7 +3202,7 @@ const collectStaffActivity = async (conn, type, from, to, tenantIds) => {
         username: key, bills: 0, sales: 0,
         voids: 0, void_amount: 0, refunds: 0, refund_amount: 0, discounts: 0, discount_amount: 0,
         comps: 0, comp_amount: 0, item_discounts: 0, item_discount_amount: 0, item_voids: 0, item_void_amount: 0,
-        no_sales: 0,
+        no_sales: 0, reprints: 0, reprint_then_void: 0,
       });
     }
     return byUser.get(key);
@@ -3202,6 +3218,8 @@ const collectStaffActivity = async (conn, type, from, to, tenantIds) => {
     if (r.action === "void") Object.assign(e, { item_voids: Number(r.count), item_void_amount: money(r.amount) });
   });
   movements.forEach((r) => Object.assign(entry(r.username), { no_sales: Number(r.no_sales || 0) }));
+  reprints.forEach((r) => Object.assign(entry(r.username), { reprints: Number(r.count) }));
+  reprintVoids.forEach((r) => Object.assign(entry(r.username), { reprint_then_void: Number(r.count) }));
   return [...byUser.values()];
 };
 
@@ -3215,6 +3233,7 @@ const loadStaffAlertSettings = async (conn, tenantId) => {
     minAmount: Number(r.min_amount),
     peerMultiple: Number(r.peer_multiple),
     maxNoSales: Number(r.max_no_sales),
+    maxReprints: r.max_reprints == null ? DEFAULT_STAFF_ALERT_SETTINGS.maxReprints : Number(r.max_reprints),
   };
 };
 
@@ -3236,6 +3255,8 @@ const getUnusualStaffActivityReport = async (conn, type, from, to, tenantIds, cu
       { label: "Taken Off Sales", value: total("exception_amount"), type: "money" },
       { label: "Team Rate %", value: teamRate, type: "number" },
       { label: "No-Sale Drawer Opens", value: total("no_sales"), type: "number" },
+      { label: "Receipt Reprints", value: total("reprints"), type: "number" },
+      { label: "Voided After Reprint", value: total("reprint_then_void"), type: "number" },
     ],
     tables: [{
       title: "Staff Activity",
@@ -3252,6 +3273,8 @@ const getUnusualStaffActivityReport = async (conn, type, from, to, tenantIds, cu
         { key: "item_discount_amount", label: "Item Discounts", type: "money" },
         { key: "item_void_amount", label: "Item Voids", type: "money" },
         { key: "no_sales", label: "No Sales", type: "number" },
+        { key: "reprints", label: "Reprints", type: "number" },
+        { key: "reprint_then_void", label: "Voided After Reprint", type: "number" },
       ],
       rows: rows.map(({ flags, ...r }) => r),
     }],
