@@ -54,6 +54,7 @@ exports.getInvoicesDB = async (type, from, to, scope) => {
             i.voided_by,
             i.void_reason,
             i.created_by,
+            (SELECT u.name FROM users u WHERE u.username = i.created_by AND u.tenant_id = i.tenant_id LIMIT 1) AS created_by_name,
             (SELECT COUNT(*) FROM invoice_audit_log al
               WHERE al.tenant_id = i.tenant_id AND al.invoice_id = i.id
                 AND al.action IN ('VOID', 'REFUND', 'REPRINT', 'WRITE_OFF')) AS after_payment_activity,
@@ -170,6 +171,7 @@ exports.searchInvoicesDB = async (search, scope) => {
       i.voided_by,
       i.void_reason,
       i.created_by,
+      (SELECT u.name FROM users u WHERE u.username = i.created_by AND u.tenant_id = i.tenant_id LIMIT 1) AS created_by_name,
       (SELECT COUNT(*) FROM invoice_audit_log al
         WHERE al.tenant_id = i.tenant_id AND al.invoice_id = i.id
           AND al.action IN ('VOID', 'REFUND', 'REPRINT', 'WRITE_OFF')) AS after_payment_activity,

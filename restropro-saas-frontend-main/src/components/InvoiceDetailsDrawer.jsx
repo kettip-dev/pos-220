@@ -24,6 +24,7 @@ import {
 import { iconStroke } from "../config/config";
 import { getInvoiceOrders } from "../controllers/invoices.controller";
 import clsx from "clsx";
+import { InvoiceActivitySummary, InvoiceActivityTimeline, useInvoiceTimeline } from "./InvoiceActivity";
 
 /**
  * Slide-over drawer for viewing full invoice details, items, variants,
@@ -53,6 +54,13 @@ export default function InvoiceDetailsDrawer({
   const [details, setDetails] = useState(null);
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState(null);
+  const [tab, setTab] = useState("details");
+  const activity = useInvoiceTimeline(invoiceId, isOpen && canViewAuditLog);
+
+  // Every invoice opens on its details.
+  useEffect(() => {
+    setTab("details");
+  }, [invoiceId, isOpen]);
 
   // Close on Escape key
   useEffect(() => {
@@ -299,8 +307,71 @@ export default function InvoiceDetailsDrawer({
             </div>
           </div>
 
+          {/* ── Tabs: Details / Activity ── */}
+          {canViewAuditLog && (
+            <div className="px-4 sm:px-5 pt-3 border-b border-slate-200 dark:border-zinc-800 shrink-0 flex gap-1" role="tablist">
+              {[
+                { key: "details", label: t("invoices.details_tab", "Details"), Icon: IconReceipt },
+                { key: "activity", label: t("invoices.activity_tab", "Activity"), Icon: IconHistory },
+              ].map(({ key, label, Icon }) => (
+                <button
+                  key={key}
+                  type="button"
+                  role="tab"
+                  aria-selected={tab === key}
+                  onClick={() => setTab(key)}
+                  className={clsx(
+                    "min-h-[42px] px-4 -mb-px border-b-2 text-sm font-semibold inline-flex items-center gap-1.5 transition active:scale-95",
+                    tab === key
+                      ? "border-emerald-600 text-emerald-700 dark:border-emerald-400 dark:text-emerald-400"
+                      : "border-transparent text-slate-500 hover:text-slate-800 dark:text-zinc-400 dark:hover:text-zinc-200"
+                  )}
+                >
+                  <Icon size={16} stroke={iconStroke} />
+                  {label}
+                  {key === "activity" && activity.timeline && (
+                    <span className="min-w-[20px] px-1.5 rounded-full text-[11px] tabular-nums bg-slate-100 text-slate-600 dark:bg-zinc-800 dark:text-zinc-300">
+                      {activity.timeline.events?.length || 0}
+                    </span>
+                  )}
+                </button>
+              ))}
+            </div>
+          )}
+
           {/* ── Scrollable Body ── */}
           <div className="flex-1 overflow-y-auto p-4 sm:p-5 space-y-4">
+            {tab === "activity" ? (
+              <div className="space-y-5">
+                {activity.isLoading && (
+                  <p className="text-sm text-slate-500 dark:text-zinc-400 py-8 text-center">{t("auditLogs.please_wait", "Please wait...")}</p>
+                )}
+                {!activity.isLoading && activity.error && (
+                  <p className="text-sm text-rose-600 py-8 text-center">{activity.error}</p>
+                )}
+                {!activity.isLoading && !activity.error && activity.timeline && (
+                  <>
+                    <InvoiceActivitySummary timeline={activity.timeline} currency={currency} />
+                    <InvoiceActivityTimeline timeline={activity.timeline} currency={currency} />
+                  </>
+                )}
+              </div>
+            ) : (
+            <>
+            {/* Who created / took payment / last changed */}
+            {canViewAuditLog && activity.timeline && (
+              <InvoiceActivitySummary
+                timeline={activity.timeline}
+                currency={currency}
+                onViewAll={() => setTab("activity")}
+              />
+            )}
+            {!canViewAuditLog && (invoiceSummary?.created_by_name || invoiceSummary?.created_by) && (
+              <div className="rounded-xl border border-slate-200 dark:border-zinc-800 px-3 py-2 text-xs text-slate-600 dark:text-zinc-400">
+                {t("auditLogs.created_by", "Created by")}{" "}
+                <span className="font-semibold text-slate-900 dark:text-white">{invoiceSummary.created_by_name || invoiceSummary.created_by}</span>
+              </div>
+            )}
             
             {/* Void Notice Banner */}
             {isVoid && (
@@ -626,6 +697,8 @@ export default function InvoiceDetailsDrawer({
                 </div>
               )}
             </div>
+            </>
+            )}
           </div>
 
           {/* ── Footer Touch Action Controls (min-h-[42px]) ── */}
@@ -654,13 +727,13 @@ export default function InvoiceDetailsDrawer({
               {canViewAuditLog && (
                 <button
                   type="button"
-                  onClick={() => onOpenAuditLogModal && onOpenAuditLogModal(invoiceId)}
-                  title={t("auditLogs.audit_log_action_title", "Audit Log")}
+                  onClick={() => setTab(tab === "activity" ? "details" : "activity")}
+                  title={t("invoices.activity_tab", "Activity")}
                   className="h-[42px] min-h-[42px] px-3.5 rounded-xl border border-slate-200 dark:border-zinc-700 bg-slate-50 dark:bg-zinc-800 hover:bg-slate-100 dark:hover:bg-zinc-700 text-slate-700 dark:text-zinc-200 flex items-center justify-center gap-1.5 text-xs font-semibold whitespace-nowrap transition active:scale-95 cursor-pointer shadow-2xs"
                 >
                   <IconHistory size={16} stroke={iconStroke} />
                   <span className="hidden sm:inline">
-                    {t("auditLogs.audit_log_action_title", "Audit Log")}
+                    {tab === "activity" ? t("invoices.details_tab", "Details") : t("invoices.activity_tab", "Activity")}
                   </span>
                 </button>
               )}

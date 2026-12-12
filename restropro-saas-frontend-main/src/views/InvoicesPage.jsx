@@ -1383,6 +1383,8 @@ export default function InvoicesPage() {
                   business,
                   status,
                   after_payment_activity,
+                  created_by,
+                  created_by_name,
                 } = invoice;
 
                 const isVoid = status === "VOID";
@@ -1562,6 +1564,12 @@ export default function InvoicesPage() {
                         </div>
                         <div className="text-[11px] text-slate-400 tabular-nums">
                           {new Intl.DateTimeFormat("en", { timeStyle: "short" }).format(createdAt)}
+                          {(created_by_name || created_by) && (
+                            <span className="font-sans" title={t("auditLogs.created_by", "Created by")}>
+                              {" · "}
+                              {created_by_name || created_by}
+                            </span>
+                          )}
                         </div>
                       </td>
                     )}

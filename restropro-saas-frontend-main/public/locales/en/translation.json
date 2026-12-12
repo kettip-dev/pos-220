@@ -1293,7 +1293,9 @@
     "previous": "Previous",
     "next": "Next",
     "changed_after_payment": "Changed after payment",
-    "after_payment_activity_title": "{{count}} change(s) after payment: void, refund, reprint or write-off"
+    "after_payment_activity_title": "{{count}} change(s) after payment: void, refund, reprint or write-off",
+    "details_tab": "Details",
+    "activity_tab": "Activity"
   },
   "inactive_subscription": {
     "loading_message": "Please wait...",
@@ -3915,7 +3917,10 @@
     "action_due_payment": "Due payment",
     "action_reprint": "Reprint",
     "action_refund": "Refund",
-    "action_write_off": "Write-off"
+    "action_write_off": "Write-off",
+    "last_updated_by": "Last updated by",
+    "no_changes": "No changes",
+    "view_full_activity": "View full activity"
   },
   "tables": {
     "status_available": "Free",
