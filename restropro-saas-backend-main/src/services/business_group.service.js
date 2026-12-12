@@ -3,6 +3,7 @@ const {
 } = require("../config/mysql.db");
 const bcrypt = require("bcrypt");
 const { CONFIG } = require("../config");
+const { FULL_ACCESS_FEATURES } = require("../config/user.config");
 
 /**
  * Business Groups (Phase 1) — Super Admin only.
@@ -655,9 +656,9 @@ exports.getUnionPlanFeaturesForGroupDB = async (businessGroupId) => {
   const conn = await getMySqlPromiseConnection();
   try {
     const sql = `
-        SELECT DISTINCT p.features
+        SELECT t.is_active, p.features
         FROM tenants t
-        JOIN plans p
+        LEFT JOIN plans p
           ON t.payment_gateway_product_id = p.payment_gateway_product_id
           AND p.is_deleted = 0
         WHERE t.business_group_id = ?;
@@ -668,12 +669,24 @@ exports.getUnionPlanFeaturesForGroupDB = async (businessGroupId) => {
     const union = new Set();
     for (const row of rows) {
       let features = [];
-      try {
-        features = JSON.parse(row.features || "[]");
-      } catch (error) {
-        features = [];
+      if (Array.isArray(row.features)) {
+        features = row.features;
+      } else if (row.features && row.features !== "[]" && row.features !== "null") {
+        try {
+          const parsed = JSON.parse(row.features);
+          features = Array.isArray(parsed) ? parsed : [];
+        } catch (error) {
+          features = [];
+        }
       }
-      (features || []).forEach((feature) => union.add(feature));
+
+      // Mirror getGroupOwnerAuthContextDB / getUserDB: an active tenant without
+      // a bound plan (or with an empty feature list) receives full access.
+      if (row.is_active == 1 && features.length === 0) {
+        features = FULL_ACCESS_FEATURES;
+      }
+
+      features.forEach((feature) => union.add(feature));
     }
 
     return JSON.stringify(Array.from(union));

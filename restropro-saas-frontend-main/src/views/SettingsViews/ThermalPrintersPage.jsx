@@ -136,6 +136,7 @@ export default function ThermalPrintersPage() {
   const [agentName, setAgentName] = useState("");
   const [isCreatingAgent, setIsCreatingAgent] = useState(false);
   const [issuedToken, setIssuedToken] = useState(null); // { agentName, token }
+  const [installOs, setInstallOs] = useState(() => (/Linux|X11/.test(navigator.userAgent) && !/Android/.test(navigator.userAgent) ? "linux" : "windows"));
   const [deleteAgentId, setDeleteAgentId] = useState(null);
   const [retryingJobId, setRetryingJobId] = useState(null);
 
@@ -358,9 +359,31 @@ export default function ThermalPrintersPage() {
     }
   };
 
-  const agentInstallCommand = issuedToken
-    ? `node src/index.js --server ${window.location.origin} --token ${issuedToken.token}`
-    : "";
+  // Downloads, install guide and the one-line Linux installer are served by
+  // this POS server at /print-agent/ (see docs/print-agent.md).
+  const posOrigin = window.location.origin;
+  const agentGuideUrl = `${posOrigin}/print-agent/`;
+  const agentInstallSteps = issuedToken
+    ? {
+        windows: {
+          label: "Windows",
+          intro: "Download and run the installer on the restaurant PC. Enter this POS address and paste the token.",
+          command: `RestroPrintAgent-Setup.exe /VERYSILENT /SERVER=${posOrigin} /TOKEN=${issuedToken.token}`,
+          commandNote: "Or install without clicking (Administrator Command Prompt, in the download folder):",
+        },
+        linux: {
+          label: "Linux / Raspberry Pi",
+          intro: "Run this in a terminal on the restaurant computer. It downloads, checks and installs the agent as a service.",
+          command: `curl -fsSL ${posOrigin}/print-agent/install.sh | sudo bash -s -- --server ${posOrigin} --token ${issuedToken.token}`,
+        },
+        existing: {
+          label: "Add to an existing agent",
+          intro: "One computer can print for several restaurants. On a computer that already runs the agent (v1.2.0 or newer), add this token. Windows: Administrator terminal in C:\\Program Files\\Bong POS Print Agent, using restro-print-agent.exe.",
+          command: `sudo restro-print-agent --add-token ${issuedToken.token} --server ${posOrigin}`,
+        },
+      }
+    : null;
+  const installStep = agentInstallSteps?.[installOs] || agentInstallSteps?.windows;
 
   return (
     <Page className="p-4 md:p-8 max-w-7xl mx-auto space-y-6">
@@ -605,8 +628,11 @@ export default function ThermalPrintersPage() {
             <IconAlertCircle size={18} className="text-amber-500 shrink-0 mt-0.5" />
             <p className="leading-relaxed">
               No print agents yet. If this POS is hosted in the cloud, the server cannot reach printers on your local
-              network. Add an agent and run it on any always-on computer in the restaurant (Windows, Mac, Linux or
-              Raspberry Pi).
+              network. Add an agent and run it on any always-on computer in the restaurant (Windows, Linux or
+              Raspberry Pi).{" "}
+              <a href="/print-agent/" target="_blank" rel="noreferrer" className="text-emerald-600 font-semibold underline">
+                Install guide
+              </a>
             </p>
           </div>
         ) : (
@@ -779,16 +805,55 @@ export default function ThermalPrintersPage() {
               Copy this now. It will not be shown again. Anyone with this token can receive this restaurant's print jobs.
             </div>
             <div className="space-y-1.5">
-              <p className="text-xs font-semibold text-gray-700 dark:text-gray-300">
-                On the restaurant computer, inside the <span className="font-mono">restropro-print-agent</span> folder run:
-              </p>
+              <p className="text-xs font-semibold text-gray-700 dark:text-gray-300">Agent token</p>
               <div className="flex items-stretch gap-2">
-                {/* Two separate commands: Windows PowerShell 5 does not support "&&". */}
-                <code className="flex-1 p-3 rounded-xl bg-gray-900 text-emerald-300 text-[11px] font-mono break-all select-all whitespace-pre-wrap">
-                  {`npm install --omit=dev\n${agentInstallCommand}`}
+                <code className="flex-1 p-3 rounded-xl bg-gray-900 text-emerald-300 text-[11px] font-mono break-all select-all">
+                  {issuedToken.token}
                 </code>
                 <button
-                  onClick={() => copyToClipboard(`npm install --omit=dev\n${agentInstallCommand}`)}
+                  onClick={() => copyToClipboard(issuedToken.token)}
+                  className="w-[42px] min-h-[42px] rounded-xl border border-gray-200 dark:border-gray-700 flex items-center justify-center text-gray-600 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-800 transition active:scale-95"
+                  title="Copy token"
+                >
+                  <IconCopy size={16} />
+                </button>
+              </div>
+            </div>
+            <div className="space-y-2">
+              <p className="text-xs font-semibold text-gray-700 dark:text-gray-300">Install the print agent on the restaurant computer</p>
+              <div className="flex flex-wrap gap-2">
+                {Object.entries(agentInstallSteps).map(([key, step]) => (
+                  <button
+                    key={key}
+                    type="button"
+                    onClick={() => setInstallOs(key)}
+                    className={`min-h-[42px] px-4 rounded-xl text-xs font-semibold border transition active:scale-95 ${
+                      installOs === key
+                        ? "bg-restro-green border-restro-green text-white"
+                        : "border-gray-200 dark:border-gray-700 text-gray-600 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-800"
+                    }`}
+                  >
+                    {step.label}
+                  </button>
+                ))}
+              </div>
+              <p className="text-[11px] text-gray-500 dark:text-gray-400 leading-relaxed">{installStep.intro}</p>
+              {installOs === "windows" && (
+                <a
+                  href={`${agentGuideUrl}RestroPrintAgent-Setup.exe`}
+                  className="inline-flex items-center gap-1.5 min-h-[42px] px-4 rounded-xl bg-gray-900 hover:bg-gray-800 text-white text-xs font-semibold transition active:scale-95"
+                >
+                  <IconDeviceDesktop size={16} />
+                  <span>Download for Windows</span>
+                </a>
+              )}
+              {installStep.commandNote && <p className="text-[11px] text-gray-400">{installStep.commandNote}</p>}
+              <div className="flex items-stretch gap-2">
+                <code className="flex-1 p-3 rounded-xl bg-gray-900 text-emerald-300 text-[11px] font-mono break-all select-all whitespace-pre-wrap">
+                  {installStep.command}
+                </code>
+                <button
+                  onClick={() => copyToClipboard(installStep.command)}
                   className="w-[42px] min-h-[42px] rounded-xl border border-gray-200 dark:border-gray-700 flex items-center justify-center text-gray-600 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-800 transition active:scale-95"
                   title="Copy command"
                 >
@@ -796,7 +861,10 @@ export default function ThermalPrintersPage() {
                 </button>
               </div>
               <p className="text-[11px] text-gray-400">
-                Then edit each printer and set <strong>Print via</strong> to this agent.
+                Then edit each printer and set <strong>Print via</strong> to this agent. Step-by-step guide:{" "}
+                <a href={agentGuideUrl} target="_blank" rel="noreferrer" className="text-emerald-600 font-semibold underline">
+                  {agentGuideUrl}
+                </a>
               </p>
             </div>
             <div className="flex justify-end">

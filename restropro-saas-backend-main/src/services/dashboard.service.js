@@ -385,7 +385,7 @@ exports.getPaymentMixDB = async (scope) => {
         LEFT JOIN payment_types pt ON pt.id = i.payment_type_id AND pt.tenant_id = i.tenant_id
         WHERE ${tenantSql} AND DATE(i.created_at) = CURDATE()
             AND ${nonVoidInvoiceFilter()}
-        GROUP BY i.payment_type_id, pt.title
+        ${groupBy}
         ORDER BY total DESC
         `;
         const [result] = await conn.query(sql, params);

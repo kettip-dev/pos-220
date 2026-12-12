@@ -467,8 +467,17 @@ exports.authorize = (requiredScopes) => {
             // then allow) is exactly what an admin receives on the normal path,
             // so the user's own business behaves identically to before.
             if (req.groupOwner) {
-                const ownerPlanScopes = req.groupOwner.planFeatures || [];
-                const ownerHasAccess = requiredScopes.some((scope) => ownerPlanScopes.includes(scope));
+                let ownerPlanScopes = req.groupOwner.planFeatures || [];
+                if (typeof ownerPlanScopes === "string") {
+                    try {
+                        ownerPlanScopes = JSON.parse(ownerPlanScopes);
+                    } catch {
+                        ownerPlanScopes = [];
+                    }
+                }
+                const ownerHasAccess =
+                    Array.isArray(ownerPlanScopes) &&
+                    requiredScopes.some((scope) => ownerPlanScopes.includes(scope));
 
                 if (!ownerHasAccess) {
                     return res.status(403).json({
