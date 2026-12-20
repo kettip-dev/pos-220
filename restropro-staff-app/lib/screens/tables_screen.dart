@@ -3,10 +3,13 @@ import 'package:provider/provider.dart';
 
 import '../core/staff_api.dart';
 import '../models/live_table.dart';
+import '../models/menu.dart';
 import '../state/session.dart';
 import '../widgets/auto_refresh.dart';
 import '../widgets/common.dart';
 import '../widgets/table_views.dart';
+import 'order_screen.dart';
+import 'payment_screen.dart';
 import 'table_detail_screen.dart';
 
 enum TableFilter { all, available, occupied, ready, requests, paid }
@@ -14,8 +17,8 @@ enum TableFilter { all, available, occupied, ready, requests, paid }
 extension on TableFilter {
   String get label => switch (this) {
         TableFilter.all => 'All',
-        TableFilter.available => 'Available',
-        TableFilter.occupied => 'Occupied',
+        TableFilter.available => 'Free',
+        TableFilter.occupied => 'Ordered',
         TableFilter.ready => 'Food ready',
         TableFilter.requests => 'Requests',
         TableFilter.paid => 'Paid',
@@ -45,7 +48,7 @@ class _TablesScreenState extends State<TablesScreen>
   String? _zone; // null = all zones
   String _query = '';
   TableFilter _filter = TableFilter.all;
-  bool _floorPlan = false;
+  bool _floorPlan = true; // like the web, the map opens first
   bool _mineOnly = false;
 
   @override
@@ -55,6 +58,26 @@ class _TablesScreenState extends State<TablesScreen>
     await Navigator.of(context).push(MaterialPageRoute(
       builder: (_) => TableDetailScreen(table: t, cashier: widget.cashier),
     ));
+    refresh(silent: true);
+  }
+
+  Future<void> _primary(LiveTable t) async {
+    final nav = Navigator.of(context);
+    if (!t.isOccupied || !widget.cashier) {
+      await nav.push(MaterialPageRoute(
+          builder: (_) => OrderScreen(
+              table: StoreTable(
+                  id: t.id, title: t.title, floor: t.floor, seats: t.seats))));
+    } else if (t.status == TableStatus.paid) {
+      return _open(t);
+    } else {
+      final ids = t.activeOrderIds.isNotEmpty
+          ? t.activeOrderIds
+          : [if (t.activeOrderId != null) t.activeOrderId!];
+      await nav.push<bool>(MaterialPageRoute(
+          builder: (_) =>
+              PaymentScreen.openOrders(orderIds: ids, label: t.title)));
+    }
     refresh(silent: true);
   }
 
@@ -76,6 +99,7 @@ class _TablesScreenState extends State<TablesScreen>
     }
     final zones = <String>{for (final t in all) t.floor}.toList();
     if (_zone != null && !zones.contains(_zone)) _zone = null;
+    if (_floorPlan && _zone == null) _zone = zones.first;
 
     final inZone = all.where((t) => _zone == null || t.floor == _zone).toList();
     var shown = inZone.where(_filter.test).toList();
@@ -91,115 +115,167 @@ class _TablesScreenState extends State<TablesScreen>
     final busy = inZone.where((t) => t.isOccupied).length;
     final safeBottom = MediaQuery.paddingOf(context).bottom;
 
-    return Column(children: [
-      // Zones
-      if (zones.length > 1)
-        SizedBox(
-          height: 50,
-          child: ListView(
-            scrollDirection: Axis.horizontal,
-            padding: const EdgeInsets.fromLTRB(12, 8, 12, 0),
-            children: [
-              _zoneChip('All zones', null, all.length),
-              for (final z in zones)
-                _zoneChip(z, z, all.where((t) => t.floor == z).length),
-            ],
-          ),
-        ),
-      // Search + view toggle
-      Padding(
-        padding: const EdgeInsets.fromLTRB(12, 8, 12, 0),
+    final wide = MediaQuery.sizeOf(context).width >= 700;
+    final primary = Theme.of(context).colorScheme.primary;
+
+    final zoneBar = Container(
+      padding: const EdgeInsets.all(3),
+      decoration: BoxDecoration(
+          color: const Color(0xFFF1F5F9),
+          borderRadius: BorderRadius.circular(12)),
+      child: SingleChildScrollView(
+        scrollDirection: Axis.horizontal,
         child: Row(children: [
-          Expanded(
-            child: TextField(
-              onChanged: (v) => setState(() => _query = v.trim()),
-              decoration: InputDecoration(
-                hintText: 'Search table # or name…',
-                prefixIcon: const Icon(Icons.search),
-                isDense: true,
-                filled: true,
-                fillColor: Colors.white,
-                border: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(14),
-                    borderSide: BorderSide.none),
-              ),
-            ),
-          ),
-          const SizedBox(width: 8),
-          SegmentedButton<bool>(
-            showSelectedIcon: false,
-            segments: const [
-              ButtonSegment(
-                  value: false,
-                  icon: Icon(Icons.grid_view_rounded),
-                  tooltip: 'Grid view'),
-              ButtonSegment(
-                  value: true,
-                  icon: Icon(Icons.map_outlined),
-                  tooltip: 'Floor plan'),
-            ],
-            selected: {_floorPlan},
-            onSelectionChanged: (s) => setState(() {
-              _floorPlan = s.first;
-              if (_floorPlan && _zone == null && zones.length > 1) {
-                _zone = zones.first;
-              }
-            }),
-          ),
+          _TabPill(
+              label: 'All zones',
+              count: all.length,
+              selected: _zone == null,
+              selectedColor: Colors.white,
+              selectedText: const Color(0xFF0F172A),
+              onTap: _floorPlan ? null : () => setState(() => _zone = null)),
+          for (final z in zones)
+            _TabPill(
+                label: z,
+                count: all.where((t) => t.floor == z).length,
+                selected: _zone == z,
+                selectedColor: primary,
+                selectedText: Colors.white,
+                onTap: () => setState(() => _zone = z)),
         ]),
       ),
-      // Status filters
-      SizedBox(
-        height: 48,
-        child: ListView(
-          scrollDirection: Axis.horizontal,
-          padding: const EdgeInsets.fromLTRB(12, 6, 12, 0),
-          children: [
-            for (final f in TableFilter.values)
-              Padding(
-                padding: const EdgeInsets.only(right: 6),
-                child: ChoiceChip(
-                  label: Text('${f.label} ${inZone.where(f.test).length}'),
-                  selected: _filter == f,
-                  onSelected: (_) => setState(() => _filter = f),
+    );
+
+    final search = SizedBox(
+      height: 40,
+      child: TextField(
+        onChanged: (v) => setState(() => _query = v.trim()),
+        style: const TextStyle(fontSize: 14),
+        decoration: InputDecoration(
+          hintText: 'Search table or order #',
+          prefixIcon: const Icon(Icons.search, size: 20),
+          contentPadding: EdgeInsets.zero,
+          filled: true,
+          fillColor: const Color(0xFFF8FAFC),
+          enabledBorder: OutlineInputBorder(
+              borderRadius: BorderRadius.circular(12),
+              borderSide: const BorderSide(color: Color(0xFFE2E8F0))),
+          focusedBorder: OutlineInputBorder(
+              borderRadius: BorderRadius.circular(12),
+              borderSide: BorderSide(color: primary, width: 2)),
+        ),
+      ),
+    );
+
+    final viewToggle = Container(
+      padding: const EdgeInsets.all(3),
+      decoration: BoxDecoration(
+          color: const Color(0xFFF1F5F9),
+          borderRadius: BorderRadius.circular(12)),
+      child: Row(mainAxisSize: MainAxisSize.min, children: [
+        for (final fp in [false, true])
+          Tooltip(
+            message: fp ? 'Floor plan' : 'Grid view',
+            child: InkWell(
+              borderRadius: BorderRadius.circular(9),
+              onTap: () => setState(() {
+                _floorPlan = fp;
+                if (_floorPlan && _zone == null) _zone = zones.first;
+              }),
+              child: Container(
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
+                decoration: BoxDecoration(
+                  color: _floorPlan == fp ? Colors.white : Colors.transparent,
+                  borderRadius: BorderRadius.circular(9),
+                  boxShadow: _floorPlan == fp
+                      ? const [
+                          BoxShadow(color: Color(0x1A000000), blurRadius: 3)
+                        ]
+                      : null,
                 ),
+                child: Icon(fp ? Icons.map_outlined : Icons.grid_view_rounded,
+                    size: 20,
+                    color: _floorPlan == fp
+                        ? const Color(0xFF0F172A)
+                        : Colors.grey.shade500),
               ),
-            if (!widget.cashier && hasAssignments)
-              FilterChip(
-                  label: const Text('My tables'),
-                  selected: _mineOnly,
-                  onSelected: (v) => setState(() => _mineOnly = v)),
-          ],
-        ),
-      ),
-      Padding(
-        padding: const EdgeInsets.fromLTRB(16, 6, 16, 0),
-        child: Row(children: [
-          Text('$busy occupied · ${inZone.length - busy} available',
-              style: TextStyle(color: Colors.grey.shade700, fontSize: 12)),
-          const Spacer(),
-          for (final s in [
-            TableStatus.available,
-            TableStatus.ordered,
-            TableStatus.split,
-            TableStatus.paid
-          ])
-            Padding(
-              padding: const EdgeInsets.only(left: 8),
-              child: Row(children: [
-                Container(
-                    width: 8,
-                    height: 8,
-                    decoration:
-                        BoxDecoration(color: s.color, shape: BoxShape.circle)),
-                const SizedBox(width: 3),
-                Text(s.label,
-                    style:
-                        TextStyle(fontSize: 11, color: Colors.grey.shade600)),
-              ]),
             ),
+          ),
+      ]),
+    );
+
+    Color? dotFor(TableFilter f) => switch (f) {
+          TableFilter.available => TableStatus.available.color,
+          TableFilter.occupied => TableStatus.seated.color,
+          TableFilter.ready => Colors.green,
+          TableFilter.requests => Colors.red,
+          TableFilter.paid => TableStatus.paid.color,
+          TableFilter.all => null,
+        };
+
+    final statusBar = SingleChildScrollView(
+      scrollDirection: Axis.horizontal,
+      child: Row(children: [
+        for (final f in TableFilter.values)
+          _StatusPill(
+            label: f == TableFilter.all ? 'All status' : f.label,
+            count: inZone.where(f.test).length,
+            dot: dotFor(f),
+            selected: _filter == f,
+            onTap: () => setState(() => _filter = f),
+          ),
+        if (!widget.cashier && hasAssignments)
+          _StatusPill(
+            label: 'My tables',
+            dot: primary,
+            selected: _mineOnly,
+            onTap: () => setState(() => _mineOnly = !_mineOnly),
+          ),
+      ]),
+    );
+
+    return Column(children: [
+      Container(
+        color: Colors.white,
+        padding: const EdgeInsets.fromLTRB(12, 10, 12, 10),
+        child: Column(children: [
+          if (wide)
+            Row(children: [
+              if (zones.length > 1) Flexible(child: zoneBar),
+              const SizedBox(width: 10),
+              SizedBox(width: 260, child: search),
+              const SizedBox(width: 8),
+              viewToggle,
+            ])
+          else ...[
+            Row(children: [
+              Expanded(child: search),
+              const SizedBox(width: 8),
+              viewToggle,
+            ]),
+            if (zones.length > 1) ...[
+              const SizedBox(height: 8),
+              Align(alignment: Alignment.centerLeft, child: zoneBar),
+            ],
+          ],
+          const SizedBox(height: 8),
+          Row(children: [
+            Expanded(child: statusBar),
+            if (wide)
+              Padding(
+                padding: const EdgeInsets.only(left: 8),
+                child: Text(
+                    '$busy/${inZone.length} occupied'
+                    '${inZone.isEmpty ? '' : ' (${(busy * 100 / inZone.length).round()}%)'}',
+                    style: TextStyle(
+                        color: Colors.grey.shade600,
+                        fontSize: 12,
+                        fontWeight: FontWeight.w600)),
+              ),
+          ]),
         ]),
       ),
+      const Divider(height: 1, color: Color(0xFFE2E8F0)),
       Expanded(
         child: RefreshIndicator(
           onRefresh: refresh,
@@ -222,18 +298,110 @@ class _TablesScreenState extends State<TablesScreen>
                   : TableGrid(
                       tables: shown,
                       onTap: _open,
+                      onPrimary: _primary,
+                      onMore: _open,
+                      cashier: widget.cashier,
                       bottomPadding: 24 + safeBottom),
         ),
       ),
     ]);
   }
+}
 
-  Widget _zoneChip(String label, String? zone, int count) => Padding(
-        padding: const EdgeInsets.only(right: 6),
-        child: ChoiceChip(
-          label: Text('$label ($count)'),
-          selected: _zone == zone,
-          onSelected: (_) => setState(() => _zone = zone),
+class _TabPill extends StatelessWidget {
+  const _TabPill(
+      {required this.label,
+      required this.count,
+      required this.selected,
+      required this.selectedColor,
+      required this.selectedText,
+      required this.onTap});
+  final String label;
+  final int count;
+  final bool selected;
+  final Color selectedColor;
+  final Color selectedText;
+  final VoidCallback? onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return InkWell(
+      borderRadius: BorderRadius.circular(9),
+      onTap: onTap,
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+        decoration: BoxDecoration(
+          color: selected ? selectedColor : Colors.transparent,
+          borderRadius: BorderRadius.circular(9),
+          boxShadow: selected
+              ? const [BoxShadow(color: Color(0x1A000000), blurRadius: 3)]
+              : null,
         ),
-      );
+        child: Text('$label  $count',
+            style: TextStyle(
+                fontSize: 13,
+                fontWeight: FontWeight.w700,
+                color: selected
+                    ? selectedText
+                    : (onTap == null
+                        ? Colors.grey.shade400
+                        : const Color(0xFF475569)))),
+      ),
+    );
+  }
+}
+
+class _StatusPill extends StatelessWidget {
+  const _StatusPill(
+      {required this.label,
+      this.count,
+      this.dot,
+      required this.selected,
+      required this.onTap});
+  final String label;
+  final int? count;
+  final Color? dot;
+  final bool selected;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.only(right: 6),
+      child: InkWell(
+        borderRadius: BorderRadius.circular(10),
+        onTap: onTap,
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
+          decoration: BoxDecoration(
+            color: selected ? const Color(0xFF0F172A) : const Color(0xFFF1F5F9),
+            borderRadius: BorderRadius.circular(10),
+          ),
+          child: Row(mainAxisSize: MainAxisSize.min, children: [
+            if (dot != null) ...[
+              Container(
+                  width: 8,
+                  height: 8,
+                  decoration:
+                      BoxDecoration(color: dot, shape: BoxShape.circle)),
+              const SizedBox(width: 6),
+            ],
+            Text(label,
+                style: TextStyle(
+                    fontSize: 13,
+                    fontWeight: FontWeight.w700,
+                    color: selected ? Colors.white : const Color(0xFF475569))),
+            if (count != null) ...[
+              const SizedBox(width: 5),
+              Text('$count',
+                  style: TextStyle(
+                      fontSize: 12,
+                      fontWeight: FontWeight.w600,
+                      color: selected ? Colors.white70 : Colors.grey.shade500)),
+            ],
+          ]),
+        ),
+      ),
+    );
+  }
 }

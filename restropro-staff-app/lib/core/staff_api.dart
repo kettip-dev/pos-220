@@ -165,6 +165,14 @@ class StaffApi {
   Future<void> cancelOrders(List<int> orderIds) =>
       api.post('/orders/cancel', {'orderIds': orderIds});
 
+  /// Close paid orders (web "Complete").
+  Future<void> completeOrders(List<int> orderIds) =>
+      api.post('/orders/complete', {'orderIds': orderIds});
+
+  /// Item status: created → preparing → completed (ready) → delivered.
+  Future<void> setItemStatus(int orderItemId, String status) =>
+      api.post('/orders/update-status/$orderItemId', {'status': status});
+
   // ── Tables (same data as the web Tables page) ──
   /// Live tables. Uses /settings/store-tables/live-status (POS scope) and adds
   /// waiter counts from /waiter/floor; falls back to /waiter/floor alone.

@@ -6,16 +6,43 @@ import 'package:provider/provider.dart';
 import '../models/live_table.dart';
 import '../state/pos_data.dart';
 
+const _slate900 = Color(0xFF0F172A);
+const _slate500 = Color(0xFF64748B);
+const _slate400 = Color(0xFF94A3B8);
+const _slate300 = Color(0xFFCBD5E1);
+const _slate200 = Color(0xFFE2E8F0);
+const _slate100 = Color(0xFFF1F5F9);
+const _free = Color(0xFF059669);
+
+/// Amount to show: the split balance while a split runs, else the order total.
+double tableAmount(LiveTable t) =>
+    (t.splitStatus == 'split_in_progress' && (t.splitRemaining ?? 0) > 0)
+        ? t.splitRemaining!
+        : t.total;
+
+String _statusLabel(LiveTable t) =>
+    t.status == TableStatus.available ? 'FREE' : t.status.label.toUpperCase();
+
 /// Grid card for one table, styled like the web Tables grid view.
 class TableCard extends StatelessWidget {
-  const TableCard(
-      {super.key,
-      required this.table,
-      required this.onTap,
-      this.selected = false,
-      this.dimmed = false});
+  const TableCard({
+    super.key,
+    required this.table,
+    required this.onTap,
+    this.onPrimary,
+    this.onMore,
+    this.cashier = true,
+    this.selected = false,
+    this.dimmed = false,
+  });
   final LiveTable table;
   final VoidCallback onTap;
+
+  /// "+ New order" on a free table, "Pay / Settle" (cashier) or
+  /// "Add items" (waiter) on a busy one. Hidden when null (picker mode).
+  final VoidCallback? onPrimary;
+  final VoidCallback? onMore;
+  final bool cashier;
   final bool selected;
   final bool dimmed;
 
@@ -24,125 +51,220 @@ class TableCard extends StatelessWidget {
     final money = context.read<PosData>().money;
     final st = table.status;
     final c = st.color;
+    final busy = table.isOccupied;
+    final paid = st == TableStatus.paid;
+
+    final timer = table.elapsed == null
+        ? null
+        : Container(
+            padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
+            decoration: BoxDecoration(
+                color: _slate100, borderRadius: BorderRadius.circular(8)),
+            child: Row(mainAxisSize: MainAxisSize.min, children: [
+              const Icon(Icons.schedule, size: 13, color: _slate500),
+              const SizedBox(width: 3),
+              Text(table.elapsed!,
+                  style: const TextStyle(
+                      fontSize: 12,
+                      fontWeight: FontWeight.w700,
+                      color: _slate500)),
+            ]),
+          );
+
+    final statusPill = Container(
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+      decoration: BoxDecoration(
+        color: busy ? c : const Color(0xFFECFDF5),
+        borderRadius: BorderRadius.circular(20),
+        border: busy ? null : Border.all(color: const Color(0xFFA7F3D0)),
+      ),
+      child: Row(mainAxisSize: MainAxisSize.min, children: [
+        Container(
+            width: 6,
+            height: 6,
+            decoration: BoxDecoration(
+                color: busy ? Colors.white : _free, shape: BoxShape.circle)),
+        const SizedBox(width: 4),
+        Text(_statusLabel(table),
+            style: TextStyle(
+                fontSize: 11,
+                fontWeight: FontWeight.w900,
+                color: busy ? Colors.white : _free)),
+      ]),
+    );
+
+    Widget primaryButton() {
+      if (!busy) {
+        return _ActionButton(
+          label: '+ New Order',
+          icon: Icons.add_circle_outline,
+          fg: _free,
+          bg: const Color(0xFFECFDF5),
+          border: const Color(0xFFA7F3D0),
+          onTap: onPrimary,
+        );
+      }
+      if (!cashier) {
+        return _ActionButton(
+            label: 'Add items',
+            icon: Icons.add,
+            fg: Colors.white,
+            bg: c,
+            onTap: onPrimary);
+      }
+      return _ActionButton(
+        label: paid ? 'Paid' : 'Pay / Settle',
+        icon: Icons.payments_outlined,
+        fg: Colors.white,
+        bg: paid ? _free : c,
+        onTap: onPrimary,
+      );
+    }
+
     return Opacity(
       opacity: dimmed ? 0.4 : 1,
       child: Material(
         color: Colors.white,
-        borderRadius: BorderRadius.circular(16),
+        borderRadius: BorderRadius.circular(18),
+        clipBehavior: Clip.antiAlias,
         child: InkWell(
-          borderRadius: BorderRadius.circular(16),
           onTap: dimmed ? null : onTap,
           child: Container(
             decoration: BoxDecoration(
-              borderRadius: BorderRadius.circular(16),
+              borderRadius: BorderRadius.circular(18),
               border: Border.all(
                   color: selected
-                      ? Colors.black87
-                      : c.withValues(alpha: table.isOccupied ? 0.9 : 0.35),
-                  width: selected ? 3 : 1.5),
+                      ? _slate900
+                      : busy
+                          ? c.withValues(alpha: 0.55)
+                          : _slate200,
+                  width: selected ? 3 : 2),
             ),
+            padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
             child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  Container(
-                    height: 6,
-                    decoration: BoxDecoration(
-                        color: c,
-                        borderRadius: const BorderRadius.vertical(
-                            top: Radius.circular(14))),
-                  ),
+                  Row(children: [
+                    Expanded(
+                      child: Text(table.title,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(
+                              fontWeight: FontWeight.w900,
+                              fontSize: 18,
+                              color: _slate900)),
+                    ),
+                    if (timer != null) ...[const SizedBox(width: 6), timer],
+                  ]),
+                  const SizedBox(height: 6),
+                  Row(children: [
+                    statusPill,
+                    if (table.openRequests > 0) ...[
+                      const SizedBox(width: 4),
+                      _badge('🔔 ${table.openRequests}', Colors.red),
+                    ],
+                    if (table.pendingQr > 0) ...[
+                      const SizedBox(width: 4),
+                      _badge('QR ${table.pendingQr}', Colors.amber.shade700),
+                    ],
+                    const Spacer(),
+                    const Icon(Icons.chair_outlined,
+                        size: 15, color: _slate400),
+                    const SizedBox(width: 3),
+                    Text('${table.seats ?? 2} Seats',
+                        style: const TextStyle(fontSize: 12, color: _slate400)),
+                  ]),
+                  const Divider(height: 18, color: _slate100),
                   Expanded(
-                    child: Padding(
-                      padding: const EdgeInsets.fromLTRB(10, 8, 10, 8),
-                      child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Row(children: [
-                              Expanded(
-                                child: Text(table.title,
-                                    maxLines: 1,
-                                    overflow: TextOverflow.ellipsis,
-                                    style: const TextStyle(
-                                        fontWeight: FontWeight.w800,
-                                        fontSize: 18)),
-                              ),
-                              if (table.openRequests > 0)
-                                _dot('${table.openRequests}', Colors.red),
-                              if (table.pendingQr > 0) ...[
-                                const SizedBox(width: 4),
-                                _dot('QR', Colors.purple)
-                              ],
-                            ]),
-                            const SizedBox(height: 2),
-                            Row(children: [
-                              Container(
-                                  width: 8,
-                                  height: 8,
-                                  decoration: BoxDecoration(
-                                      color: c, shape: BoxShape.circle)),
-                              const SizedBox(width: 5),
-                              Expanded(
-                                child: Text(st.label.toUpperCase(),
-                                    maxLines: 1,
-                                    overflow: TextOverflow.ellipsis,
-                                    style: TextStyle(
-                                        color: c,
-                                        fontSize: 11,
-                                        fontWeight: FontWeight.w800,
-                                        letterSpacing: 0.3)),
-                              ),
-                              if (table.elapsed != null) ...[
-                                Icon(Icons.schedule,
-                                    size: 12, color: Colors.grey.shade500),
-                                const SizedBox(width: 2),
-                                Text(table.elapsed!,
-                                    style: TextStyle(
-                                        fontSize: 11,
-                                        color: Colors.grey.shade600)),
-                              ],
-                            ]),
-                            const Spacer(),
-                            if (table.isOccupied) ...[
-                              Text(
-                                  money.format(
-                                      table.splitRemaining ?? table.total),
-                                  style: const TextStyle(
-                                      fontWeight: FontWeight.w800,
-                                      fontSize: 16)),
-                              Text(
-                                [
-                                  '${table.itemsCount} items',
-                                  if (table.tokens != null) '#${table.tokens}'
-                                ].join(' · '),
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: TextStyle(
-                                    fontSize: 11, color: Colors.grey.shade600),
-                              ),
-                            ] else
-                              Text(
-                                  table.seats != null
-                                      ? '${table.seats} seats'
-                                      : 'Ready for guests',
-                                  style: TextStyle(
-                                      color: Colors.grey.shade600,
-                                      fontSize: 12)),
-                            if (table.itemsReady > 0 || table.isLinked)
-                              Padding(
-                                padding: const EdgeInsets.only(top: 4),
-                                child:
-                                    Wrap(spacing: 4, runSpacing: 4, children: [
+                    child: busy
+                        ? Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                                Row(children: [
+                                  Expanded(
+                                    child: Text(
+                                        table.tokens != null
+                                            ? '#${table.tokens}'
+                                            : '',
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
+                                        style: const TextStyle(
+                                            fontWeight: FontWeight.w800,
+                                            color: _slate900)),
+                                  ),
+                                  Container(
+                                    padding: const EdgeInsets.symmetric(
+                                        horizontal: 7, vertical: 3),
+                                    decoration: BoxDecoration(
+                                        color: const Color(0xFFEEF2FF),
+                                        borderRadius: BorderRadius.circular(6)),
+                                    child: Text('${table.itemsCount} items',
+                                        style: const TextStyle(
+                                            fontSize: 11,
+                                            fontWeight: FontWeight.w800,
+                                            color: Color(0xFF4F46E5))),
+                                  ),
+                                ]),
+                                const SizedBox(height: 4),
+                                Row(children: [
+                                  Text(money.format(tableAmount(table)),
+                                      style: TextStyle(
+                                          fontWeight: FontWeight.w900,
+                                          fontSize: 15,
+                                          color: paid ? _free : c)),
+                                  const Spacer(),
                                   if (table.itemsReady > 0)
                                     _chip('${table.itemsReady} ready',
                                         Colors.green),
-                                  if (table.isLinked)
+                                  if (table.isLinked) ...[
+                                    const SizedBox(width: 4),
                                     _chip('🔗 ${table.linkedTableTitle ?? ''}',
                                         Colors.blueGrey),
+                                  ],
                                 ]),
-                              ),
-                          ]),
-                    ),
+                              ])
+                        : const Row(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                                Padding(
+                                  padding: EdgeInsets.only(top: 7, right: 8),
+                                  child: CircleAvatar(
+                                      radius: 3,
+                                      backgroundColor: Color(0xFF6EE7B7)),
+                                ),
+                                Expanded(
+                                  child: Text(
+                                      'Ready for new guests. Tap below to start order.',
+                                      maxLines: 2,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: TextStyle(
+                                          fontSize: 13, color: _slate400)),
+                                ),
+                              ]),
                   ),
+                  if (onPrimary != null)
+                    SizedBox(
+                      height: 46,
+                      child: Row(children: [
+                        Expanded(child: primaryButton()),
+                        if (busy && onMore != null) ...[
+                          const SizedBox(width: 8),
+                          SizedBox(
+                            width: 52,
+                            child: Material(
+                              color: _slate100,
+                              borderRadius: BorderRadius.circular(12),
+                              child: InkWell(
+                                borderRadius: BorderRadius.circular(12),
+                                onTap: onMore,
+                                child: const Icon(Icons.more_horiz,
+                                    color: _slate500),
+                              ),
+                            ),
+                          ),
+                        ],
+                      ]),
+                    ),
                 ]),
           ),
         ),
@@ -150,8 +272,8 @@ class TableCard extends StatelessWidget {
     );
   }
 
-  static Widget _dot(String t, Color c) => Container(
-        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1),
+  static Widget _badge(String t, Color c) => Container(
+        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
         decoration:
             BoxDecoration(color: c, borderRadius: BorderRadius.circular(10)),
         child: Text(t,
@@ -172,49 +294,104 @@ class TableCard extends StatelessWidget {
       );
 }
 
+class _ActionButton extends StatelessWidget {
+  const _ActionButton(
+      {required this.label,
+      required this.icon,
+      required this.fg,
+      required this.bg,
+      this.border,
+      this.onTap});
+  final String label;
+  final IconData icon;
+  final Color fg;
+  final Color bg;
+  final Color? border;
+  final VoidCallback? onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return Material(
+      color: bg,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(12),
+        side: border == null ? BorderSide.none : BorderSide(color: border!),
+      ),
+      child: InkWell(
+        borderRadius: BorderRadius.circular(12),
+        onTap: onTap,
+        child: Center(
+          child: Row(mainAxisSize: MainAxisSize.min, children: [
+            Icon(icon, size: 18, color: fg),
+            const SizedBox(width: 6),
+            Text(label,
+                style: TextStyle(
+                    color: fg, fontWeight: FontWeight.w800, fontSize: 14)),
+          ]),
+        ),
+      ),
+    );
+  }
+}
+
 class TableGrid extends StatelessWidget {
-  const TableGrid(
-      {super.key,
-      required this.tables,
-      required this.onTap,
-      this.selectedId,
-      this.isDimmed,
-      this.bottomPadding = 24});
+  const TableGrid({
+    super.key,
+    required this.tables,
+    required this.onTap,
+    this.onPrimary,
+    this.onMore,
+    this.cashier = true,
+    this.selectedId,
+    this.isDimmed,
+    this.bottomPadding = 24,
+  });
   final List<LiveTable> tables;
   final ValueChanged<LiveTable> onTap;
+  final ValueChanged<LiveTable>? onPrimary;
+  final ValueChanged<LiveTable>? onMore;
+  final bool cashier;
   final int? selectedId;
   final bool Function(LiveTable)? isDimmed;
   final double bottomPadding;
 
   @override
   Widget build(BuildContext context) {
+    final withActions = onPrimary != null;
     return GridView.builder(
-      padding: EdgeInsets.fromLTRB(12, 8, 12, bottomPadding),
-      gridDelegate: const SliverGridDelegateWithMaxCrossAxisExtent(
-        maxCrossAxisExtent: 180,
-        mainAxisExtent: 142,
-        crossAxisSpacing: 10,
-        mainAxisSpacing: 10,
+      padding: EdgeInsets.fromLTRB(14, 14, 14, bottomPadding),
+      gridDelegate: SliverGridDelegateWithMaxCrossAxisExtent(
+        maxCrossAxisExtent: 300,
+        mainAxisExtent: withActions ? 214 : 160,
+        crossAxisSpacing: 14,
+        mainAxisSpacing: 14,
       ),
       itemCount: tables.length,
-      itemBuilder: (_, i) => TableCard(
-        table: tables[i],
-        selected: tables[i].id == selectedId,
-        dimmed: isDimmed?.call(tables[i]) ?? false,
-        onTap: () => onTap(tables[i]),
-      ),
+      itemBuilder: (_, i) {
+        final t = tables[i];
+        return TableCard(
+          table: t,
+          cashier: cashier,
+          selected: t.id == selectedId,
+          dimmed: isDimmed?.call(t) ?? false,
+          onTap: () => onTap(t),
+          onPrimary: onPrimary == null ? null : () => onPrimary!(t),
+          onMore: onMore == null ? null : () => onMore!(t),
+        );
+      },
     );
   }
 }
 
 /// The saved floor plan (pos_x / pos_y / shape from the web layout editor),
-/// scaled to fit, with pinch-to-zoom.
+/// drawn like the web: table tops with chairs, a timer pill above and the
+/// amount below. Scaled to fit, pinch to zoom.
 class FloorPlanView extends StatelessWidget {
   const FloorPlanView({super.key, required this.tables, required this.onTap});
   final List<LiveTable> tables;
   final ValueChanged<LiveTable> onTap;
 
-  static Size _size(LiveTable t) {
+  static Size sizeOf(LiveTable t) {
     final big = (t.seats ?? 2) >= 8;
     return switch (t.shape) {
       'round' => big ? const Size(96, 96) : const Size(82, 82),
@@ -225,64 +402,68 @@ class FloorPlanView extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    const pad = 40.0; // room for chairs, timer and amount pills
     final placed =
         tables.where((t) => t.posX != null && t.posY != null).toList();
     final unplaced =
         tables.where((t) => t.posX == null || t.posY == null).toList();
-    // Lay unplaced tables out in a row under the plan so nothing is hidden.
-    double maxX = 0, maxY = 0;
+    double minX = double.infinity, minY = double.infinity, maxX = 0, maxY = 0;
     for (final t in placed) {
-      final s = _size(t);
+      final s = sizeOf(t);
+      minX = math.min(minX, t.posX!);
+      minY = math.min(minY, t.posY!);
       maxX = math.max(maxX, t.posX! + s.width);
       maxY = math.max(maxY, t.posY! + s.height);
     }
+    if (placed.isEmpty) minX = minY = 0;
     final positions = <int, Offset>{
-      for (final t in placed) t.id: Offset(t.posX!, t.posY!)
+      for (final t in placed) t.id: Offset(t.posX! - minX, t.posY! - minY)
     };
-    double x = 20, y = maxY + 40;
+    maxX -= minX;
+    maxY -= minY;
+    // Lay unplaced tables out in rows under the plan so nothing is hidden.
+    double x = 0, y = placed.isEmpty ? 0 : maxY + 80;
     for (final t in unplaced) {
-      final s = _size(t);
-      if (x + s.width > math.max(maxX, 600)) {
-        x = 20;
-        y += 120;
+      final s = sizeOf(t);
+      if (x > 0 && x + s.width > math.max(maxX, 600)) {
+        x = 0;
+        y += 150;
       }
       positions[t.id] = Offset(x, y);
-      x += s.width + 24;
+      maxX = math.max(maxX, x + s.width);
+      maxY = math.max(maxY, y + s.height);
+      x += s.width + 60;
     }
-    for (final t in unplaced) {
-      final p = positions[t.id]!;
-      final s = _size(t);
-      maxX = math.max(maxX, p.dx + s.width);
-      maxY = math.max(maxY, p.dy + s.height);
-    }
-    final canvas = Size(maxX + 40, maxY + 40);
+    final canvas = Size(maxX + pad * 2, maxY + pad * 2);
 
     return LayoutBuilder(builder: (context, box) {
-      final scale = math.min(1.0,
+      final scale = math.min(1.8,
           math.min(box.maxWidth / canvas.width, box.maxHeight / canvas.height));
+      final w = canvas.width * scale, h = canvas.height * scale;
       return InteractiveViewer(
-        minScale: 0.5,
+        minScale: 0.6,
         maxScale: 3,
-        constrained: false,
-        boundaryMargin: const EdgeInsets.all(200),
-        child: SizedBox(
-          width: math.max(canvas.width * scale, box.maxWidth),
-          height: math.max(canvas.height * scale, box.maxHeight),
-          child: Container(
-            color: const Color(0xFFF1F5F9),
-            child: Stack(children: [
-              for (final t in tables)
-                Positioned(
-                  left: positions[t.id]!.dx * scale,
-                  top: positions[t.id]!.dy * scale,
-                  child: Transform.scale(
-                    scale: scale,
-                    alignment: Alignment.topLeft,
-                    child: _FloorNode(
-                        table: t, size: _size(t), onTap: () => onTap(t)),
-                  ),
-                ),
-            ]),
+        child: Container(
+          color: const Color(0xFFFAFBFC),
+          alignment: Alignment.center,
+          child: SizedBox(
+            width: w,
+            height: h,
+            child: FittedBox(
+              fit: BoxFit.contain,
+              child: SizedBox(
+                width: canvas.width,
+                height: canvas.height,
+                child: Stack(clipBehavior: Clip.none, children: [
+                  for (final t in tables)
+                    Positioned(
+                      left: positions[t.id]!.dx + pad,
+                      top: positions[t.id]!.dy + pad,
+                      child: FloorTableNode(table: t, onTap: () => onTap(t)),
+                    ),
+                ]),
+              ),
+            ),
           ),
         ),
       );
@@ -290,71 +471,228 @@ class FloorPlanView extends StatelessWidget {
   }
 }
 
-class _FloorNode extends StatelessWidget {
-  const _FloorNode(
-      {required this.table, required this.size, required this.onTap});
+class FloorTableNode extends StatelessWidget {
+  const FloorTableNode({super.key, required this.table, required this.onTap});
   final LiveTable table;
-  final Size size;
   final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
-    final c = table.status.color;
-    final round = table.shape == 'round';
+    final money = context.read<PosData>().money;
+    final size = FloorPlanView.sizeOf(table);
+    final st = table.status;
     final busy = table.isOccupied;
+    final c = busy ? st.color : _slate300;
+    final round = table.shape == 'round';
+    final seats = math.max(1, table.seats ?? 2);
+    final amount = tableAmount(table);
+    final angle = table.rotation * math.pi / 180;
+
     return GestureDetector(
+      behavior: HitTestBehavior.opaque,
       onTap: onTap,
-      child: Transform.rotate(
-        angle: table.rotation * math.pi / 180,
-        child: Container(
-          width: size.width,
-          height: size.height,
-          decoration: BoxDecoration(
-            color: busy ? c : Colors.white,
-            shape: round ? BoxShape.circle : BoxShape.rectangle,
-            borderRadius: round ? null : BorderRadius.circular(16),
-            border: Border.all(color: c, width: 2),
-            boxShadow: const [
-              BoxShadow(
-                  color: Color(0x14000000), blurRadius: 6, offset: Offset(0, 2))
-            ],
-          ),
-          alignment: Alignment.center,
-          child: Transform.rotate(
-            angle: -table.rotation * math.pi / 180,
-            child: Column(mainAxisSize: MainAxisSize.min, children: [
-              Text(table.title,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(
-                      fontWeight: FontWeight.w800,
-                      fontSize: 15,
-                      color: busy ? Colors.white : Colors.black87)),
-              if (busy && table.elapsed != null)
-                Text(table.elapsed!,
-                    style: const TextStyle(
-                        color: Colors.white70,
-                        fontSize: 10,
-                        fontWeight: FontWeight.w600)),
-              if (!busy && table.seats != null)
-                Text('${table.seats} seats',
-                    style:
-                        TextStyle(color: Colors.grey.shade500, fontSize: 10)),
-              if (table.itemsReady > 0 || table.openRequests > 0)
-                Text(
-                  [
-                    if (table.itemsReady > 0) '${table.itemsReady} ready',
-                    if (table.openRequests > 0) '🔔${table.openRequests}'
-                  ].join(' '),
-                  style: const TextStyle(
+      child: SizedBox(
+        width: size.width,
+        height: size.height,
+        child: Stack(clipBehavior: Clip.none, children: [
+          // Table top + chairs (rotated with the layout).
+          Positioned.fill(
+            child: Transform.rotate(
+              angle: angle,
+              child: Stack(clipBehavior: Clip.none, children: [
+                ..._chairs(size, table.shape, seats),
+                Positioned.fill(
+                  child: Container(
+                    decoration: BoxDecoration(
                       color: Colors.white,
-                      fontSize: 10,
-                      fontWeight: FontWeight.w800),
+                      shape: round ? BoxShape.circle : BoxShape.rectangle,
+                      borderRadius: round ? null : BorderRadius.circular(16),
+                      border: Border.all(color: c, width: busy ? 2.5 : 2),
+                      boxShadow: const [
+                        BoxShadow(
+                            color: Color(0x0F000000),
+                            blurRadius: 4,
+                            offset: Offset(0, 1))
+                      ],
+                    ),
+                  ),
                 ),
-            ]),
+              ]),
+            ),
           ),
-        ),
+          // Title + seats (always upright).
+          Positioned.fill(
+            child: Center(
+              child: SizedBox(
+                width: size.width - 12,
+                child: Column(mainAxisSize: MainAxisSize.min, children: [
+                  Text(table.title,
+                      maxLines: 2,
+                      textAlign: TextAlign.center,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                          fontSize: table.title.length <= 6 ? 15 : 12,
+                          height: 1.15,
+                          fontWeight: FontWeight.w600,
+                          color: const Color(0xFF1E293B))),
+                  const SizedBox(height: 2),
+                  Row(mainAxisSize: MainAxisSize.min, children: [
+                    if (table.isLinked)
+                      const Padding(
+                        padding: EdgeInsets.only(right: 3),
+                        child: Icon(Icons.link,
+                            size: 11, color: Color(0xFF0EA5E9)),
+                      ),
+                    if (busy)
+                      Container(
+                          width: 6,
+                          height: 6,
+                          margin: const EdgeInsets.only(right: 3),
+                          decoration: BoxDecoration(
+                              color: st.color, shape: BoxShape.circle)),
+                    Text('${seats}p',
+                        style: const TextStyle(
+                            fontSize: 11,
+                            fontWeight: FontWeight.w600,
+                            color: _slate400)),
+                  ]),
+                ]),
+              ),
+            ),
+          ),
+          // Timer pill above.
+          if (busy && table.elapsed != null)
+            Positioned(
+              top: -13,
+              left: -20,
+              right: -20,
+              child: Center(
+                child: Container(
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
+                  decoration: BoxDecoration(
+                    color: Color.alphaBlend(
+                        st.color.withValues(alpha: 0.10), Colors.white),
+                    borderRadius: BorderRadius.circular(20),
+                    border: Border.all(color: st.color.withValues(alpha: 0.35)),
+                  ),
+                  child: Row(mainAxisSize: MainAxisSize.min, children: [
+                    Icon(Icons.schedule, size: 11, color: st.color),
+                    const SizedBox(width: 3),
+                    Text(table.elapsed!,
+                        style: TextStyle(
+                            fontSize: 10.5,
+                            fontWeight: FontWeight.w800,
+                            color: st.color)),
+                  ]),
+                ),
+              ),
+            ),
+          // QR badge.
+          if (table.pendingQr > 0)
+            Positioned(
+              top: -10,
+              right: -10,
+              child: _corner('QR ${table.pendingQr}', Colors.amber.shade700),
+            ),
+          if (table.openRequests > 0)
+            Positioned(
+              top: -10,
+              left: -10,
+              child: _corner('🔔${table.openRequests}', Colors.red),
+            ),
+          // Amount pill below.
+          if (busy && amount > 0)
+            Positioned(
+              bottom: -30,
+              left: -30,
+              right: -30,
+              child: Center(
+                child: Container(
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                  decoration: BoxDecoration(
+                    color: Colors.white,
+                    borderRadius: BorderRadius.circular(20),
+                    border: Border.all(color: _slate200),
+                  ),
+                  child: Text(
+                      [
+                        if (table.itemsReady > 0) '${table.itemsReady} ready',
+                        money.format(amount),
+                      ].join(' · '),
+                      style: const TextStyle(
+                          fontSize: 11,
+                          fontWeight: FontWeight.w900,
+                          color: Color(0xFF0284C7))),
+                ),
+              ),
+            ),
+        ]),
       ),
     );
+  }
+
+  static Widget _corner(String t, Color c) => Container(
+        padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1),
+        decoration: BoxDecoration(
+            color: c,
+            borderRadius: BorderRadius.circular(10),
+            border: Border.all(color: Colors.white, width: 1.5)),
+        child: Text(t,
+            style: const TextStyle(
+                color: Colors.white, fontSize: 9, fontWeight: FontWeight.w900)),
+      );
+
+  static Widget _chair(double w, double h) => Container(
+        width: w,
+        height: h,
+        decoration: BoxDecoration(
+          color: _slate200,
+          borderRadius: BorderRadius.circular(10),
+          border: Border.all(color: _slate300),
+        ),
+      );
+
+  static List<Widget> _chairs(Size size, String shape, int cap) {
+    final out = <Widget>[];
+    if (shape == 'round') {
+      final count = math.min(cap, 12);
+      final radius = size.width / 2 + 7;
+      final cw = count > 6 ? 16.0 : 20.0, ch = count > 6 ? 7.0 : 8.0;
+      for (var i = 0; i < count; i++) {
+        final a = (i * 2 * math.pi / count) - math.pi / 2;
+        final cx = size.width / 2 + radius * math.cos(a);
+        final cy = size.height / 2 + radius * math.sin(a);
+        out.add(Positioned(
+          left: cx - cw / 2,
+          top: cy - ch / 2,
+          child:
+              Transform.rotate(angle: a + math.pi / 2, child: _chair(cw, ch)),
+        ));
+      }
+      return out;
+    }
+    if (shape == 'rectangle') {
+      final n = math.max(2, (cap - 2) ~/ 2);
+      for (var i = 0; i < n; i++) {
+        final x = size.width * (i + 1) / (n + 1) - 12;
+        out.add(Positioned(left: x, top: -11, child: _chair(24, 8)));
+        out.add(Positioned(left: x, bottom: -11, child: _chair(24, 8)));
+      }
+      out.add(Positioned(
+          left: -11, top: size.height / 2 - 12, child: _chair(8, 24)));
+      out.add(Positioned(
+          right: -11, top: size.height / 2 - 12, child: _chair(8, 24)));
+      return out;
+    }
+    final mx = size.width / 2 - 11, my = size.height / 2 - 11;
+    out.add(Positioned(left: mx, top: -11, child: _chair(22, 8)));
+    out.add(Positioned(left: mx, bottom: -11, child: _chair(22, 8)));
+    if (cap >= 3) out.add(Positioned(left: -11, top: my, child: _chair(8, 22)));
+    if (cap >= 4) {
+      out.add(Positioned(right: -11, top: my, child: _chair(8, 22)));
+    }
+    return out;
   }
 }

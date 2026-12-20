@@ -21,8 +21,12 @@ class CartPanel extends StatefulWidget {
       {super.key,
       required this.cart,
       this.closeOnDone = false,
-      this.popOnDone = false});
+      this.popOnDone = false,
+      this.showSetup = true});
   final Cart cart;
+
+  /// Show order type, table and customer here (off when the menu shows them).
+  final bool showSetup;
 
   /// Close the order screen too after sending (table flow).
   final bool closeOnDone;
@@ -222,49 +226,51 @@ class _CartPanelState extends State<CartPanel> {
       builder: (context, _) {
         final t = cart.totals(data.serviceChargePct);
         return Column(children: [
-          Padding(
-            padding: const EdgeInsets.fromLTRB(12, 12, 12, 4),
-            child: SegmentedButton<DiningType>(
-              segments: [
-                for (final d in DiningType.values)
-                  ButtonSegment(value: d, label: Text(d.label))
-              ],
-              selected: {cart.dining},
-              onSelectionChanged: (s) => cart.setDining(s.first),
-              showSelectedIcon: false,
+          if (widget.showSetup) ...[
+            Padding(
+              padding: const EdgeInsets.fromLTRB(12, 12, 12, 4),
+              child: SegmentedButton<DiningType>(
+                segments: [
+                  for (final d in DiningType.values)
+                    ButtonSegment(value: d, label: Text(d.label))
+                ],
+                selected: {cart.dining},
+                onSelectionChanged: (s) => cart.setDining(s.first),
+                showSelectedIcon: false,
+              ),
             ),
-          ),
-          if (cart.dining == DiningType.dinein)
+            if (cart.dining == DiningType.dinein)
+              ListTile(
+                leading: const Icon(Icons.table_restaurant_outlined),
+                title: Text(cart.table?.title ?? 'No table selected'),
+                trailing: TextButton(
+                    onPressed: _pickTable,
+                    child: Text(cart.table == null ? 'Pick' : 'Change')),
+              ),
             ListTile(
-              leading: const Icon(Icons.table_restaurant_outlined),
-              title: Text(cart.table?.title ?? 'No table selected'),
-              trailing: TextButton(
-                  onPressed: _pickTable,
-                  child: Text(cart.table == null ? 'Pick' : 'Change')),
+              leading: Icon(
+                  cart.customer == null ? Icons.person_add_alt : Icons.person),
+              title: Text(cart.customer == null
+                  ? 'Walk-in guest'
+                  : (cart.customer!.name.isEmpty
+                      ? cart.customer!.phone
+                      : cart.customer!.name)),
+              subtitle: cart.customer == null
+                  ? null
+                  : Text([
+                      cart.customer!.phone,
+                      '${cart.customer!.points} pts',
+                      if (cart.customer!.allergies?.isNotEmpty == true)
+                        '⚠ ${cart.customer!.allergies}'
+                    ].join(' · ')),
+              trailing: cart.customer == null
+                  ? TextButton(
+                      onPressed: _attachCustomer, child: const Text('Add'))
+                  : IconButton(
+                      onPressed: () => cart.setCustomer(null),
+                      icon: const Icon(Icons.close)),
             ),
-          ListTile(
-            leading: Icon(
-                cart.customer == null ? Icons.person_add_alt : Icons.person),
-            title: Text(cart.customer == null
-                ? 'Walk-in guest'
-                : (cart.customer!.name.isEmpty
-                    ? cart.customer!.phone
-                    : cart.customer!.name)),
-            subtitle: cart.customer == null
-                ? null
-                : Text([
-                    cart.customer!.phone,
-                    '${cart.customer!.points} pts',
-                    if (cart.customer!.allergies?.isNotEmpty == true)
-                      '⚠ ${cart.customer!.allergies}'
-                  ].join(' · ')),
-            trailing: cart.customer == null
-                ? TextButton(
-                    onPressed: _attachCustomer, child: const Text('Add'))
-                : IconButton(
-                    onPressed: () => cart.setCustomer(null),
-                    icon: const Icon(Icons.close)),
-          ),
+          ],
           const Divider(height: 1),
           Expanded(
             child: cart.isEmpty

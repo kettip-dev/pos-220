@@ -2,18 +2,16 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../core/api.dart';
-import '../core/money.dart';
-import '../core/receipt_printer.dart';
 import '../core/staff_api.dart';
 import '../models/live_table.dart';
 import '../models/menu.dart';
 import '../models/orders.dart';
-import '../models/receipt.dart';
 import '../state/pos_data.dart';
 import '../state/session.dart';
 import '../widgets/auto_refresh.dart';
 import '../widgets/common.dart';
 import '../widgets/table_picker.dart';
+import '../widgets/bill_print.dart';
 import 'order_screen.dart';
 import 'payment_screen.dart';
 
@@ -206,60 +204,8 @@ class _TableDetailScreenState extends State<TableDetailScreen>
     }
   }
 
-  Future<void> _printBill(OrderGroup g) async {
-    final data = context.read<PosData>();
-    final api = context.read<StaffApi>();
-    final session = context.read<Session>();
-    final printer = data.defaultPrinter;
-    if (printer == null) {
-      return showMessage(context,
-          'No receipt printer is set up. Add one in Bong POS → Settings → Printers.',
-          error: true);
-    }
-    final ids = g.unpaidOrderIds;
-    if (ids.isEmpty) return showMessage(context, 'Nothing unpaid to print');
-    try {
-      final s = await api.paymentSummary(ids);
-      final bill = ReceiptData(
-        storeName: data.storeName,
-        storeAddress: data.storeAddress,
-        storePhone: data.storePhone,
-        tokenNo: s.orders.map((o) => o.tokenNo).join(', '),
-        tableTitle: t.title,
-        diningLabel: 'BILL - Dine-in',
-        cashier: session.name?.isNotEmpty == true
-            ? session.name!
-            : (session.username ?? ''),
-        date: DateTime.now(),
-        lines: [
-          for (final o in s.orders)
-            for (final l in o.items.where((l) => l.status != 'cancelled'))
-              ReceiptLine(
-                  qty: l.quantity,
-                  title: l.title,
-                  detail: l.variant,
-                  amount: l.price * l.quantity),
-        ],
-        subtotal: s.subtotal,
-        tax: s.tax,
-        serviceCharge: s.serviceCharge,
-        discount: 0,
-        total: s.total,
-        payments: const [],
-        changeDue: 0,
-      );
-      final wide = (printer['paper_size']?.toString() ?? '').contains('80');
-      await api.printRaw(
-          toInt(printer['id']),
-          ReceiptPrinter.escPosBase64(bill, data.money, width: wide ? 48 : 32),
-          'bill-${t.id}');
-      if (mounted) {
-        showMessage(context, 'Bill sent to ${printer['name'] ?? 'printer'}');
-      }
-    } on ApiException catch (e) {
-      if (mounted) showMessage(context, e.message, error: true);
-    }
-  }
+  Future<void> _printBill(OrderGroup g) =>
+      printBill(context, g.unpaidOrderIds, t.title);
 
   Future<Map<int, int>?> _selectItems(KitchenOrder o, String title) {
     final lines = o.items.where((l) => l.status != 'cancelled').toList();
