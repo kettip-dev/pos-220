@@ -165,6 +165,35 @@ class StaffApi {
   Future<void> cancelOrders(List<int> orderIds) =>
       api.post('/orders/cancel', {'orderIds': orderIds});
 
+  /// Approve a comp / discount on an unsent ticket line. Returns the
+  /// single-use approval token the server checks when the order is created.
+  Future<Map<String, dynamic>> authorizeLineAdjustment({
+    required String action,
+    required String reasonCode,
+    String? note,
+    required int itemId,
+    required String itemTitle,
+    required int quantity,
+    required double amount,
+    String? discountType,
+    double? discountValue,
+    String? managerPin,
+  }) async {
+    final r = await api.post('/pos/line-adjustments/authorize', {
+      'action': action,
+      'reasonCode': reasonCode,
+      if (note != null && note.isNotEmpty) 'note': note,
+      'itemId': itemId,
+      'itemTitle': itemTitle,
+      'quantity': quantity,
+      'amount': amount,
+      'discountType': discountType,
+      'discountValue': discountValue,
+      if (managerPin != null) 'managerPin': managerPin,
+    });
+    return Map<String, dynamic>.from(r is Map ? r : {});
+  }
+
   /// Close paid orders (web "Complete").
   Future<void> completeOrders(List<int> orderIds) =>
       api.post('/orders/complete', {'orderIds': orderIds});

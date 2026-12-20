@@ -8,7 +8,14 @@ class CartLine {
     List<Addon>? addons,
     this.quantity = 1,
     this.notes = '',
+    this.adjust,
+    this.adjustedUnitPrice,
   }) : addons = addons ?? [];
+
+  /// Comp / discount approved by the server (POST /pos/line-adjustments/authorize):
+  /// {type, approval, original_price, reason_code, discount_type, discount_value}.
+  Map<String, dynamic>? adjust;
+  double? adjustedUnitPrice;
 
   final MenuItem item;
   final Variant? variant;
@@ -17,8 +24,17 @@ class CartLine {
   String notes;
 
   /// Unit price: variant (or base) price plus add-ons, as the web POS does.
-  double get unitPrice =>
+  double get basePrice =>
       (variant?.price ?? item.price) + addons.fold(0.0, (s, a) => s + a.price);
+
+  double get unitPrice => adjustedUnitPrice ?? basePrice;
+
+  CartLine copy() => CartLine(
+      item: item,
+      variant: variant,
+      addons: [...addons],
+      quantity: quantity,
+      notes: notes);
 
   double get lineTotal => unitPrice * quantity;
 
@@ -28,6 +44,8 @@ class CartLine {
       ].join(', ');
 
   bool sameAs(CartLine o) =>
+      adjust == null &&
+      o.adjust == null &&
       o.item.id == item.id &&
       o.variant?.id == variant?.id &&
       o.notes == notes &&
@@ -51,6 +69,7 @@ class CartLine {
               },
         'addons_ids': addons.map((a) => a.id).toList(),
         'addons': addons.map((a) => a.toJson()).toList(),
+        if (adjust != null) 'adjust': adjust,
       };
 }
 

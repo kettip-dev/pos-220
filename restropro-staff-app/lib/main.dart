@@ -7,6 +7,7 @@ import 'screens/home_shell.dart';
 import 'screens/login_screen.dart';
 import 'screens/mode_picker_screen.dart';
 import 'state/pos_data.dart';
+import 'state/pos_layout.dart';
 import 'state/session.dart';
 
 void main() {
@@ -27,6 +28,7 @@ class StaffApp extends StatelessWidget {
         ChangeNotifierProvider.value(value: session),
         Provider(create: (_) => StaffApi(session.api)),
         ChangeNotifierProvider(create: (_) => PosData(session.api)),
+        ChangeNotifierProvider(create: (_) => PosLayout()..load()),
       ],
       child: MaterialApp(
         title: AppConfig.appName,

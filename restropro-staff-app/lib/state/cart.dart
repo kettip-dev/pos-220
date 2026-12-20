@@ -48,6 +48,27 @@ class Cart extends ChangeNotifier {
     notifyListeners();
   }
 
+  void remove(CartLine line) {
+    lines.remove(line);
+    notifyListeners();
+  }
+
+  void duplicate(CartLine line) {
+    lines.insert(lines.indexOf(line) + 1, line.copy());
+    notifyListeners();
+  }
+
+  void setAdjust(CartLine line, Map<String, dynamic>? adjust, double? price) {
+    line.adjust = adjust;
+    line.adjustedUnitPrice = price;
+    notifyListeners();
+  }
+
+  void setGuests(int g) {
+    guests = g < 0 ? 0 : g;
+    notifyListeners();
+  }
+
   void setNotes(CartLine line, String notes) {
     line.notes = notes.trim();
     notifyListeners();

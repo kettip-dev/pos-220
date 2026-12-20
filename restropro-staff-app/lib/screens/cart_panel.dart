@@ -11,6 +11,8 @@ import '../state/session.dart';
 import '../widgets/common.dart';
 import '../state/held_orders.dart';
 import '../widgets/customer_sheet.dart';
+import '../widgets/line_adjust_sheet.dart';
+import '../core/money.dart';
 import '../widgets/table_picker.dart';
 import 'payment_screen.dart';
 
@@ -40,6 +42,7 @@ class CartPanel extends StatefulWidget {
 
 class _CartPanelState extends State<CartPanel> {
   bool _busy = false;
+  CartLine? _openLine;
 
   Cart get cart => widget.cart;
 
@@ -271,119 +274,181 @@ class _CartPanelState extends State<CartPanel> {
                       icon: const Icon(Icons.close)),
             ),
           ],
-          const Divider(height: 1),
+          Container(
+            padding: const EdgeInsets.fromLTRB(14, 10, 8, 10),
+            decoration: const BoxDecoration(
+                color: Color(0xFFF4F5F8),
+                border: Border(bottom: BorderSide(color: Color(0xFFE3E5E8)))),
+            child: Row(children: [
+              const Icon(Icons.receipt_long,
+                  size: 20, color: Color(0xFF0D9488)),
+              const SizedBox(width: 8),
+              const Text('ORDER TICKET',
+                  style: TextStyle(
+                      fontWeight: FontWeight.w900,
+                      letterSpacing: 0.5,
+                      color: Color(0xFF334155))),
+              const SizedBox(width: 8),
+              CircleAvatar(
+                  radius: 11,
+                  backgroundColor: const Color(0xFF0F172A),
+                  child: Text('${cart.count}',
+                      style: const TextStyle(
+                          fontSize: 11,
+                          color: Colors.white,
+                          fontWeight: FontWeight.w800))),
+              const Spacer(),
+              IconButton(
+                tooltip: 'Clear ticket',
+                onPressed: cart.isEmpty ? null : () => _confirmClear(),
+                icon: const Icon(Icons.delete_outline, color: Colors.red),
+              ),
+            ]),
+          ),
           Expanded(
             child: cart.isEmpty
-                ? Center(
-                    child: Text('Tap menu items to add them',
-                        style: TextStyle(color: Colors.grey.shade600)))
-                : ListView.separated(
-                    padding: const EdgeInsets.symmetric(vertical: 4),
+                ? const Center(
+                    child: Column(mainAxisSize: MainAxisSize.min, children: [
+                      CircleAvatar(
+                          radius: 30,
+                          backgroundColor: Color(0xFFF4F5F8),
+                          child: Icon(Icons.shopping_cart_outlined,
+                              color: Color(0xFF94A3B8))),
+                      SizedBox(height: 10),
+                      Text('Ticket is empty',
+                          style: TextStyle(fontWeight: FontWeight.w800)),
+                      Text('Tap menu items to add them to this order ticket',
+                          style: TextStyle(
+                              fontSize: 12, color: Color(0xFF94A3B8))),
+                    ]),
+                  )
+                : ListView.builder(
+                    padding: EdgeInsets.zero,
                     itemCount: cart.lines.length,
-                    separatorBuilder: (_, __) =>
-                        const Divider(height: 1, indent: 16, endIndent: 16),
-                    itemBuilder: (_, i) {
-                      final l = cart.lines[i];
-                      return Padding(
-                        padding: const EdgeInsets.fromLTRB(16, 8, 8, 8),
-                        child: Row(children: [
-                          Expanded(
-                            child: InkWell(
-                              onTap: () => _editNote(l),
-                              child: Column(
-                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                  children: [
-                                    Text(l.item.title,
-                                        style: const TextStyle(
-                                            fontWeight: FontWeight.w600)),
-                                    if (l.optionsLabel.isNotEmpty)
-                                      Text(l.optionsLabel,
-                                          style: TextStyle(
-                                              fontSize: 12,
-                                              color: Colors.grey.shade600)),
-                                    Text(
-                                        l.notes.isEmpty
-                                            ? 'Add note'
-                                            : '“${l.notes}”',
-                                        style: TextStyle(
-                                            fontSize: 12,
-                                            color: l.notes.isEmpty
-                                                ? Colors.grey.shade400
-                                                : Colors.orange.shade800)),
-                                    Text(money.format(l.lineTotal),
-                                        style: const TextStyle(
-                                            fontWeight: FontWeight.w700)),
-                                  ]),
-                            ),
-                          ),
-                          QtyStepper(
-                              value: l.quantity,
-                              onChanged: (v) => cart.setQty(l, v)),
-                        ]),
-                      );
-                    },
+                    itemBuilder: (_, i) => _TicketLine(
+                      line: cart.lines[i],
+                      money: money,
+                      open: _openLine == cart.lines[i],
+                      cashier: cashier,
+                      onTap: () => setState(() => _openLine =
+                          _openLine == cart.lines[i] ? null : cart.lines[i]),
+                      onQty: (v) => cart.setQty(cart.lines[i], v),
+                      onNote: () => _editNote(cart.lines[i]),
+                      onAdjust: () =>
+                          showLineAdjustSheet(context, cart, cart.lines[i]),
+                      onDuplicate: () => cart.duplicate(cart.lines[i]),
+                      onRemove: () {
+                        final l = cart.lines[i];
+                        setState(() => _openLine = null);
+                        cart.remove(l);
+                      },
+                    ),
                   ),
           ),
           Container(
-            padding: const EdgeInsets.fromLTRB(16, 10, 16, 12),
-            decoration: BoxDecoration(
-                color: Colors.white,
-                border: Border(top: BorderSide(color: Colors.grey.shade200))),
+            padding: const EdgeInsets.fromLTRB(14, 10, 14, 12),
+            decoration: const BoxDecoration(
+                color: Color(0xFFF8F9FB),
+                border: Border(top: BorderSide(color: Color(0xFFE3E5E8)))),
             child: SafeArea(
               top: false,
               child: Column(children: [
-                _row('Subtotal', money.format(t.subtotal)),
-                if (t.tax > 0) _row('Tax', money.format(t.tax)),
-                if (t.serviceCharge > 0)
-                  _row('Service charge', money.format(t.serviceCharge)),
+                _row('Items Net Total', money.format(t.subtotal)),
                 if (cashier)
                   InkWell(
                     onTap: cart.isEmpty ? null : _editDiscount,
-                    child: _row(
-                        cart.discountPercent && cart.discount > 0
-                            ? 'Discount (${cart.discount.toStringAsFixed(0)}%)'
-                            : 'Discount',
-                        t.discount > 0 ? '-${money.format(t.discount)}' : 'Add',
-                        accent: true),
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(vertical: 2),
+                      child: Row(children: [
+                        Text(
+                            cart.discountPercent && cart.discount > 0
+                                ? 'Discount Total (${cart.discount.toStringAsFixed(0)}%)'
+                                : 'Discount Total',
+                            style: const TextStyle(
+                                fontSize: 13, color: Color(0xFF64748B))),
+                        const SizedBox(width: 4),
+                        Text(t.discount > 0 ? '(edit)' : '(+ add)',
+                            style: const TextStyle(
+                                fontSize: 12, color: Color(0xFF0284C7))),
+                        const Spacer(),
+                        Text(
+                            t.discount > 0
+                                ? '-${money.format(t.discount)}'
+                                : money.format(0),
+                            style: TextStyle(
+                                fontSize: 13,
+                                color: t.discount > 0
+                                    ? const Color(0xFFDC2626)
+                                    : const Color(0xFF94A3B8))),
+                      ]),
+                    ),
                   ),
-                const SizedBox(height: 4),
-                _row('Total', money.format(t.total), big: true),
+                _row('Tax Total', '+${money.format(t.tax)}'),
+                if (t.serviceCharge > 0)
+                  _row('Service Charge', '+${money.format(t.serviceCharge)}'),
+                const Divider(height: 14),
+                Row(children: [
+                  const Text('Payable Total',
+                      style:
+                          TextStyle(fontSize: 15, fontWeight: FontWeight.w800)),
+                  const Spacer(),
+                  Text(money.format(t.total),
+                      style: const TextStyle(
+                          fontSize: 22,
+                          fontWeight: FontWeight.w900,
+                          color: Color(0xFF2CA01C))),
+                ]),
                 const SizedBox(height: 10),
                 Row(children: [
-                  IconButton.outlined(
-                    tooltip: 'Hold order',
-                    constraints:
-                        const BoxConstraints(minWidth: 52, minHeight: 52),
-                    onPressed: cart.isEmpty || _busy ? null : _hold,
-                    icon: const Icon(Icons.pause_circle_outline),
+                  SizedBox(
+                    height: 52,
+                    child: OutlinedButton.icon(
+                      style: OutlinedButton.styleFrom(
+                          padding: const EdgeInsets.symmetric(horizontal: 12),
+                          backgroundColor: Colors.white,
+                          shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(10))),
+                      onPressed: cart.isEmpty || _busy ? null : _hold,
+                      icon: const Icon(Icons.save_outlined, size: 18),
+                      label: const Text('Draft'),
+                    ),
                   ),
-                  const SizedBox(width: 8),
-                  Expanded(
-                    child: cashier
-                        ? OutlinedButton.icon(
-                            style: OutlinedButton.styleFrom(
-                                minimumSize: const Size(0, 52)),
-                            onPressed:
-                                cart.isEmpty || _busy || !data.kitchenEnabled
-                                    ? null
-                                    : _sendToKitchen,
-                            icon: _sendIcon(),
-                            label: const Text('Send, pay later'),
-                          )
-                        : FilledButton.icon(
-                            onPressed:
-                                cart.isEmpty || _busy ? null : _sendToKitchen,
-                            icon: _sendIcon(),
-                            label: const Text('Send to kitchen'),
-                          ),
-                  ),
-                  if (cashier) ...[
-                    const SizedBox(width: 10),
+                  if (!cashier || !data.prepaidOnly) ...[
+                    const SizedBox(width: 8),
                     Expanded(
-                      child: FilledButton.icon(
-                        onPressed: cart.isEmpty || _busy ? null : _payNow,
-                        icon: const Icon(Icons.payments_outlined),
-                        label: const Text('Pay now'),
+                      child: SizedBox(
+                        height: 52,
+                        child: FilledButton.icon(
+                          style: FilledButton.styleFrom(
+                              backgroundColor: const Color(0xFF0D233A),
+                              shape: RoundedRectangleBorder(
+                                  borderRadius: BorderRadius.circular(10))),
+                          onPressed:
+                              cart.isEmpty || _busy ? null : _sendToKitchen,
+                          icon: _sendIcon(),
+                          label: Text(
+                              data.kitchenEnabled ? 'Kitchen' : 'Place Order',
+                              style:
+                                  const TextStyle(fontWeight: FontWeight.w800)),
+                        ),
+                      ),
+                    ),
+                  ],
+                  if (cashier && !data.postpaidOnly) ...[
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: SizedBox(
+                        height: 52,
+                        child: FilledButton.icon(
+                          style: FilledButton.styleFrom(
+                              backgroundColor: const Color(0xFF2CA01C),
+                              shape: RoundedRectangleBorder(
+                                  borderRadius: BorderRadius.circular(10))),
+                          onPressed: cart.isEmpty || _busy ? null : _payNow,
+                          icon: const Icon(Icons.payments_outlined),
+                          label: const Text('Pay',
+                              style: TextStyle(fontWeight: FontWeight.w800)),
+                        ),
                       ),
                     ),
                   ],
@@ -396,6 +461,29 @@ class _CartPanelState extends State<CartPanel> {
     );
   }
 
+  Future<void> _confirmClear() async {
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Clear this ticket?'),
+        content: const Text('All items on the ticket will be removed.'),
+        actions: [
+          TextButton(
+              onPressed: () => Navigator.pop(ctx, false),
+              child: const Text('Back')),
+          FilledButton(
+              style: FilledButton.styleFrom(backgroundColor: Colors.red),
+              onPressed: () => Navigator.pop(ctx, true),
+              child: const Text('Clear')),
+        ],
+      ),
+    );
+    if (ok == true) {
+      setState(() => _openLine = null);
+      cart.clear();
+    }
+  }
+
   Widget _sendIcon() => _busy
       ? const SizedBox(
           width: 18,
@@ -406,9 +494,11 @@ class _CartPanelState extends State<CartPanel> {
   Widget _row(String label, String value,
       {bool big = false, bool accent = false}) {
     final style = TextStyle(
-      fontSize: big ? 20 : 14,
+      fontSize: big ? 20 : 13,
       fontWeight: big ? FontWeight.w800 : FontWeight.w500,
-      color: accent ? Theme.of(context).colorScheme.primary : null,
+      color: accent
+          ? Theme.of(context).colorScheme.primary
+          : (big ? null : const Color(0xFF64748B)),
     );
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 2),
@@ -417,6 +507,180 @@ class _CartPanelState extends State<CartPanel> {
         const Spacer(),
         Text(value, style: style)
       ]),
+    );
+  }
+}
+
+/// One ticket line like the web: qty badge, name, options, price; tap to open
+/// quantity, notes, comp / discount, duplicate and remove.
+class _TicketLine extends StatelessWidget {
+  const _TicketLine({
+    required this.line,
+    required this.money,
+    required this.open,
+    required this.cashier,
+    required this.onTap,
+    required this.onQty,
+    required this.onNote,
+    required this.onAdjust,
+    required this.onDuplicate,
+    required this.onRemove,
+  });
+  final CartLine line;
+  final Money money;
+  final bool open;
+  final bool cashier;
+  final VoidCallback onTap;
+  final ValueChanged<int> onQty;
+  final VoidCallback onNote;
+  final VoidCallback onAdjust;
+  final VoidCallback onDuplicate;
+  final VoidCallback onRemove;
+
+  @override
+  Widget build(BuildContext context) {
+    final l = line;
+    final adj = l.adjust;
+    Widget chip(String t, Color fg, Color bg) => Container(
+          margin: const EdgeInsets.only(right: 4, top: 4),
+          padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+          decoration:
+              BoxDecoration(color: bg, borderRadius: BorderRadius.circular(5)),
+          child: Text(t,
+              style: TextStyle(
+                  fontSize: 11, fontWeight: FontWeight.w600, color: fg)),
+        );
+    Widget action(IconData icon, String label, VoidCallback onTap,
+            {Color color = const Color(0xFF334155)}) =>
+        Expanded(
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 3),
+            child: Material(
+              color: Colors.white,
+              borderRadius: BorderRadius.circular(10),
+              child: InkWell(
+                borderRadius: BorderRadius.circular(10),
+                onTap: onTap,
+                child: SizedBox(
+                  height: 56,
+                  child: Column(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        Icon(icon, size: 20, color: color),
+                        const SizedBox(height: 2),
+                        Text(label,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                                fontSize: 11,
+                                fontWeight: FontWeight.w700,
+                                color: color)),
+                      ]),
+                ),
+              ),
+            ),
+          ),
+        );
+
+    return Material(
+      color: open ? const Color(0xFFEFF7FF) : Colors.white,
+      child: InkWell(
+        onTap: onTap,
+        child: Container(
+          padding: const EdgeInsets.fromLTRB(14, 10, 14, 10),
+          decoration: const BoxDecoration(
+              border: Border(bottom: BorderSide(color: Color(0xFFECEEF1)))),
+          child:
+              Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Container(
+                width: 24,
+                height: 24,
+                alignment: Alignment.center,
+                decoration: BoxDecoration(
+                    color: open
+                        ? const Color(0xFF0D233A)
+                        : const Color(0xFFF4F5F8),
+                    borderRadius: BorderRadius.circular(6)),
+                child: Text('${l.quantity}',
+                    style: TextStyle(
+                        fontSize: 12,
+                        fontWeight: FontWeight.w800,
+                        color: open ? Colors.white : const Color(0xFF475569))),
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(l.item.title,
+                          style: const TextStyle(
+                              fontWeight: FontWeight.w800, fontSize: 15)),
+                      Wrap(children: [
+                        if (l.variant != null)
+                          chip(l.variant!.title, const Color(0xFF475569),
+                              const Color(0xFFF4F5F8)),
+                        for (final a in l.addons)
+                          chip('+${a.title}', const Color(0xFF008489),
+                              const Color(0xFFE6F6F6)),
+                        if (adj != null)
+                          chip(
+                              adj['type'] == 'comp'
+                                  ? 'COMP · ${reasonLabels[adj['reason_code']] ?? ''}'
+                                  : (adj['discount_type'] == 'percent'
+                                      ? '-${(adj['discount_value'] as num).toStringAsFixed(0)}% · ${reasonLabels[adj['reason_code']] ?? ''}'
+                                      : '-${money.format(adj['discount_value'] as num)} · ${reasonLabels[adj['reason_code']] ?? ''}'),
+                              adj['type'] == 'comp'
+                                  ? const Color(0xFF7C3AED)
+                                  : const Color(0xFFB45309),
+                              adj['type'] == 'comp'
+                                  ? const Color(0xFFF3E8FF)
+                                  : const Color(0xFFFEF3C7)),
+                      ]),
+                      if (l.notes.isNotEmpty)
+                        Padding(
+                          padding: const EdgeInsets.only(top: 4),
+                          child: Text('“${l.notes}”',
+                              style: const TextStyle(
+                                  fontSize: 12, color: Color(0xFFB45309))),
+                        ),
+                    ]),
+              ),
+              Column(crossAxisAlignment: CrossAxisAlignment.end, children: [
+                Text(money.format(l.lineTotal),
+                    style: const TextStyle(
+                        fontWeight: FontWeight.w800, fontSize: 15)),
+                if (adj != null)
+                  Text(money.format(l.basePrice * l.quantity),
+                      style: const TextStyle(
+                          fontSize: 11,
+                          color: Color(0xFF94A3B8),
+                          decoration: TextDecoration.lineThrough)),
+              ]),
+            ]),
+            if (open) ...[
+              const SizedBox(height: 10),
+              Row(children: [
+                Container(
+                  decoration: BoxDecoration(
+                      color: Colors.white,
+                      borderRadius: BorderRadius.circular(10)),
+                  child: QtyStepper(value: l.quantity, onChanged: onQty),
+                ),
+              ]),
+              const SizedBox(height: 8),
+              Row(children: [
+                action(Icons.sticky_note_2_outlined, 'Add Notes', onNote),
+                if (cashier)
+                  action(Icons.card_giftcard, 'Comp / Disc', onAdjust),
+                action(Icons.copy_outlined, 'Duplicate', onDuplicate),
+                action(Icons.delete_outline, 'Remove', onRemove,
+                    color: const Color(0xFFDC2626)),
+              ]),
+            ],
+          ]),
+        ),
+      ),
     );
   }
 }

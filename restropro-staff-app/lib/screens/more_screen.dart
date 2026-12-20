@@ -8,6 +8,7 @@ import '../state/pos_data.dart';
 import '../state/session.dart';
 import '../widgets/common.dart';
 import 'invoices_screen.dart';
+import 'pos_layout_screen.dart';
 import 'register_screen.dart';
 
 /// Cashier "More" tab: register, invoices, sold-out board, account.
@@ -42,6 +43,13 @@ class MoreScreen extends StatelessWidget {
           subtitle: const Text('Mark items sold out (86) or available'),
           trailing: const Icon(Icons.chevron_right),
           onTap: () => open(const SoldOutScreen()),
+        ),
+        ListTile(
+          leading: const Icon(Icons.dashboard_customize_outlined),
+          title: const Text('POS Layout'),
+          subtitle: const Text('Tile size, photos, price, ticket side'),
+          trailing: const Icon(Icons.chevron_right),
+          onTap: () => open(const PosLayoutScreen()),
         ),
         const Divider(),
         if (session.canCashier && session.canWaiter)

@@ -9,6 +9,7 @@ import '../core/api.dart';
 import '../core/staff_api.dart';
 import '../state/held_orders.dart';
 import '../state/pos_data.dart';
+import '../state/pos_layout.dart';
 import '../state/session.dart';
 import '../widgets/common.dart';
 import '../widgets/customer_sheet.dart';
@@ -29,8 +30,8 @@ class OrderScreen extends StatefulWidget {
 class _OrderScreenState extends State<OrderScreen> {
   late final Cart _cart;
   int? _category;
+  static const _favorites = -1;
   String _query = '';
-  bool _photos = false;
 
   @override
   void initState() {
@@ -57,15 +58,49 @@ class _OrderScreenState extends State<OrderScreen> {
   Future<void> _tapItem(MenuItem item) async {
     if (item.isSoldOut) return;
     if (item.hasOptions) {
-      final line = await showModalBottomSheet<CartLine>(
-        context: context,
-        isScrollControlled: true,
-        useSafeArea: true,
-        builder: (_) => ItemOptionsSheet(item: item),
-      );
+      final line = await showItemOptions(context, item);
       if (line != null) _cart.add(line);
     } else {
       _cart.add(CartLine(item: item));
+    }
+  }
+
+  Future<void> _itemMenu(MenuItem item) async {
+    final data = context.read<PosData>();
+    final cashier = context.read<Session>().canCashier;
+    final fav = data.favoriteIds.contains(item.id);
+    final pick = await showModalBottomSheet<String>(
+      context: context,
+      builder: (ctx) => SafeArea(
+        child: Column(mainAxisSize: MainAxisSize.min, children: [
+          ListTile(
+              title: Text(item.title,
+                  style: const TextStyle(fontWeight: FontWeight.w800))),
+          ListTile(
+            leading: Icon(fav ? Icons.star : Icons.star_border,
+                color: Colors.amber.shade700),
+            title: Text(fav ? 'Remove from Favorites' : 'Add to Favorites'),
+            onTap: () => Navigator.pop(ctx, 'fav'),
+          ),
+          if (cashier)
+            ListTile(
+              leading: const Icon(Icons.block),
+              title: Text(
+                  item.isSoldOut ? 'Mark available' : 'Mark sold out (86)'),
+              onTap: () => Navigator.pop(ctx, 'sold'),
+            ),
+        ]),
+      ),
+    );
+    if (!mounted) return;
+    if (pick == 'fav') {
+      try {
+        await data.toggleFavorite(item.id);
+      } on ApiException catch (e) {
+        if (mounted) showMessage(context, e.message, error: true);
+      }
+    } else if (pick == 'sold') {
+      await _toggleSoldOut(item);
     }
   }
 
@@ -182,13 +217,16 @@ class _OrderScreenState extends State<OrderScreen> {
   @override
   Widget build(BuildContext context) {
     final data = context.watch<PosData>();
+    final layout = context.watch<PosLayout>();
     final pushed = widget.table != null;
     final wide = MediaQuery.sizeOf(context).width >= 900;
     // Keep clear of the system navigation bar (Android 15 draws edge-to-edge).
     final safeBottom = MediaQuery.paddingOf(context).bottom;
 
     var items = data.items;
-    if (_category != null) {
+    if (_category == _favorites) {
+      items = items.where((i) => data.favoriteIds.contains(i.id)).toList();
+    } else if (_category != null) {
       items = items.where((i) => i.categoryId == _category).toList();
     }
     if (_query.isNotEmpty) {
@@ -201,6 +239,55 @@ class _OrderScreenState extends State<OrderScreen> {
       for (var i = 0; i < data.categories.length; i++)
         data.categories[i].id: categoryTone(i)
     };
+    final cats = <(int?, String, int, Color)>[
+      (null, 'All', data.items.length, const Color(0xFF0D233A)),
+      if (data.favoriteIds.isNotEmpty)
+        (
+          _favorites,
+          'Favorites',
+          data.items.where((i) => data.favoriteIds.contains(i.id)).length,
+          const Color(0xFFF59E0B)
+        ),
+      for (final c in data.categories)
+        (
+          c.id,
+          c.title,
+          data.items.where((i) => i.categoryId == c.id).length,
+          tones[c.id]!
+        ),
+    ];
+    final categoryChips = SizedBox(
+      height: 54,
+      child: ListView(
+        scrollDirection: Axis.horizontal,
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
+        children: [
+          for (final c in cats)
+            _CategoryChip(
+                label: c.$2,
+                count: c.$3,
+                color: c.$4,
+                selected: _category == c.$1,
+                onTap: () => setState(() => _category = c.$1)),
+        ],
+      ),
+    );
+    final rail = Container(
+      width: 172,
+      decoration: const BoxDecoration(
+          color: Color(0xFFF7F8FA),
+          border: Border(right: BorderSide(color: Color(0xFFE3E5E8)))),
+      child: ListView(padding: EdgeInsets.zero, children: [
+        for (final c in cats)
+          _RailItem(
+              label: c.$2,
+              count: c.$3,
+              color: c.$4,
+              star: c.$1 == _favorites,
+              selected: _category == c.$1,
+              onTap: () => setState(() => _category = c.$1)),
+      ]),
+    );
     final menu = Column(children: [
       _OrderSetup(cart: _cart, lockTable: pushed),
       Padding(
@@ -231,9 +318,9 @@ class _OrderScreenState extends State<OrderScreen> {
           ),
           const SizedBox(width: 8),
           _SquareButton(
-            icon: _photos ? Icons.text_fields : Icons.image_outlined,
-            tooltip: _photos ? 'Text tiles' : 'Photo tiles',
-            onTap: () => setState(() => _photos = !_photos),
+            icon: layout.showImages ? Icons.text_fields : Icons.image_outlined,
+            tooltip: layout.showImages ? 'Text tiles' : 'Photo tiles',
+            onTap: () => layout.update(showImages: !layout.showImages),
           ),
           if (!pushed) ...[
             const SizedBox(width: 8),
@@ -242,28 +329,7 @@ class _OrderScreenState extends State<OrderScreen> {
           ],
         ]),
       ),
-      SizedBox(
-        height: 54,
-        child: ListView(
-          scrollDirection: Axis.horizontal,
-          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
-          children: [
-            _CategoryChip(
-                label: 'All',
-                count: data.items.length,
-                color: const Color(0xFF0D233A),
-                selected: _category == null,
-                onTap: () => setState(() => _category = null)),
-            for (final c in data.categories)
-              _CategoryChip(
-                  label: c.title,
-                  count: data.items.where((i) => i.categoryId == c.id).length,
-                  color: tones[c.id]!,
-                  selected: _category == c.id,
-                  onTap: () => setState(() => _category = c.id)),
-          ],
-        ),
-      ),
+      if (!wide) categoryChips,
       Expanded(
         child: items.isEmpty
             ? Center(
@@ -273,28 +339,37 @@ class _OrderScreenState extends State<OrderScreen> {
                 padding: EdgeInsets.fromLTRB(
                     12, 4, 12, (wide ? 12 : 96) + safeBottom),
                 gridDelegate: SliverGridDelegateWithMaxCrossAxisExtent(
-                  maxCrossAxisExtent: 200,
-                  mainAxisExtent: _photos ? 196 : 140,
+                  maxCrossAxisExtent: layout.tileMaxWidth,
+                  mainAxisExtent: layout.tileHeight,
                   crossAxisSpacing: 10,
                   mainAxisSpacing: 10,
                 ),
                 itemCount: items.length,
                 itemBuilder: (_, i) => _ItemTile(
                     item: items[i],
-                    photo: _photos,
+                    photo: layout.showImages,
+                    showPrice: layout.showPrice,
+                    nameSize: layout.nameSize,
+                    category: layout.showCategory && _category == null
+                        ? data.categories
+                            .where((c) => c.id == items[i].categoryId)
+                            .firstOrNull
+                            ?.title
+                        : null,
                     tone: tones[items[i].categoryId] ?? const Color(0xFF0D233A),
                     inCart: _cart.lines
                         .where((l) => l.item.id == items[i].id)
                         .fold(0, (s, l) => s + l.quantity),
                     onTap: () => _tapItem(items[i]),
-                    onLongPress: () => _toggleSoldOut(items[i])),
+                    onLongPress: () => _itemMenu(items[i])),
               ),
       ),
     ]);
 
     final body = wide
         ? Row(children: [
-            Expanded(flex: 3, child: menu),
+            if (!layout.ticketLeft) rail,
+            if (!layout.ticketLeft) Expanded(flex: 3, child: menu),
             SizedBox(
               width: 380,
               child: Material(
@@ -302,6 +377,8 @@ class _OrderScreenState extends State<OrderScreen> {
                   child: CartPanel(
                       cart: _cart, closeOnDone: pushed, showSetup: false)),
             ),
+            if (layout.ticketLeft) Expanded(flex: 3, child: menu),
+            if (layout.ticketLeft) rail,
           ])
         : Stack(children: [
             menu,
@@ -341,7 +418,13 @@ class _ItemTile extends StatelessWidget {
       required this.tone,
       this.photo = false,
       this.inCart = 0,
+      this.showPrice = true,
+      this.nameSize = 16,
+      this.category,
       this.onLongPress});
+  final bool showPrice;
+  final double nameSize;
+  final String? category;
   final MenuItem item;
   final VoidCallback onTap;
   final VoidCallback? onLongPress;
@@ -400,37 +483,48 @@ class _ItemTile extends StatelessWidget {
                 mainAxisSize: MainAxisSize.min,
                 children: [
                   Text(item.title,
-                      maxLines: 3,
+                      maxLines: nameSize <= 14 ? 2 : 3,
                       overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(
+                      style: TextStyle(
                           color: Colors.white,
                           fontWeight: FontWeight.w800,
-                          fontSize: 16,
+                          fontSize: nameSize,
                           height: 1.2,
                           shadows: [
-                            Shadow(color: Color(0x40000000), blurRadius: 2)
+                            const Shadow(
+                                color: Color(0x40000000), blurRadius: 2)
                           ])),
-                  const SizedBox(height: 4),
-                  Text(data.money.format(item.price),
-                      style: const TextStyle(
-                          color: Colors.white,
-                          fontWeight: FontWeight.w900,
-                          fontSize: 17)),
+                  if (category != null)
+                    Text(category!,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(
+                            color: Colors.white70,
+                            fontSize: 11,
+                            fontWeight: FontWeight.w500)),
+                  if (showPrice) const SizedBox(height: 4),
+                  if (showPrice)
+                    Text(data.money.format(item.price),
+                        style: const TextStyle(
+                            color: Colors.white,
+                            fontWeight: FontWeight.w900,
+                            fontSize: 17)),
                 ]),
           ),
           if (item.hasOptions)
             Positioned(
-              left: 10,
-              top: 10,
+              left: nameSize <= 14 ? 6 : 10,
+              top: nameSize <= 14 ? 6 : 10,
               child: Container(
-                width: 28,
-                height: 28,
+                width: nameSize <= 14 ? 20 : 28,
+                height: nameSize <= 14 ? 20 : 28,
                 decoration: BoxDecoration(
                     color: Colors.black.withValues(alpha: 0.35),
                     shape: BoxShape.circle,
                     border:
                         Border.all(color: Colors.white.withValues(alpha: 0.4))),
-                child: const Icon(Icons.tune, size: 15, color: Colors.white),
+                child: Icon(Icons.tune,
+                    size: nameSize <= 14 ? 12 : 15, color: Colors.white),
               ),
             ),
           if (inCart > 0)
@@ -716,6 +810,35 @@ class _OrderSetup extends StatelessWidget {
                         indent: 10,
                         endIndent: 10,
                         color: Color(0xFFE2E8F0)),
+                    Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 6),
+                      child: Row(children: [
+                        const Icon(Icons.people_alt_outlined,
+                            size: 20, color: Color(0xFF64748B)),
+                        IconButton(
+                          tooltip: 'Fewer guests',
+                          visualDensity: VisualDensity.compact,
+                          onPressed: cart.guests <= 0
+                              ? null
+                              : () => cart.setGuests(cart.guests - 1),
+                          icon: const Icon(Icons.remove_circle_outline),
+                        ),
+                        Text('${cart.guests}',
+                            style: const TextStyle(
+                                fontSize: 16, fontWeight: FontWeight.w800)),
+                        IconButton(
+                          tooltip: 'More guests',
+                          visualDensity: VisualDensity.compact,
+                          onPressed: () => cart.setGuests(cart.guests + 1),
+                          icon: const Icon(Icons.add_circle_outline),
+                        ),
+                      ]),
+                    ),
+                    const VerticalDivider(
+                        width: 1,
+                        indent: 10,
+                        endIndent: 10,
+                        color: Color(0xFFE2E8F0)),
                   ],
                   picker(
                     icon: Icons.person_outline,
@@ -783,6 +906,73 @@ class _CartBar extends StatelessWidget {
           ]),
         );
       },
+    );
+  }
+}
+
+class _RailItem extends StatelessWidget {
+  const _RailItem(
+      {required this.label,
+      required this.count,
+      required this.color,
+      required this.selected,
+      required this.onTap,
+      this.star = false});
+  final String label;
+  final int count;
+  final Color color;
+  final bool selected;
+  final bool star;
+  final VoidCallback onTap;
+  @override
+  Widget build(BuildContext context) {
+    return Material(
+      color: selected ? color : Colors.transparent,
+      child: InkWell(
+        onTap: onTap,
+        child: Container(
+          constraints: const BoxConstraints(minHeight: 52),
+          decoration: BoxDecoration(
+            border: Border(
+              left: BorderSide(color: color, width: 4),
+              bottom: const BorderSide(color: Color(0xFFECEEF1)),
+            ),
+          ),
+          padding: const EdgeInsets.fromLTRB(10, 8, 10, 8),
+          child: Row(children: [
+            if (star) ...[
+              Icon(Icons.star,
+                  size: 18, color: selected ? Colors.white : Colors.amber),
+              const SizedBox(width: 6),
+            ],
+            Expanded(
+              child: Text(label,
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                      fontWeight: FontWeight.w800,
+                      fontSize: 14,
+                      height: 1.2,
+                      color:
+                          selected ? Colors.white : const Color(0xFF1E293B))),
+            ),
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
+              decoration: BoxDecoration(
+                  color: selected
+                      ? Colors.white.withValues(alpha: 0.25)
+                      : const Color(0xFFF4F5F8),
+                  borderRadius: BorderRadius.circular(10)),
+              child: Text('$count',
+                  style: TextStyle(
+                      fontSize: 12,
+                      fontWeight: FontWeight.w800,
+                      color:
+                          selected ? Colors.white : const Color(0xFF475569))),
+            ),
+          ]),
+        ),
+      ),
     );
   }
 }

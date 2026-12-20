@@ -23,6 +23,15 @@ class PosData extends ChangeNotifier {
   String? storeAddress;
   String? storePhone;
   bool kitchenEnabled = true;
+
+  /// Store setting pos_payment_mode: flexible, prepaid (pay first) or
+  /// postpaid (send to kitchen, pay later from Orders / Tables).
+  String paymentMode = 'flexible';
+  bool get prepaidOnly => paymentMode == 'prepaid';
+  bool get postpaidOnly => paymentMode == 'postpaid';
+
+  /// This cashier's favourite items (GET /pos/favorites).
+  List<int> favoriteIds = [];
   String? _imageBase;
 
   bool get isLoaded => items.isNotEmpty || categories.isNotEmpty;
@@ -62,6 +71,16 @@ class PosData extends ChangeNotifier {
       storePhone = s['phone']?.toString();
       kitchenEnabled =
           !(s['is_kitchen_enabled'] == 0 || s['is_kitchen_enabled'] == false);
+      paymentMode = (s['pos_payment_mode'] ?? s['posPaymentMode'] ?? 'flexible')
+          .toString();
+      try {
+        final f = await api.get('/pos/favorites');
+        favoriteIds = ((f is Map ? f['menuItemIds'] : null) as List? ?? [])
+            .map((e) => toInt(e))
+            .toList();
+      } on ApiException {
+        favoriteIds = [];
+      }
       final img = d['imageStorageConfig'];
       final pub = img is Map ? img['publicUrl']?.toString() : null;
       _imageBase = (pub != null && pub.isNotEmpty)
@@ -74,6 +93,21 @@ class PosData extends ChangeNotifier {
     } finally {
       loading = false;
       notifyListeners();
+    }
+  }
+
+  Future<void> toggleFavorite(int itemId) async {
+    final next = [...favoriteIds];
+    next.contains(itemId) ? next.remove(itemId) : next.add(itemId);
+    final before = favoriteIds;
+    favoriteIds = next;
+    notifyListeners();
+    try {
+      await api.put('/pos/favorites', {'menuItemIds': next});
+    } on ApiException {
+      favoriteIds = before;
+      notifyListeners();
+      rethrow;
     }
   }
 
