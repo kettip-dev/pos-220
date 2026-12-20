@@ -42,7 +42,13 @@ class CartLine {
         'quantity': quantity,
         'notes': notes.isEmpty ? null : notes,
         'variant_id': variant?.id,
-        'variant': variant == null ? null : {'id': variant!.id, 'title': variant!.title, 'price': variant!.price},
+        'variant': variant == null
+            ? null
+            : {
+                'id': variant!.id,
+                'title': variant!.title,
+                'price': variant!.price
+              },
         'addons_ids': addons.map((a) => a.id).toList(),
         'addons': addons.map((a) => a.toJson()).toList(),
       };
@@ -64,7 +70,10 @@ class Totals {
 
   /// Same maths as POSPage.calculateOrderSummary: tax per line by the item's
   /// tax type, an optional discount on the net amount, then service charge %.
-  static Totals compute(List<CartLine> lines, {double serviceChargePct = 0, double discount = 0}) {
+  static Totals compute(List<CartLine> lines,
+      {double serviceChargePct = 0,
+      double discount = 0,
+      double discountPercent = 0}) {
     double net = 0, tax = 0, payable = 0;
     for (final l in lines) {
       final price = l.lineTotal;
@@ -84,7 +93,11 @@ class Totals {
         payable += price;
       }
     }
-    final d = discount.clamp(0, net).toDouble();
+    final d = (discountPercent > 0
+            ? net * discountPercent.clamp(0, 100) / 100
+            : discount)
+        .clamp(0, net)
+        .toDouble();
     payable = (payable - d).clamp(0, double.infinity).toDouble();
     final sc = serviceChargePct > 0 ? net * serviceChargePct / 100 : 0.0;
     payable += sc;

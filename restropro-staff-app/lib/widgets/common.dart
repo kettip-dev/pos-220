@@ -25,7 +25,8 @@ class ErrorView extends StatelessWidget {
           const SizedBox(height: 12),
           Text(message, textAlign: TextAlign.center),
           const SizedBox(height: 16),
-          FilledButton.tonal(onPressed: onRetry, child: const Text('Try again')),
+          FilledButton.tonal(
+              onPressed: onRetry, child: const Text('Try again')),
         ]),
       ),
     );
@@ -43,7 +44,9 @@ class EmptyView extends StatelessWidget {
       const SizedBox(height: 120),
       Icon(icon, size: 56, color: Colors.grey.shade400),
       const SizedBox(height: 12),
-      Text(text, textAlign: TextAlign.center, style: TextStyle(color: Colors.grey.shade600)),
+      Text(text,
+          textAlign: TextAlign.center,
+          style: TextStyle(color: Colors.grey.shade600)),
     ]);
   }
 }
@@ -61,7 +64,9 @@ class Pill extends StatelessWidget {
         color: color.withValues(alpha: 0.12),
         borderRadius: BorderRadius.circular(20),
       ),
-      child: Text(text, style: TextStyle(color: color, fontSize: 12, fontWeight: FontWeight.w600)),
+      child: Text(text,
+          style: TextStyle(
+              color: color, fontSize: 12, fontWeight: FontWeight.w600)),
     );
   }
 }
@@ -77,7 +82,11 @@ Color itemStatusColor(String status) => switch (status) {
 
 /// Large tappable quantity stepper (≥42px targets, per the POS touch rules).
 class QtyStepper extends StatelessWidget {
-  const QtyStepper({super.key, required this.value, required this.onChanged, this.canRemove = true});
+  const QtyStepper(
+      {super.key,
+      required this.value,
+      required this.onChanged,
+      this.canRemove = true});
   final int value;
   final ValueChanged<int> onChanged;
   final bool canRemove;
@@ -88,11 +97,14 @@ class QtyStepper extends StatelessWidget {
       IconButton.filledTonal(
         constraints: const BoxConstraints(minWidth: 42, minHeight: 42),
         onPressed: !canRemove && value <= 1 ? null : () => onChanged(value - 1),
-        icon: Icon(value <= 1 && canRemove ? Icons.delete_outline : Icons.remove),
+        icon:
+            Icon(value <= 1 && canRemove ? Icons.delete_outline : Icons.remove),
       ),
       SizedBox(
         width: 36,
-        child: Text('$value', textAlign: TextAlign.center, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700)),
+        child: Text('$value',
+            textAlign: TextAlign.center,
+            style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700)),
       ),
       IconButton.filledTonal(
         constraints: const BoxConstraints(minWidth: 42, minHeight: 42),

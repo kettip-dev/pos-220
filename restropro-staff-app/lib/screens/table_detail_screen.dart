@@ -18,14 +18,16 @@ import 'order_screen.dart';
 import 'payment_screen.dart';
 
 class TableDetailScreen extends StatefulWidget {
-  const TableDetailScreen({super.key, required this.table, required this.cashier});
+  const TableDetailScreen(
+      {super.key, required this.table, required this.cashier});
   final LiveTable table;
   final bool cashier;
   @override
   State<TableDetailScreen> createState() => _TableDetailScreenState();
 }
 
-class _TableDetailScreenState extends State<TableDetailScreen> with AutoRefresh<TableDetailScreen, OrderGroup?> {
+class _TableDetailScreenState extends State<TableDetailScreen>
+    with AutoRefresh<TableDetailScreen, OrderGroup?> {
   LiveTable get t => widget.table;
 
   @override
@@ -34,23 +36,30 @@ class _TableDetailScreenState extends State<TableDetailScreen> with AutoRefresh<
     return groups.where((g) => g.tableId == t.id).firstOrNull;
   }
 
-  StoreTable get _storeTable => StoreTable(id: t.id, title: t.title, floor: t.floor, seats: t.seats);
+  StoreTable get _storeTable =>
+      StoreTable(id: t.id, title: t.title, floor: t.floor, seats: t.seats);
 
   Future<void> _addItems() async {
-    await Navigator.of(context).push(MaterialPageRoute(builder: (_) => OrderScreen(table: _storeTable)));
+    await Navigator.of(context).push(
+        MaterialPageRoute(builder: (_) => OrderScreen(table: _storeTable)));
     refresh(silent: true);
   }
 
   Future<void> _pay(OrderGroup g) async {
     final ids = g.unpaidOrderIds;
-    if (ids.isEmpty) return showMessage(context, 'Everything on this table is already paid.');
+    if (ids.isEmpty) {
+      return showMessage(context, 'Everything on this table is already paid.');
+    }
     final done = await Navigator.of(context).push<bool>(
-      MaterialPageRoute(builder: (_) => PaymentScreen.openOrders(orderIds: ids, label: t.title)),
+      MaterialPageRoute(
+          builder: (_) =>
+              PaymentScreen.openOrders(orderIds: ids, label: t.title)),
     );
     if (done == true && mounted) Navigator.of(context).pop();
   }
 
-  Future<bool> _run(Future<void> Function() action, String ok, {bool close = false}) async {
+  Future<bool> _run(Future<void> Function() action, String ok,
+      {bool close = false}) async {
     try {
       await action();
       if (!mounted) return true;
@@ -67,16 +76,21 @@ class _TableDetailScreenState extends State<TableDetailScreen> with AutoRefresh<
     }
   }
 
-  Future<bool> _confirm(String title, String body, String action, {bool danger = false}) async {
+  Future<bool> _confirm(String title, String body, String action,
+      {bool danger = false}) async {
     final yes = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
         title: Text(title),
         content: Text(body),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Back')),
+          TextButton(
+              onPressed: () => Navigator.pop(ctx, false),
+              child: const Text('Back')),
           FilledButton(
-            style: danger ? FilledButton.styleFrom(backgroundColor: Colors.red) : null,
+            style: danger
+                ? FilledButton.styleFrom(backgroundColor: Colors.red)
+                : null,
             onPressed: () => Navigator.pop(ctx, true),
             child: Text(action),
           ),
@@ -89,28 +103,51 @@ class _TableDetailScreenState extends State<TableDetailScreen> with AutoRefresh<
   // ── Table actions (same as the web Tables page) ──────────────
 
   Future<void> _moveTable() async {
-    final dest = await pickLiveTable(context, title: 'Move ${t.title} to…', allow: (x) => x.id != t.id && !x.isOccupied);
+    final dest = await pickLiveTable(context,
+        title: 'Move ${t.title} to…',
+        allow: (x) => x.id != t.id && !x.isOccupied);
     if (dest == null || !mounted) return;
-    if (!await _confirm('Move table?', 'Move all orders from ${t.title} to ${dest.title}.', 'Move')) return;
-    if (!mounted) return;
-    await _run(() => context.read<StaffApi>().moveTable(t.id, dest.id), 'Moved to ${dest.title}', close: true);
-  }
-
-  Future<void> _mergeTable() async {
-    final dest = await pickLiveTable(context, title: 'Merge ${t.title} with…', allow: (x) => x.id != t.id && !x.isLinked);
-    if (dest == null || !mounted) return;
-    if (!await _confirm('Merge tables?', '${t.title} and ${dest.title} will share one bill. ${dest.title} becomes the main table.', 'Merge')) {
+    if (!await _confirm('Move table?',
+        'Move all orders from ${t.title} to ${dest.title}.', 'Move')) {
       return;
     }
     if (!mounted) return;
-    await _run(() => context.read<StaffApi>().mergeTables(t.id, dest.id, t.floor), 'Merged with ${dest.title}', close: true);
+    await _run(() => context.read<StaffApi>().moveTable(t.id, dest.id),
+        'Moved to ${dest.title}',
+        close: true);
+  }
+
+  Future<void> _mergeTable() async {
+    final dest = await pickLiveTable(context,
+        title: 'Merge ${t.title} with…',
+        allow: (x) => x.id != t.id && !x.isLinked);
+    if (dest == null || !mounted) return;
+    if (!await _confirm(
+        'Merge tables?',
+        '${t.title} and ${dest.title} will share one bill. ${dest.title} becomes the main table.',
+        'Merge')) {
+      return;
+    }
+    if (!mounted) return;
+    await _run(
+        () => context.read<StaffApi>().mergeTables(t.id, dest.id, t.floor),
+        'Merged with ${dest.title}',
+        close: true);
   }
 
   Future<void> _unlink() async {
     if (t.linkedTableId == null) return;
-    if (!await _confirm('Unlink tables?', 'Separate ${t.title} from ${t.linkedTableTitle}.', 'Unlink')) return;
+    if (!await _confirm('Unlink tables?',
+        'Separate ${t.title} from ${t.linkedTableTitle}.', 'Unlink')) {
+      return;
+    }
     if (!mounted) return;
-    await _run(() => context.read<StaffApi>().unlinkTables(t.id, t.linkedTableId!, t.floor), 'Tables unlinked', close: true);
+    await _run(
+        () => context
+            .read<StaffApi>()
+            .unlinkTables(t.id, t.linkedTableId!, t.floor),
+        'Tables unlinked',
+        close: true);
   }
 
   Future<KitchenOrder?> _chooseOrder(OrderGroup g) async {
@@ -124,12 +161,15 @@ class _TableDetailScreenState extends State<TableDetailScreen> with AutoRefresh<
       context: context,
       builder: (ctx) => SafeArea(
         child: Column(mainAxisSize: MainAxisSize.min, children: [
-          const ListTile(title: Text('Which order?', style: TextStyle(fontWeight: FontWeight.w800))),
+          const ListTile(
+              title: Text('Which order?',
+                  style: TextStyle(fontWeight: FontWeight.w800))),
           for (final o in open)
             ListTile(
               leading: const Icon(Icons.receipt_outlined),
               title: Text('Token #${o.tokenNo}'),
-              subtitle: Text('${o.items.where((l) => l.status != 'cancelled').length} items'),
+              subtitle: Text(
+                  '${o.items.where((l) => l.status != 'cancelled').length} items'),
               onTap: () => Navigator.pop(ctx, o),
             ),
         ]),
@@ -142,9 +182,11 @@ class _TableDetailScreenState extends State<TableDetailScreen> with AutoRefresh<
     if (o == null || !mounted) return;
     final items = await _selectItems(o, 'Choose items to move');
     if (items == null || items.isEmpty || !mounted) return;
-    final dest = await pickLiveTable(context, title: 'Move items to…', allow: (x) => x.id != t.id);
+    final dest = await pickLiveTable(context,
+        title: 'Move items to…', allow: (x) => x.id != t.id);
     if (dest == null || !mounted) return;
-    await _run(() => context.read<StaffApi>().moveItems(o.id, dest.id, items), 'Items moved to ${dest.title}');
+    await _run(() => context.read<StaffApi>().moveItems(o.id, dest.id, items),
+        'Items moved to ${dest.title}');
   }
 
   Future<void> _splitCheck(OrderGroup g) async {
@@ -156,7 +198,8 @@ class _TableDetailScreenState extends State<TableDetailScreen> with AutoRefresh<
     try {
       final token = await api.splitCheck(o.id, items);
       if (!mounted) return;
-      showMessage(context, token == null ? 'Check split' : 'New check #$token created');
+      showMessage(
+          context, token == null ? 'Check split' : 'New check #$token created');
       refresh(silent: true);
     } on ApiException catch (e) {
       if (mounted) showMessage(context, e.message, error: true);
@@ -169,7 +212,9 @@ class _TableDetailScreenState extends State<TableDetailScreen> with AutoRefresh<
     final session = context.read<Session>();
     final printer = data.defaultPrinter;
     if (printer == null) {
-      return showMessage(context, 'No receipt printer is set up. Add one in Bong POS → Settings → Printers.', error: true);
+      return showMessage(context,
+          'No receipt printer is set up. Add one in Bong POS → Settings → Printers.',
+          error: true);
     }
     final ids = g.unpaidOrderIds;
     if (ids.isEmpty) return showMessage(context, 'Nothing unpaid to print');
@@ -182,12 +227,18 @@ class _TableDetailScreenState extends State<TableDetailScreen> with AutoRefresh<
         tokenNo: s.orders.map((o) => o.tokenNo).join(', '),
         tableTitle: t.title,
         diningLabel: 'BILL - Dine-in',
-        cashier: session.name?.isNotEmpty == true ? session.name! : (session.username ?? ''),
+        cashier: session.name?.isNotEmpty == true
+            ? session.name!
+            : (session.username ?? ''),
         date: DateTime.now(),
         lines: [
           for (final o in s.orders)
             for (final l in o.items.where((l) => l.status != 'cancelled'))
-              ReceiptLine(qty: l.quantity, title: l.title, detail: l.variant, amount: l.price * l.quantity),
+              ReceiptLine(
+                  qty: l.quantity,
+                  title: l.title,
+                  detail: l.variant,
+                  amount: l.price * l.quantity),
         ],
         subtotal: s.subtotal,
         tax: s.tax,
@@ -198,8 +249,13 @@ class _TableDetailScreenState extends State<TableDetailScreen> with AutoRefresh<
         changeDue: 0,
       );
       final wide = (printer['paper_size']?.toString() ?? '').contains('80');
-      await api.printRaw(toInt(printer['id']), ReceiptPrinter.escPosBase64(bill, data.money, width: wide ? 48 : 32), 'bill-${t.id}');
-      if (mounted) showMessage(context, 'Bill sent to ${printer['name'] ?? 'printer'}');
+      await api.printRaw(
+          toInt(printer['id']),
+          ReceiptPrinter.escPosBase64(bill, data.money, width: wide ? 48 : 32),
+          'bill-${t.id}');
+      if (mounted) {
+        showMessage(context, 'Bill sent to ${printer['name'] ?? 'printer'}');
+      }
     } on ApiException catch (e) {
       if (mounted) showMessage(context, e.message, error: true);
     }
@@ -217,7 +273,9 @@ class _TableDetailScreenState extends State<TableDetailScreen> with AutoRefresh<
           heightFactor: 0.75,
           child: Column(children: [
             ListTile(
-              title: Text(title, style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 18)),
+              title: Text(title,
+                  style: const TextStyle(
+                      fontWeight: FontWeight.w800, fontSize: 18)),
               subtitle: Text('Token #${o.tokenNo}'),
               trailing: TextButton(
                 onPressed: () => setSheet(() {
@@ -229,7 +287,8 @@ class _TableDetailScreenState extends State<TableDetailScreen> with AutoRefresh<
                     }
                   }
                 }),
-                child: Text(picked.length == lines.length ? 'Clear' : 'Select all'),
+                child: Text(
+                    picked.length == lines.length ? 'Clear' : 'Select all'),
               ),
             ),
             const Divider(height: 1),
@@ -239,15 +298,19 @@ class _TableDetailScreenState extends State<TableDetailScreen> with AutoRefresh<
                   ListTile(
                     leading: Checkbox(
                       value: picked.containsKey(l.id),
-                      onChanged: (v) => setSheet(() => v == true ? picked[l.id] = l.quantity : picked.remove(l.id)),
+                      onChanged: (v) => setSheet(() => v == true
+                          ? picked[l.id] = l.quantity
+                          : picked.remove(l.id)),
                     ),
-                    title: Text('${l.title}${l.variant != null ? ' (${l.variant})' : ''}'),
+                    title: Text(
+                        '${l.title}${l.variant != null ? ' (${l.variant})' : ''}'),
                     subtitle: Text('${l.quantity} on order'),
                     trailing: picked.containsKey(l.id) && l.quantity > 1
                         ? QtyStepper(
                             value: picked[l.id]!,
                             canRemove: false,
-                            onChanged: (v) => setSheet(() => picked[l.id] = v.clamp(1, l.quantity)),
+                            onChanged: (v) => setSheet(
+                                () => picked[l.id] = v.clamp(1, l.quantity)),
                           )
                         : null,
                   ),
@@ -258,9 +321,13 @@ class _TableDetailScreenState extends State<TableDetailScreen> with AutoRefresh<
               child: Padding(
                 padding: const EdgeInsets.all(12),
                 child: FilledButton(
-                  style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(52)),
-                  onPressed: picked.isEmpty ? null : () => Navigator.pop(ctx, Map<int, int>.from(picked)),
-                  child: Text('Continue with ${picked.values.fold(0, (a, b) => a + b)} item(s)'),
+                  style: FilledButton.styleFrom(
+                      minimumSize: const Size.fromHeight(52)),
+                  onPressed: picked.isEmpty
+                      ? null
+                      : () => Navigator.pop(ctx, Map<int, int>.from(picked)),
+                  child: Text(
+                      'Continue with ${picked.values.fold(0, (a, b) => a + b)} item(s)'),
                 ),
               ),
             ),
@@ -322,12 +389,42 @@ class _TableDetailScreenState extends State<TableDetailScreen> with AutoRefresh<
                 }
               },
               itemBuilder: (_) => [
-                if (hasOrders) const PopupMenuItem(value: 'move', child: ListTile(leading: Icon(Icons.open_with), title: Text('Move table'))),
-                if (!t.isLinked) const PopupMenuItem(value: 'merge', child: ListTile(leading: Icon(Icons.merge_type), title: Text('Merge table'))),
-                if (t.isLinked) const PopupMenuItem(value: 'unlink', child: ListTile(leading: Icon(Icons.link_off), title: Text('Unlink tables'))),
-                if (hasOrders) const PopupMenuItem(value: 'items', child: ListTile(leading: Icon(Icons.swap_horiz), title: Text('Move items'))),
-                if (hasOrders) const PopupMenuItem(value: 'split', child: ListTile(leading: Icon(Icons.call_split), title: Text('Split check'))),
-                if (hasOrders) const PopupMenuItem(value: 'bill', child: ListTile(leading: Icon(Icons.print_outlined), title: Text('Print bill'))),
+                if (hasOrders)
+                  const PopupMenuItem(
+                      value: 'move',
+                      child: ListTile(
+                          leading: Icon(Icons.open_with),
+                          title: Text('Move table'))),
+                if (!t.isLinked)
+                  const PopupMenuItem(
+                      value: 'merge',
+                      child: ListTile(
+                          leading: Icon(Icons.merge_type),
+                          title: Text('Merge table'))),
+                if (t.isLinked)
+                  const PopupMenuItem(
+                      value: 'unlink',
+                      child: ListTile(
+                          leading: Icon(Icons.link_off),
+                          title: Text('Unlink tables'))),
+                if (hasOrders)
+                  const PopupMenuItem(
+                      value: 'items',
+                      child: ListTile(
+                          leading: Icon(Icons.swap_horiz),
+                          title: Text('Move items'))),
+                if (hasOrders)
+                  const PopupMenuItem(
+                      value: 'split',
+                      child: ListTile(
+                          leading: Icon(Icons.call_split),
+                          title: Text('Split check'))),
+                if (hasOrders)
+                  const PopupMenuItem(
+                      value: 'bill',
+                      child: ListTile(
+                          leading: Icon(Icons.print_outlined),
+                          title: Text('Print bill'))),
               ],
             ),
         ],
@@ -339,62 +436,107 @@ class _TableDetailScreenState extends State<TableDetailScreen> with AutoRefresh<
               : RefreshIndicator(
                   onRefresh: refresh,
                   child: !hasOrders
-                      ? const EmptyView(icon: Icons.event_seat_outlined, text: 'Ready for guests.\nTap “New order” to start.')
+                      ? const EmptyView(
+                          icon: Icons.event_seat_outlined,
+                          text: 'Ready for guests.\nTap “New order” to start.')
                       : ListView(padding: const EdgeInsets.all(12), children: [
                           Card(
                             color: t.status.color.withValues(alpha: 0.08),
                             child: ListTile(
-                              leading: CircleAvatar(backgroundColor: t.status.color, child: const Icon(Icons.table_restaurant, color: Colors.white)),
-                              title: Text(t.status.label, style: TextStyle(fontWeight: FontWeight.w800, color: t.status.color)),
-                              subtitle: Text('${g.orders.length} order(s) · ${g.orders.expand((o) => o.items).where((l) => l.status != 'cancelled').fold(0, (s, l) => s + l.quantity)} items'),
+                              leading: CircleAvatar(
+                                  backgroundColor: t.status.color,
+                                  child: const Icon(Icons.table_restaurant,
+                                      color: Colors.white)),
+                              title: Text(t.status.label,
+                                  style: TextStyle(
+                                      fontWeight: FontWeight.w800,
+                                      color: t.status.color)),
+                              subtitle: Text(
+                                  '${g.orders.length} order(s) · ${g.orders.expand((o) => o.items).where((l) => l.status != 'cancelled').fold(0, (s, l) => s + l.quantity)} items'),
                               trailing: Text(
-                                money.format(g.orders.expand((o) => o.items).where((l) => l.status != 'cancelled').fold(0.0, (s, l) => s + l.price * l.quantity)),
-                                style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 18),
+                                money.format(g.orders
+                                    .expand((o) => o.items)
+                                    .where((l) => l.status != 'cancelled')
+                                    .fold(0.0,
+                                        (s, l) => s + l.price * l.quantity)),
+                                style: const TextStyle(
+                                    fontWeight: FontWeight.w800, fontSize: 18),
                               ),
                             ),
                           ),
                           for (final o in g.orders)
                             Card(
                               child: Padding(
-                                padding: const EdgeInsets.fromLTRB(16, 12, 8, 8),
-                                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                                  Row(children: [
-                                    Text('Token #${o.tokenNo}', style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 16)),
-                                    const SizedBox(width: 8),
-                                    Pill(o.isPaid ? 'Paid' : 'Unpaid', color: o.isPaid ? Colors.green : Colors.orange),
-                                    const Spacer(),
-                                    if (o.items.any((l) => l.status == 'completed'))
-                                      TextButton(
-                                        onPressed: () => _run(() => api.serveAllReady(o.id), 'Marked as served'),
-                                        child: const Text('Serve all ready'),
-                                      ),
-                                    if (widget.cashier && !o.isPaid)
-                                      IconButton(
-                                        tooltip: 'Cancel order',
-                                        onPressed: () async {
-                                          if (await _confirm('Cancel token #${o.tokenNo}?', 'The kitchen will stop preparing this order.', 'Cancel order', danger: true) &&
-                                              mounted) {
-                                            await _run(() => api.cancelOrders([o.id]), 'Order cancelled');
-                                          }
-                                        },
-                                        icon: const Icon(Icons.close),
-                                      ),
-                                  ]),
-                                  for (final l in o.items)
-                                    ListTile(
-                                      dense: true,
-                                      contentPadding: EdgeInsets.zero,
-                                      title: Text('${l.quantity} × ${l.title}${l.variant != null ? ' (${l.variant})' : ''}',
-                                          style: TextStyle(decoration: l.status == 'cancelled' ? TextDecoration.lineThrough : null)),
-                                      subtitle: _subtitle(l),
-                                      trailing: l.status == 'completed'
-                                          ? FilledButton.tonal(
-                                              onPressed: () => _run(() => api.serveItem(l.id), '${l.title} served'),
-                                              child: const Text('Serve'),
-                                            )
-                                          : Pill(l.statusLabel, color: itemStatusColor(l.status)),
-                                    ),
-                                ]),
+                                padding:
+                                    const EdgeInsets.fromLTRB(16, 12, 8, 8),
+                                child: Column(
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.start,
+                                    children: [
+                                      Row(children: [
+                                        Text('Token #${o.tokenNo}',
+                                            style: const TextStyle(
+                                                fontWeight: FontWeight.w800,
+                                                fontSize: 16)),
+                                        const SizedBox(width: 8),
+                                        Pill(o.isPaid ? 'Paid' : 'Unpaid',
+                                            color: o.isPaid
+                                                ? Colors.green
+                                                : Colors.orange),
+                                        const Spacer(),
+                                        if (o.items.any(
+                                            (l) => l.status == 'completed'))
+                                          TextButton(
+                                            onPressed: () => _run(
+                                                () => api.serveAllReady(o.id),
+                                                'Marked as served'),
+                                            child:
+                                                const Text('Serve all ready'),
+                                          ),
+                                        if (widget.cashier && !o.isPaid)
+                                          IconButton(
+                                            tooltip: 'Cancel order',
+                                            onPressed: () async {
+                                              if (await _confirm(
+                                                      'Cancel token #${o.tokenNo}?',
+                                                      'The kitchen will stop preparing this order.',
+                                                      'Cancel order',
+                                                      danger: true) &&
+                                                  mounted) {
+                                                await _run(
+                                                    () => api
+                                                        .cancelOrders([o.id]),
+                                                    'Order cancelled');
+                                              }
+                                            },
+                                            icon: const Icon(Icons.close),
+                                          ),
+                                      ]),
+                                      for (final l in o.items)
+                                        ListTile(
+                                          dense: true,
+                                          contentPadding: EdgeInsets.zero,
+                                          title: Text(
+                                              '${l.quantity} × ${l.title}${l.variant != null ? ' (${l.variant})' : ''}',
+                                              style: TextStyle(
+                                                  decoration:
+                                                      l.status == 'cancelled'
+                                                          ? TextDecoration
+                                                              .lineThrough
+                                                          : null)),
+                                          subtitle: _subtitle(l),
+                                          trailing: l.status == 'completed'
+                                              ? FilledButton.tonal(
+                                                  onPressed: () => _run(
+                                                      () => api.serveItem(l.id),
+                                                      '${l.title} served'),
+                                                  child: const Text('Serve'),
+                                                )
+                                              : Pill(l.statusLabel,
+                                                  color: itemStatusColor(
+                                                      l.status)),
+                                        ),
+                                    ]),
                               ),
                             ),
                         ]),
@@ -406,7 +548,8 @@ class _TableDetailScreenState extends State<TableDetailScreen> with AutoRefresh<
             Expanded(
               child: (hasOrders && widget.cashier)
                   ? OutlinedButton.icon(
-                      style: OutlinedButton.styleFrom(minimumSize: const Size(0, 52)),
+                      style: OutlinedButton.styleFrom(
+                          minimumSize: const Size(0, 52)),
                       onPressed: session.canTakeOrders ? _addItems : null,
                       icon: const Icon(Icons.add),
                       label: const Text('Add items'),

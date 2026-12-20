@@ -35,18 +35,22 @@ class StaffApp extends StatelessWidget {
           useMaterial3: true,
           colorScheme: ColorScheme.fromSeed(seedColor: brand, primary: brand),
           scaffoldBackgroundColor: const Color(0xFFF6F7F9),
-          appBarTheme: const AppBarTheme(centerTitle: false, scrolledUnderElevation: 0),
+          appBarTheme:
+              const AppBarTheme(centerTitle: false, scrolledUnderElevation: 0),
           filledButtonTheme: FilledButtonThemeData(
             style: FilledButton.styleFrom(
               minimumSize: const Size(48, 52),
-              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
-              textStyle: const TextStyle(fontWeight: FontWeight.w700, fontSize: 16),
+              shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(14)),
+              textStyle:
+                  const TextStyle(fontWeight: FontWeight.w700, fontSize: 16),
             ),
           ),
           cardTheme: CardThemeData(
             elevation: 0,
             color: Colors.white,
-            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+            shape:
+                RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
           ),
         ),
         home: const _Root(),

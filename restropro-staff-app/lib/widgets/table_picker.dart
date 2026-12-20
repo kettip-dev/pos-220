@@ -58,7 +58,9 @@ class _PickerBodyState extends State<_PickerBody> {
   @override
   Widget build(BuildContext context) {
     final tables = _tables;
-    final zones = tables == null ? <String>[] : {for (final t in tables) t.floor}.toList();
+    final zones = tables == null
+        ? <String>[]
+        : {for (final t in tables) t.floor}.toList();
     var shown = tables ?? [];
     if (_zone != null) shown = shown.where((t) => t.floor == _zone).toList();
     if (_availableOnly) shown = shown.where((t) => !t.isOccupied).toList();
@@ -66,9 +68,17 @@ class _PickerBodyState extends State<_PickerBody> {
       Padding(
         padding: const EdgeInsets.fromLTRB(16, 12, 8, 0),
         child: Row(children: [
-          Expanded(child: Text(widget.title, style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w800))),
-          FilterChip(label: const Text('Available only'), selected: _availableOnly, onSelected: (v) => setState(() => _availableOnly = v)),
-          IconButton(onPressed: () => Navigator.pop(context), icon: const Icon(Icons.close)),
+          Expanded(
+              child: Text(widget.title,
+                  style: const TextStyle(
+                      fontSize: 18, fontWeight: FontWeight.w800))),
+          FilterChip(
+              label: const Text('Available only'),
+              selected: _availableOnly,
+              onSelected: (v) => setState(() => _availableOnly = v)),
+          IconButton(
+              onPressed: () => Navigator.pop(context),
+              icon: const Icon(Icons.close)),
         ]),
       ),
       if (zones.length > 1)
@@ -80,12 +90,18 @@ class _PickerBodyState extends State<_PickerBody> {
             children: [
               Padding(
                 padding: const EdgeInsets.only(right: 6),
-                child: ChoiceChip(label: const Text('All zones'), selected: _zone == null, onSelected: (_) => setState(() => _zone = null)),
+                child: ChoiceChip(
+                    label: const Text('All zones'),
+                    selected: _zone == null,
+                    onSelected: (_) => setState(() => _zone = null)),
               ),
               for (final z in zones)
                 Padding(
                   padding: const EdgeInsets.only(right: 6),
-                  child: ChoiceChip(label: Text(z), selected: _zone == z, onSelected: (_) => setState(() => _zone = z)),
+                  child: ChoiceChip(
+                      label: Text(z),
+                      selected: _zone == z,
+                      onSelected: (_) => setState(() => _zone = z)),
                 ),
             ],
           ),
@@ -100,7 +116,9 @@ class _PickerBodyState extends State<_PickerBody> {
                     : TableGrid(
                         tables: shown,
                         selectedId: widget.selectedId,
-                        isDimmed: widget.allow == null ? null : (t) => !widget.allow!(t),
+                        isDimmed: widget.allow == null
+                            ? null
+                            : (t) => !widget.allow!(t),
                         onTap: (t) => Navigator.pop(context, t),
                       ),
       ),

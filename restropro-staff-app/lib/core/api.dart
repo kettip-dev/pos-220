@@ -31,7 +31,10 @@ class Api {
       onError: (e, handler) async {
         final isAuthCall = e.requestOptions.path.contains('/auth/');
         final retried = e.requestOptions.extra['retried'] == true;
-        if (e.response?.statusCode == 401 && !isAuthCall && !retried && refreshToken != null) {
+        if (e.response?.statusCode == 401 &&
+            !isAuthCall &&
+            !retried &&
+            refreshToken != null) {
           final ok = await _refresh();
           if (ok) {
             final opts = e.requestOptions;
@@ -89,6 +92,12 @@ class Api {
   Future<dynamic> post(String path, [Object? data]) =>
       _wrap(() => _dio.post(path, data: data ?? {}));
 
+  Future<dynamic> patch(String path, [Object? data]) =>
+      _wrap(() => _dio.patch(path, data: data ?? {}));
+
+  Future<dynamic> put(String path, [Object? data]) =>
+      _wrap(() => _dio.put(path, data: data ?? {}));
+
   Future<dynamic> _wrap(Future<Response> Function() call) async {
     try {
       final res = await call();
@@ -102,13 +111,15 @@ class Api {
         code = data['code']?.toString();
       } else if (e.type == DioExceptionType.connectionTimeout ||
           e.type == DioExceptionType.connectionError) {
-        message = 'Cannot reach the server at $baseUrl. Check the address and Wi-Fi.';
+        message =
+            'Cannot reach the server at $baseUrl. Check the address and Wi-Fi.';
       } else if (e.response?.statusCode == 403) {
         message = 'Your account does not have permission for this.';
       } else {
         message = e.message ?? 'Something went wrong.';
       }
-      throw ApiException(message, statusCode: e.response?.statusCode, code: code);
+      throw ApiException(message,
+          statusCode: e.response?.statusCode, code: code);
     }
   }
 }

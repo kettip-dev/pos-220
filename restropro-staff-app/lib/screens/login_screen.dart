@@ -38,13 +38,18 @@ class _LoginScreenState extends State<LoginScreen> {
     });
     final s = context.read<Session>();
     try {
-      if (_server.text.trim() != s.serverUrl) await s.setServerUrl(_server.text);
-      await s.signIn(_user.text, _pass.text, managerPin: _needPin ? _pin.text : null);
+      if (_server.text.trim() != s.serverUrl) {
+        await s.setServerUrl(_server.text);
+      }
+      await s.signIn(_user.text, _pass.text,
+          managerPin: _needPin ? _pin.text : null);
     } on ApiException catch (e) {
       setState(() {
         _error = e.message;
         // Staff outside their rostered shift need a manager's Quick PIN.
-        if (e.statusCode == 403 && e.message.toLowerCase().contains('shift')) _needPin = true;
+        if (e.statusCode == 403 && e.message.toLowerCase().contains('shift')) {
+          _needPin = true;
+        }
       });
     } finally {
       if (mounted) setState(() => _busy = false);
@@ -61,11 +66,15 @@ class _LoginScreenState extends State<LoginScreen> {
           keyboardType: TextInputType.url,
           decoration: const InputDecoration(
             hintText: 'https://pos.example.com',
-            helperText: 'Emulator: http://10.0.2.2:3000\nPhone on Wi-Fi: http://<PC LAN IP>:3000',
+            helperText:
+                'Emulator: http://10.0.2.2:3000\nPhone on Wi-Fi: http://<PC LAN IP>:3000',
             helperMaxLines: 3,
           ),
         ),
-        actions: [FilledButton(onPressed: () => Navigator.pop(ctx), child: const Text('Done'))],
+        actions: [
+          FilledButton(
+              onPressed: () => Navigator.pop(ctx), child: const Text('Done'))
+        ],
       ),
     );
     setState(() {});
@@ -81,74 +90,92 @@ class _LoginScreenState extends State<LoginScreen> {
             padding: const EdgeInsets.all(24),
             child: ConstrainedBox(
               constraints: const BoxConstraints(maxWidth: 420),
-              child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-                CircleAvatar(
-                  radius: 36,
-                  backgroundColor: brand.withValues(alpha: 0.12),
-                  child: Icon(Icons.point_of_sale, size: 36, color: brand),
-                ),
-                const SizedBox(height: 16),
-                Text(AppConfig.appName,
-                    textAlign: TextAlign.center,
-                    style: Theme.of(context).textTheme.headlineSmall?.copyWith(fontWeight: FontWeight.w800)),
-                const SizedBox(height: 4),
-                Text('Sign in with your Bong POS staff account',
-                    textAlign: TextAlign.center, style: TextStyle(color: Colors.grey.shade600)),
-                const SizedBox(height: 28),
-                TextField(
-                  controller: _user,
-                  keyboardType: TextInputType.emailAddress,
-                  autofillHints: const [AutofillHints.username],
-                  textInputAction: TextInputAction.next,
-                  decoration: const InputDecoration(labelText: 'Username / email', border: OutlineInputBorder(), prefixIcon: Icon(Icons.person_outline)),
-                ),
-                const SizedBox(height: 12),
-                TextField(
-                  controller: _pass,
-                  obscureText: !_showPass,
-                  autofillHints: const [AutofillHints.password],
-                  onSubmitted: (_) => _submit(),
-                  decoration: InputDecoration(
-                    labelText: 'Password',
-                    border: const OutlineInputBorder(),
-                    prefixIcon: const Icon(Icons.lock_outline),
-                    suffixIcon: IconButton(
-                      icon: Icon(_showPass ? Icons.visibility_off : Icons.visibility),
-                      onPressed: () => setState(() => _showPass = !_showPass),
+              child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    CircleAvatar(
+                      radius: 36,
+                      backgroundColor: brand.withValues(alpha: 0.12),
+                      child: Icon(Icons.point_of_sale, size: 36, color: brand),
                     ),
-                  ),
-                ),
-                if (_needPin) ...[
-                  const SizedBox(height: 12),
-                  TextField(
-                    controller: _pin,
-                    obscureText: true,
-                    keyboardType: TextInputType.number,
-                    decoration: const InputDecoration(
-                      labelText: 'Manager PIN (shift override)',
-                      border: OutlineInputBorder(),
-                      prefixIcon: Icon(Icons.verified_user_outlined),
+                    const SizedBox(height: 16),
+                    Text(AppConfig.appName,
+                        textAlign: TextAlign.center,
+                        style: Theme.of(context)
+                            .textTheme
+                            .headlineSmall
+                            ?.copyWith(fontWeight: FontWeight.w800)),
+                    const SizedBox(height: 4),
+                    Text('Sign in with your Bong POS staff account',
+                        textAlign: TextAlign.center,
+                        style: TextStyle(color: Colors.grey.shade600)),
+                    const SizedBox(height: 28),
+                    TextField(
+                      controller: _user,
+                      keyboardType: TextInputType.emailAddress,
+                      autofillHints: const [AutofillHints.username],
+                      textInputAction: TextInputAction.next,
+                      decoration: const InputDecoration(
+                          labelText: 'Username / email',
+                          border: OutlineInputBorder(),
+                          prefixIcon: Icon(Icons.person_outline)),
                     ),
-                  ),
-                ],
-                if (_error != null) ...[
-                  const SizedBox(height: 12),
-                  Text(_error!, style: TextStyle(color: Colors.red.shade700)),
-                ],
-                const SizedBox(height: 20),
-                FilledButton(
-                  onPressed: _busy ? null : _submit,
-                  child: _busy
-                      ? const SizedBox(height: 22, width: 22, child: CircularProgressIndicator(strokeWidth: 2.5))
-                      : const Text('Sign in'),
-                ),
-                const SizedBox(height: 12),
-                TextButton.icon(
-                  onPressed: _editServer,
-                  icon: const Icon(Icons.dns_outlined, size: 18),
-                  label: Text(_server.text, overflow: TextOverflow.ellipsis),
-                ),
-              ]),
+                    const SizedBox(height: 12),
+                    TextField(
+                      controller: _pass,
+                      obscureText: !_showPass,
+                      autofillHints: const [AutofillHints.password],
+                      onSubmitted: (_) => _submit(),
+                      decoration: InputDecoration(
+                        labelText: 'Password',
+                        border: const OutlineInputBorder(),
+                        prefixIcon: const Icon(Icons.lock_outline),
+                        suffixIcon: IconButton(
+                          icon: Icon(_showPass
+                              ? Icons.visibility_off
+                              : Icons.visibility),
+                          onPressed: () =>
+                              setState(() => _showPass = !_showPass),
+                        ),
+                      ),
+                    ),
+                    if (_needPin) ...[
+                      const SizedBox(height: 12),
+                      TextField(
+                        controller: _pin,
+                        obscureText: true,
+                        keyboardType: TextInputType.number,
+                        decoration: const InputDecoration(
+                          labelText: 'Manager PIN (shift override)',
+                          border: OutlineInputBorder(),
+                          prefixIcon: Icon(Icons.verified_user_outlined),
+                        ),
+                      ),
+                    ],
+                    if (_error != null) ...[
+                      const SizedBox(height: 12),
+                      Text(_error!,
+                          style: TextStyle(color: Colors.red.shade700)),
+                    ],
+                    const SizedBox(height: 20),
+                    FilledButton(
+                      onPressed: _busy ? null : _submit,
+                      child: _busy
+                          ? const SizedBox(
+                              height: 22,
+                              width: 22,
+                              child:
+                                  CircularProgressIndicator(strokeWidth: 2.5))
+                          : const Text('Sign in'),
+                    ),
+                    const SizedBox(height: 12),
+                    TextButton.icon(
+                      onPressed: _editServer,
+                      icon: const Icon(Icons.dns_outlined, size: 18),
+                      label:
+                          Text(_server.text, overflow: TextOverflow.ellipsis),
+                    ),
+                  ]),
             ),
           ),
         ),

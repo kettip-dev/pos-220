@@ -38,7 +38,8 @@ class ReceiptPrinter {
     line(rule);
     if (r.invoiceNo != null) line('Invoice: ${r.invoiceNo}');
     line('Date: ${DateFormat('dd/MM/yyyy HH:mm').format(r.date)}');
-    line('Type: ${r.diningLabel}${r.tableTitle != null ? ' - ${r.tableTitle}' : ''}');
+    line(
+        'Type: ${r.diningLabel}${r.tableTitle != null ? ' - ${r.tableTitle}' : ''}');
     line('Cashier: ${r.cashier}');
     line(rule);
     for (final l in r.lines) {
@@ -48,7 +49,9 @@ class ReceiptPrinter {
     line(rule);
     line(lr('Subtotal', money.format(r.subtotal)));
     if (r.tax > 0) line(lr('Tax', money.format(r.tax)));
-    if (r.serviceCharge > 0) line(lr('Service charge', money.format(r.serviceCharge)));
+    if (r.serviceCharge > 0) {
+      line(lr('Service charge', money.format(r.serviceCharge)));
+    }
     if (r.discount > 0) line(lr('Discount', '-${money.format(r.discount)}'));
     cmd([0x1B, 0x45, 1]); // bold
     line(lr('TOTAL', money.format(r.total)));
@@ -57,7 +60,9 @@ class ReceiptPrinter {
       line(lr(p.title, money.format(p.amount)));
     }
     if (r.changeDue > 0) line(lr('Change', money.format(r.changeDue)));
-    if (r.changeDueKhr != null && r.changeDueKhr! > 0) line(lr('Change (KHR)', NumberFormat('#,##0').format(r.changeDueKhr)));
+    if (r.changeDueKhr != null && r.changeDueKhr! > 0) {
+      line(lr('Change (KHR)', NumberFormat('#,##0').format(r.changeDueKhr)));
+    }
     line(rule);
     cmd([0x1B, 0x61, 1]);
     line('Thank you!');

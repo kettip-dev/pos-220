@@ -2,6 +2,7 @@ import 'package:flutter/foundation.dart';
 
 import '../models/cart.dart';
 import '../models/menu.dart';
+import '../models/pos_extras.dart';
 
 enum DiningType { dinein, takeaway, delivery }
 
@@ -20,6 +21,10 @@ class Cart extends ChangeNotifier {
   StoreTable? table;
   int guests = 0;
   double discount = 0;
+
+  /// true: [discount] is a percentage of the net amount; false: a fixed amount.
+  bool discountPercent = false;
+  Customer? customer;
 
   bool get isEmpty => lines.isEmpty;
   int get count => lines.fold(0, (s, l) => s + l.quantity);
@@ -60,18 +65,47 @@ class Cart extends ChangeNotifier {
     notifyListeners();
   }
 
-  void setDiscount(double d) {
-    discount = d < 0 ? 0 : d;
+  void setDiscount(double d, {bool percent = false}) {
+    discountPercent = percent;
+    discount = d < 0 ? 0 : (percent && d > 100 ? 100 : d);
+    notifyListeners();
+  }
+
+  void setCustomer(Customer? c) {
+    customer = c;
+    notifyListeners();
+  }
+
+  /// Replace everything (recalling a held order).
+  void load(
+      {required List<CartLine> newLines,
+      required DiningType newDining,
+      StoreTable? newTable,
+      Customer? newCustomer,
+      double newDiscount = 0,
+      bool percent = false}) {
+    lines
+      ..clear()
+      ..addAll(newLines);
+    dining = newDining;
+    table = newTable;
+    customer = newCustomer;
+    discount = newDiscount;
+    discountPercent = percent;
     notifyListeners();
   }
 
   void clear() {
     lines.clear();
     discount = 0;
+    discountPercent = false;
+    customer = null;
     guests = 0;
     notifyListeners();
   }
 
-  Totals totals(double serviceChargePct) =>
-      Totals.compute(lines, serviceChargePct: serviceChargePct, discount: discount);
+  Totals totals(double serviceChargePct) => Totals.compute(lines,
+      serviceChargePct: serviceChargePct,
+      discount: discountPercent ? 0 : discount,
+      discountPercent: discountPercent ? discount : 0);
 }

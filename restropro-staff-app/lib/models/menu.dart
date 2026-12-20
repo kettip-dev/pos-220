@@ -14,7 +14,9 @@ class Variant {
   final String title;
   final double price;
   factory Variant.fromJson(Map<String, dynamic> j) => Variant(
-      id: toInt(j['id']), title: (j['title'] ?? '').toString(), price: toDouble(j['price']));
+      id: toInt(j['id']),
+      title: (j['title'] ?? '').toString(),
+      price: toDouble(j['price']));
 }
 
 class Addon {
@@ -23,7 +25,9 @@ class Addon {
   final String title;
   final double price;
   factory Addon.fromJson(Map<String, dynamic> j) => Addon(
-      id: toInt(j['id']), title: (j['title'] ?? '').toString(), price: toDouble(j['price']));
+      id: toInt(j['id']),
+      title: (j['title'] ?? '').toString(),
+      price: toDouble(j['price']));
   Map<String, dynamic> toJson() => {'id': id, 'title': title, 'price': price};
 }
 
@@ -82,7 +86,11 @@ class MenuItem {
 }
 
 class PaymentType {
-  PaymentType({required this.id, required this.title, required this.isCash, required this.isSpecial});
+  PaymentType(
+      {required this.id,
+      required this.title,
+      required this.isCash,
+      required this.isSpecial});
   final int id;
   final String title;
   final bool isCash;
@@ -94,7 +102,8 @@ class PaymentType {
         id: toInt(j['id']),
         title: (j['title'] ?? '').toString(),
         isCash: toInt(j['is_cash']) == 1,
-        isSpecial: toInt(j['is_gift_card']) == 1 || toInt(j['is_room_charge']) == 1,
+        isSpecial:
+            toInt(j['is_gift_card']) == 1 || toInt(j['is_room_charge']) == 1,
       );
 }
 
@@ -108,6 +117,7 @@ class StoreTable {
         id: toInt(j['id']),
         title: (j['table_title'] ?? j['title'] ?? 'Table').toString(),
         floor: j['floor']?.toString(),
-        seats: j['seating_capacity'] == null ? null : toInt(j['seating_capacity']),
+        seats:
+            j['seating_capacity'] == null ? null : toInt(j['seating_capacity']),
       );
 }

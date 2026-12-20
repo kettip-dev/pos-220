@@ -1,0 +1,166 @@
+import '../core/money.dart';
+import 'orders.dart';
+
+class Customer {
+  Customer(
+      {required this.phone,
+      required this.name,
+      this.email,
+      this.points = 0,
+      this.tier,
+      this.groupName,
+      this.notes,
+      this.allergies});
+  final String phone;
+  final String name;
+  final String? email;
+  final int points;
+  final String? tier;
+  final String? groupName;
+  final String? notes;
+  final String? allergies;
+
+  factory Customer.fromJson(Map<String, dynamic> j) => Customer(
+        phone: (j['phone'] ?? '').toString(),
+        name: (j['name'] ?? '').toString(),
+        email: j['email']?.toString(),
+        points: toInt(j['points_balance']),
+        tier: j['membership_tier']?.toString(),
+        groupName: j['customer_group_name']?.toString(),
+        notes: j['notes']?.toString(),
+        allergies: j['allergies']?.toString(),
+      );
+
+  Map<String, dynamic> toJson() => {
+        'phone': phone,
+        'name': name,
+        'email': email,
+        'points_balance': points,
+        'membership_tier': tier,
+        'customer_group_name': groupName,
+      };
+}
+
+class LoyaltySettings {
+  LoyaltySettings(
+      {required this.enabled,
+      required this.pointsPerDollar,
+      required this.valuePerPoint,
+      required this.minRedeem});
+  final bool enabled;
+  final double pointsPerDollar;
+  final double valuePerPoint;
+  final int minRedeem;
+  factory LoyaltySettings.fromJson(Map<String, dynamic>? j) => LoyaltySettings(
+        enabled: j == null ? false : j['is_enabled'] != false,
+        pointsPerDollar: toDouble(j?['points_per_dollar_spent'] ?? 1),
+        valuePerPoint: toDouble(j?['dollar_value_per_point'] ?? 0.01),
+        minRedeem: toInt(j?['min_points_to_redeem'] ?? 10),
+      );
+}
+
+class QrOrder {
+  QrOrder(
+      {required this.id,
+      this.tableTitle,
+      this.customerName,
+      this.date,
+      required this.deliveryType,
+      required this.items});
+  final int id;
+  final String? tableTitle;
+  final String? customerName;
+  final DateTime? date;
+  final String deliveryType;
+  final List<OrderLine> items;
+  factory QrOrder.fromJson(Map<String, dynamic> j) => QrOrder(
+        id: toInt(j['id']),
+        tableTitle: j['table_title']?.toString(),
+        customerName: j['customer_name']?.toString(),
+        date: DateTime.tryParse((j['date'] ?? '').toString())?.toLocal(),
+        deliveryType: (j['delivery_type'] ?? 'dinein').toString(),
+        items: ((j['items'] as List?) ?? []).map((e) {
+          final m = Map<String, dynamic>.from(e);
+          m['price'] ??= m['variant_price'];
+          return OrderLine.fromJson(m);
+        }).toList(),
+      );
+}
+
+class InvoiceRow {
+  InvoiceRow({
+    required this.id,
+    required this.total,
+    required this.status,
+    this.createdAt,
+    this.createdBy,
+    this.customerName,
+    this.tokens = const [],
+    this.orderIds = const [],
+    this.raw = const {},
+  });
+  final int id;
+  final double total;
+  final String status;
+  final DateTime? createdAt;
+  final String? createdBy;
+  final String? customerName;
+  final List<String> tokens;
+  final List<int> orderIds;
+  final Map<String, dynamic> raw;
+
+  bool get isVoid => status.toUpperCase() == 'VOID';
+
+  factory InvoiceRow.fromJson(Map<String, dynamic> j) {
+    final orders = ((j['orders'] as List?) ?? [])
+        .map((e) => Map<String, dynamic>.from(e))
+        .toList();
+    return InvoiceRow(
+      id: toInt(j['id'] ?? j['invoice_id']),
+      total: toDouble(j['total']),
+      status: (j['status'] ?? '').toString(),
+      createdAt:
+          DateTime.tryParse((j['created_at'] ?? '').toString())?.toLocal(),
+      createdBy: (j['created_by_name'] ?? j['created_by'])?.toString(),
+      customerName: j['customer_name']?.toString(),
+      tokens: orders
+          .map((o) => (o['token_no'] ?? '').toString())
+          .where((s) => s.isNotEmpty)
+          .toList(),
+      orderIds:
+          orders.map((o) => toInt(o['order_id'])).where((i) => i > 0).toList(),
+      raw: j,
+    );
+  }
+}
+
+class RegisterInfo {
+  RegisterInfo(
+      {required this.id,
+      required this.name,
+      this.openSessionId,
+      this.openedBy});
+  final int id;
+  final String name;
+  final int? openSessionId;
+  final String? openedBy;
+  factory RegisterInfo.fromJson(Map<String, dynamic> j) => RegisterInfo(
+        id: toInt(j['id']),
+        name: (j['name'] ?? 'Register').toString(),
+        openSessionId:
+            j['open_session_id'] == null ? null : toInt(j['open_session_id']),
+        openedBy: j['opened_by']?.toString(),
+      );
+}
+
+class RegisterStatus {
+  RegisterStatus(
+      {required this.enforce,
+      required this.registers,
+      required this.openSessions,
+      this.canManage = false});
+  final bool enforce;
+  final List<RegisterInfo> registers;
+  final List<Map<String, dynamic>> openSessions;
+  final bool canManage;
+}

@@ -8,7 +8,12 @@ import '../state/pos_data.dart';
 
 /// Grid card for one table, styled like the web Tables grid view.
 class TableCard extends StatelessWidget {
-  const TableCard({super.key, required this.table, required this.onTap, this.selected = false, this.dimmed = false});
+  const TableCard(
+      {super.key,
+      required this.table,
+      required this.onTap,
+      this.selected = false,
+      this.dimmed = false});
   final LiveTable table;
   final VoidCallback onTap;
   final bool selected;
@@ -30,62 +35,112 @@ class TableCard extends StatelessWidget {
           child: Container(
             decoration: BoxDecoration(
               borderRadius: BorderRadius.circular(16),
-              border: Border.all(color: selected ? Colors.black87 : c.withValues(alpha: table.isOccupied ? 0.9 : 0.35), width: selected ? 3 : 1.5),
+              border: Border.all(
+                  color: selected
+                      ? Colors.black87
+                      : c.withValues(alpha: table.isOccupied ? 0.9 : 0.35),
+                  width: selected ? 3 : 1.5),
             ),
-            child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-              Container(
-                height: 6,
-                decoration: BoxDecoration(color: c, borderRadius: const BorderRadius.vertical(top: Radius.circular(14))),
-              ),
-              Expanded(
-                child: Padding(
-                  padding: const EdgeInsets.fromLTRB(10, 8, 10, 8),
-                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                    Row(children: [
-                      Expanded(
-                        child: Text(table.title,
-                            maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 18)),
-                      ),
-                      if (table.openRequests > 0) _dot('${table.openRequests}', Colors.red),
-                      if (table.pendingQr > 0) ...[const SizedBox(width: 4), _dot('QR', Colors.purple)],
-                    ]),
-                    const SizedBox(height: 2),
-                    Row(children: [
-                      Container(width: 8, height: 8, decoration: BoxDecoration(color: c, shape: BoxShape.circle)),
-                      const SizedBox(width: 5),
-                      Text(st.label.toUpperCase(), style: TextStyle(color: c, fontSize: 11, fontWeight: FontWeight.w800, letterSpacing: 0.3)),
-                      if (table.elapsed != null) ...[
-                        const Spacer(),
-                        Icon(Icons.schedule, size: 12, color: Colors.grey.shade500),
-                        const SizedBox(width: 2),
-                        Text(table.elapsed!, style: TextStyle(fontSize: 11, color: Colors.grey.shade600)),
-                      ],
-                    ]),
-                    const Spacer(),
-                    if (table.isOccupied) ...[
-                      Text(money.format(table.splitRemaining ?? table.total),
-                          style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 16)),
-                      Text(
-                        ['${table.itemsCount} items', if (table.tokens != null) '#${table.tokens}'].join(' · '),
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: TextStyle(fontSize: 11, color: Colors.grey.shade600),
-                      ),
-                    ] else
-                      Text(table.seats != null ? '${table.seats} seats' : 'Ready for guests',
-                          style: TextStyle(color: Colors.grey.shade600, fontSize: 12)),
-                    if (table.itemsReady > 0 || table.isLinked)
-                      Padding(
-                        padding: const EdgeInsets.only(top: 4),
-                        child: Wrap(spacing: 4, runSpacing: 4, children: [
-                          if (table.itemsReady > 0) _chip('${table.itemsReady} ready', Colors.green),
-                          if (table.isLinked) _chip('🔗 ${table.linkedTableTitle ?? ''}', Colors.blueGrey),
-                        ]),
-                      ),
-                  ]),
-                ),
-              ),
-            ]),
+            child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Container(
+                    height: 6,
+                    decoration: BoxDecoration(
+                        color: c,
+                        borderRadius: const BorderRadius.vertical(
+                            top: Radius.circular(14))),
+                  ),
+                  Expanded(
+                    child: Padding(
+                      padding: const EdgeInsets.fromLTRB(10, 8, 10, 8),
+                      child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Row(children: [
+                              Expanded(
+                                child: Text(table.title,
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: const TextStyle(
+                                        fontWeight: FontWeight.w800,
+                                        fontSize: 18)),
+                              ),
+                              if (table.openRequests > 0)
+                                _dot('${table.openRequests}', Colors.red),
+                              if (table.pendingQr > 0) ...[
+                                const SizedBox(width: 4),
+                                _dot('QR', Colors.purple)
+                              ],
+                            ]),
+                            const SizedBox(height: 2),
+                            Row(children: [
+                              Container(
+                                  width: 8,
+                                  height: 8,
+                                  decoration: BoxDecoration(
+                                      color: c, shape: BoxShape.circle)),
+                              const SizedBox(width: 5),
+                              Text(st.label.toUpperCase(),
+                                  style: TextStyle(
+                                      color: c,
+                                      fontSize: 11,
+                                      fontWeight: FontWeight.w800,
+                                      letterSpacing: 0.3)),
+                              if (table.elapsed != null) ...[
+                                const Spacer(),
+                                Icon(Icons.schedule,
+                                    size: 12, color: Colors.grey.shade500),
+                                const SizedBox(width: 2),
+                                Text(table.elapsed!,
+                                    style: TextStyle(
+                                        fontSize: 11,
+                                        color: Colors.grey.shade600)),
+                              ],
+                            ]),
+                            const Spacer(),
+                            if (table.isOccupied) ...[
+                              Text(
+                                  money.format(
+                                      table.splitRemaining ?? table.total),
+                                  style: const TextStyle(
+                                      fontWeight: FontWeight.w800,
+                                      fontSize: 16)),
+                              Text(
+                                [
+                                  '${table.itemsCount} items',
+                                  if (table.tokens != null) '#${table.tokens}'
+                                ].join(' · '),
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: TextStyle(
+                                    fontSize: 11, color: Colors.grey.shade600),
+                              ),
+                            ] else
+                              Text(
+                                  table.seats != null
+                                      ? '${table.seats} seats'
+                                      : 'Ready for guests',
+                                  style: TextStyle(
+                                      color: Colors.grey.shade600,
+                                      fontSize: 12)),
+                            if (table.itemsReady > 0 || table.isLinked)
+                              Padding(
+                                padding: const EdgeInsets.only(top: 4),
+                                child:
+                                    Wrap(spacing: 4, runSpacing: 4, children: [
+                                  if (table.itemsReady > 0)
+                                    _chip('${table.itemsReady} ready',
+                                        Colors.green),
+                                  if (table.isLinked)
+                                    _chip('🔗 ${table.linkedTableTitle ?? ''}',
+                                        Colors.blueGrey),
+                                ]),
+                              ),
+                          ]),
+                    ),
+                  ),
+                ]),
           ),
         ),
       ),
@@ -94,19 +149,34 @@ class TableCard extends StatelessWidget {
 
   static Widget _dot(String t, Color c) => Container(
         padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1),
-        decoration: BoxDecoration(color: c, borderRadius: BorderRadius.circular(10)),
-        child: Text(t, style: const TextStyle(color: Colors.white, fontSize: 10, fontWeight: FontWeight.w800)),
+        decoration:
+            BoxDecoration(color: c, borderRadius: BorderRadius.circular(10)),
+        child: Text(t,
+            style: const TextStyle(
+                color: Colors.white,
+                fontSize: 10,
+                fontWeight: FontWeight.w800)),
       );
 
   static Widget _chip(String t, Color c) => Container(
         padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-        decoration: BoxDecoration(color: c.withValues(alpha: 0.12), borderRadius: BorderRadius.circular(8)),
-        child: Text(t, style: TextStyle(color: c, fontSize: 10, fontWeight: FontWeight.w800)),
+        decoration: BoxDecoration(
+            color: c.withValues(alpha: 0.12),
+            borderRadius: BorderRadius.circular(8)),
+        child: Text(t,
+            style:
+                TextStyle(color: c, fontSize: 10, fontWeight: FontWeight.w800)),
       );
 }
 
 class TableGrid extends StatelessWidget {
-  const TableGrid({super.key, required this.tables, required this.onTap, this.selectedId, this.isDimmed, this.bottomPadding = 24});
+  const TableGrid(
+      {super.key,
+      required this.tables,
+      required this.onTap,
+      this.selectedId,
+      this.isDimmed,
+      this.bottomPadding = 24});
   final List<LiveTable> tables;
   final ValueChanged<LiveTable> onTap;
   final int? selectedId;
@@ -152,8 +222,10 @@ class FloorPlanView extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final placed = tables.where((t) => t.posX != null && t.posY != null).toList();
-    final unplaced = tables.where((t) => t.posX == null || t.posY == null).toList();
+    final placed =
+        tables.where((t) => t.posX != null && t.posY != null).toList();
+    final unplaced =
+        tables.where((t) => t.posX == null || t.posY == null).toList();
     // Lay unplaced tables out in a row under the plan so nothing is hidden.
     double maxX = 0, maxY = 0;
     for (final t in placed) {
@@ -161,7 +233,9 @@ class FloorPlanView extends StatelessWidget {
       maxX = math.max(maxX, t.posX! + s.width);
       maxY = math.max(maxY, t.posY! + s.height);
     }
-    final positions = <int, Offset>{for (final t in placed) t.id: Offset(t.posX!, t.posY!)};
+    final positions = <int, Offset>{
+      for (final t in placed) t.id: Offset(t.posX!, t.posY!)
+    };
     double x = 20, y = maxY + 40;
     for (final t in unplaced) {
       final s = _size(t);
@@ -181,7 +255,8 @@ class FloorPlanView extends StatelessWidget {
     final canvas = Size(maxX + 40, maxY + 40);
 
     return LayoutBuilder(builder: (context, box) {
-      final scale = math.min(1.0, math.min(box.maxWidth / canvas.width, box.maxHeight / canvas.height));
+      final scale = math.min(1.0,
+          math.min(box.maxWidth / canvas.width, box.maxHeight / canvas.height));
       return InteractiveViewer(
         minScale: 0.5,
         maxScale: 3,
@@ -200,7 +275,8 @@ class FloorPlanView extends StatelessWidget {
                   child: Transform.scale(
                     scale: scale,
                     alignment: Alignment.topLeft,
-                    child: _FloorNode(table: t, size: _size(t), onTap: () => onTap(t)),
+                    child: _FloorNode(
+                        table: t, size: _size(t), onTap: () => onTap(t)),
                   ),
                 ),
             ]),
@@ -212,7 +288,8 @@ class FloorPlanView extends StatelessWidget {
 }
 
 class _FloorNode extends StatelessWidget {
-  const _FloorNode({required this.table, required this.size, required this.onTap});
+  const _FloorNode(
+      {required this.table, required this.size, required this.onTap});
   final LiveTable table;
   final Size size;
   final VoidCallback onTap;
@@ -234,7 +311,10 @@ class _FloorNode extends StatelessWidget {
             shape: round ? BoxShape.circle : BoxShape.rectangle,
             borderRadius: round ? null : BorderRadius.circular(16),
             border: Border.all(color: c, width: 2),
-            boxShadow: const [BoxShadow(color: Color(0x14000000), blurRadius: 6, offset: Offset(0, 2))],
+            boxShadow: const [
+              BoxShadow(
+                  color: Color(0x14000000), blurRadius: 6, offset: Offset(0, 2))
+            ],
           ),
           alignment: Alignment.center,
           child: Transform.rotate(
@@ -243,15 +323,30 @@ class _FloorNode extends StatelessWidget {
               Text(table.title,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: TextStyle(fontWeight: FontWeight.w800, fontSize: 15, color: busy ? Colors.white : Colors.black87)),
+                  style: TextStyle(
+                      fontWeight: FontWeight.w800,
+                      fontSize: 15,
+                      color: busy ? Colors.white : Colors.black87)),
               if (busy && table.elapsed != null)
-                Text(table.elapsed!, style: const TextStyle(color: Colors.white70, fontSize: 10, fontWeight: FontWeight.w600)),
+                Text(table.elapsed!,
+                    style: const TextStyle(
+                        color: Colors.white70,
+                        fontSize: 10,
+                        fontWeight: FontWeight.w600)),
               if (!busy && table.seats != null)
-                Text('${table.seats} seats', style: TextStyle(color: Colors.grey.shade500, fontSize: 10)),
+                Text('${table.seats} seats',
+                    style:
+                        TextStyle(color: Colors.grey.shade500, fontSize: 10)),
               if (table.itemsReady > 0 || table.openRequests > 0)
                 Text(
-                  [if (table.itemsReady > 0) '${table.itemsReady} ready', if (table.openRequests > 0) '🔔${table.openRequests}'].join(' '),
-                  style: const TextStyle(color: Colors.white, fontSize: 10, fontWeight: FontWeight.w800),
+                  [
+                    if (table.itemsReady > 0) '${table.itemsReady} ready',
+                    if (table.openRequests > 0) '🔔${table.openRequests}'
+                  ].join(' '),
+                  style: const TextStyle(
+                      color: Colors.white,
+                      fontSize: 10,
+                      fontWeight: FontWeight.w800),
                 ),
             ]),
           ),

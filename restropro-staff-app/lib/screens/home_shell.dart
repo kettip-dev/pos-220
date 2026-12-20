@@ -4,7 +4,8 @@ import 'package:provider/provider.dart';
 import '../state/pos_data.dart';
 import '../state/session.dart';
 import '../widgets/common.dart';
-import 'open_orders_screen.dart';
+import 'more_screen.dart';
+import 'orders_tab.dart';
 import 'order_screen.dart';
 import 'pickup_screen.dart';
 import 'requests_screen.dart';
@@ -23,7 +24,8 @@ class _HomeShellState extends State<HomeShell> {
   @override
   void initState() {
     super.initState();
-    WidgetsBinding.instance.addPostFrameCallback((_) => context.read<PosData>().load(force: true));
+    WidgetsBinding.instance
+        .addPostFrameCallback((_) => context.read<PosData>().load(force: true));
   }
 
   bool get _cashier => widget.mode == StaffMode.cashier;
@@ -35,36 +37,72 @@ class _HomeShellState extends State<HomeShell> {
 
     if (!data.isLoaded) {
       return Scaffold(
-        appBar: AppBar(title: Text(_cashier ? 'Cashier' : 'Waiter'), actions: [_menu(session)]),
+        appBar: AppBar(
+            title: Text(_cashier ? 'Cashier' : 'Waiter'),
+            actions: [_menu(session)]),
         body: data.error != null
-            ? ErrorView(message: data.error!, onRetry: () => data.load(force: true))
+            ? ErrorView(
+                message: data.error!, onRetry: () => data.load(force: true))
             : const Center(child: CircularProgressIndicator()),
       );
     }
 
     final pages = _cashier
-        ? <Widget>[const OrderScreen(), TablesScreen(cashier: true), const OpenOrdersScreen()]
-        : <Widget>[TablesScreen(cashier: false), const PickupScreen(), const RequestsScreen()];
+        ? <Widget>[
+            const OrderScreen(),
+            TablesScreen(cashier: true),
+            const OrdersTab(),
+            const MoreScreen()
+          ]
+        : <Widget>[
+            TablesScreen(cashier: false),
+            const PickupScreen(),
+            const RequestsScreen()
+          ];
     final titles = _cashier
-        ? ['New sale', 'Tables', 'Open orders']
+        ? ['New sale', 'Tables', 'Orders', 'More']
         : ['Tables', 'Ready to serve', 'Guest requests'];
     final destinations = _cashier
         ? const [
-            NavigationDestination(icon: Icon(Icons.add_shopping_cart_outlined), selectedIcon: Icon(Icons.add_shopping_cart), label: 'New sale'),
-            NavigationDestination(icon: Icon(Icons.table_restaurant_outlined), selectedIcon: Icon(Icons.table_restaurant), label: 'Tables'),
-            NavigationDestination(icon: Icon(Icons.receipt_long_outlined), selectedIcon: Icon(Icons.receipt_long), label: 'Open orders'),
+            NavigationDestination(
+                icon: Icon(Icons.add_shopping_cart_outlined),
+                selectedIcon: Icon(Icons.add_shopping_cart),
+                label: 'New sale'),
+            NavigationDestination(
+                icon: Icon(Icons.table_restaurant_outlined),
+                selectedIcon: Icon(Icons.table_restaurant),
+                label: 'Tables'),
+            NavigationDestination(
+                icon: Icon(Icons.receipt_long_outlined),
+                selectedIcon: Icon(Icons.receipt_long),
+                label: 'Orders'),
+            NavigationDestination(
+                icon: Icon(Icons.more_horiz),
+                selectedIcon: Icon(Icons.more_horiz),
+                label: 'More'),
           ]
         : const [
-            NavigationDestination(icon: Icon(Icons.table_restaurant_outlined), selectedIcon: Icon(Icons.table_restaurant), label: 'Tables'),
-            NavigationDestination(icon: Icon(Icons.room_service_outlined), selectedIcon: Icon(Icons.room_service), label: 'Pickup'),
-            NavigationDestination(icon: Icon(Icons.notifications_none), selectedIcon: Icon(Icons.notifications), label: 'Requests'),
+            NavigationDestination(
+                icon: Icon(Icons.table_restaurant_outlined),
+                selectedIcon: Icon(Icons.table_restaurant),
+                label: 'Tables'),
+            NavigationDestination(
+                icon: Icon(Icons.room_service_outlined),
+                selectedIcon: Icon(Icons.room_service),
+                label: 'Pickup'),
+            NavigationDestination(
+                icon: Icon(Icons.notifications_none),
+                selectedIcon: Icon(Icons.notifications),
+                label: 'Requests'),
           ];
 
     return Scaffold(
       appBar: AppBar(
         title: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Text(titles[_tab], style: const TextStyle(fontWeight: FontWeight.w700)),
-          Text('${data.storeName} · ${session.name?.isNotEmpty == true ? session.name : session.username}',
+          Text(titles[_tab],
+              style: const TextStyle(fontWeight: FontWeight.w700)),
+          Text(
+              '${data.storeName} · ${session.name?.isNotEmpty == true ? session.name : session.username}',
               style: TextStyle(fontSize: 12, color: Colors.grey.shade600)),
         ]),
         actions: [_menu(session)],
@@ -93,7 +131,10 @@ class _HomeShellState extends State<HomeShell> {
         }
       },
       itemBuilder: (_) => [
-        const PopupMenuItem(value: 'refresh', child: ListTile(leading: Icon(Icons.refresh), title: Text('Refresh menu'))),
+        const PopupMenuItem(
+            value: 'refresh',
+            child: ListTile(
+                leading: Icon(Icons.refresh), title: Text('Refresh menu'))),
         if (both)
           PopupMenuItem(
             value: 'switch',
@@ -102,7 +143,10 @@ class _HomeShellState extends State<HomeShell> {
               title: Text(_cashier ? 'Switch to waiter' : 'Switch to cashier'),
             ),
           ),
-        const PopupMenuItem(value: 'signout', child: ListTile(leading: Icon(Icons.logout), title: Text('Sign out'))),
+        const PopupMenuItem(
+            value: 'signout',
+            child:
+                ListTile(leading: Icon(Icons.logout), title: Text('Sign out'))),
       ],
     );
   }

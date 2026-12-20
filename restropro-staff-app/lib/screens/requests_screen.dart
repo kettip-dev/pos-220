@@ -15,7 +15,8 @@ class RequestsScreen extends StatefulWidget {
   State<RequestsScreen> createState() => _RequestsScreenState();
 }
 
-class _RequestsScreenState extends State<RequestsScreen> with AutoRefresh<RequestsScreen, List<ServiceRequest>> {
+class _RequestsScreenState extends State<RequestsScreen>
+    with AutoRefresh<RequestsScreen, List<ServiceRequest>> {
   @override
   Duration get interval => const Duration(seconds: 10);
 
@@ -34,13 +35,19 @@ class _RequestsScreenState extends State<RequestsScreen> with AutoRefresh<Reques
   @override
   Widget build(BuildContext context) {
     if (loadingFirst) return const Center(child: CircularProgressIndicator());
-    if (loadError != null && value == null) return ErrorView(message: loadError!, onRetry: refresh);
+    if (loadError != null && value == null) {
+      return ErrorView(message: loadError!, onRetry: refresh);
+    }
     final api = context.read<StaffApi>();
-    final list = (value ?? []).where((r) => r.status == 'open' || r.status == 'acknowledged').toList();
+    final list = (value ?? [])
+        .where((r) => r.status == 'open' || r.status == 'acknowledged')
+        .toList();
     return RefreshIndicator(
       onRefresh: refresh,
       child: list.isEmpty
-          ? const EmptyView(icon: Icons.notifications_none, text: 'No guest requests right now')
+          ? const EmptyView(
+              icon: Icons.notifications_none,
+              text: 'No guest requests right now')
           : ListView.builder(
               padding: const EdgeInsets.all(12),
               itemCount: list.length,
@@ -53,17 +60,28 @@ class _RequestsScreenState extends State<RequestsScreen> with AutoRefresh<Reques
                     contentPadding: const EdgeInsets.fromLTRB(16, 8, 12, 8),
                     leading: CircleAvatar(
                       backgroundColor: open ? Colors.red : Colors.orange,
-                      child: Icon(r.reason == 'bill' ? Icons.receipt : Icons.pan_tool_alt_outlined, color: Colors.white),
+                      child: Icon(
+                          r.reason == 'bill'
+                              ? Icons.receipt
+                              : Icons.pan_tool_alt_outlined,
+                          color: Colors.white),
                     ),
-                    title: Text('${r.tableTitle ?? 'Table'} · ${r.reasonLabel}', style: const TextStyle(fontWeight: FontWeight.w700)),
+                    title: Text('${r.tableTitle ?? 'Table'} · ${r.reasonLabel}',
+                        style: const TextStyle(fontWeight: FontWeight.w700)),
                     subtitle: Text([
                       if (r.notes?.isNotEmpty == true) r.notes!,
-                      if (r.createdAt != null) DateFormat('HH:mm').format(r.createdAt!),
+                      if (r.createdAt != null)
+                        DateFormat('HH:mm').format(r.createdAt!),
                       open ? 'New' : 'On the way',
                     ].join(' · ')),
                     trailing: open
-                        ? FilledButton.tonal(onPressed: () => _run(() => api.ackRequest(r.id)), child: const Text('On it'))
-                        : FilledButton(onPressed: () => _run(() => api.resolveRequest(r.id)), child: const Text('Done')),
+                        ? FilledButton.tonal(
+                            onPressed: () => _run(() => api.ackRequest(r.id)),
+                            child: const Text('On it'))
+                        : FilledButton(
+                            onPressed: () =>
+                                _run(() => api.resolveRequest(r.id)),
+                            child: const Text('Done')),
                   ),
                 );
               },

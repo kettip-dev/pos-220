@@ -100,7 +100,8 @@ class OrderGroup {
     return 'Token #${o.tokenNo}';
   }
 
-  List<int> get unpaidOrderIds => orders.where((o) => !o.isPaid).map((o) => o.id).toList();
+  List<int> get unpaidOrderIds =>
+      orders.where((o) => !o.isPaid).map((o) => o.id).toList();
 
   factory OrderGroup.fromJson(Map<String, dynamic> j) => OrderGroup(
         tableId: j['table_id'] == null ? null : toInt(j['table_id']),
@@ -146,8 +147,10 @@ class FloorTable {
         id: toInt(j['id']),
         title: (j['table_title'] ?? 'Table').toString(),
         floor: j['floor']?.toString(),
-        seats: j['seating_capacity'] == null ? null : toInt(j['seating_capacity']),
-        activeOrderId: j['active_order_id'] == null ? null : toInt(j['active_order_id']),
+        seats:
+            j['seating_capacity'] == null ? null : toInt(j['seating_capacity']),
+        activeOrderId:
+            j['active_order_id'] == null ? null : toInt(j['active_order_id']),
         tokenNo: j['token_no']?.toString(),
         paymentStatus: j['payment_status']?.toString(),
         itemsInKitchen: toInt(j['items_in_kitchen']),
@@ -180,7 +183,8 @@ class ServiceRequest {
         status: (j['status'] ?? 'open').toString(),
         tableTitle: j['table_title']?.toString(),
         notes: j['notes']?.toString(),
-        createdAt: DateTime.tryParse((j['created_at'] ?? '').toString())?.toLocal(),
+        createdAt:
+            DateTime.tryParse((j['created_at'] ?? '').toString())?.toLocal(),
       );
 
   String get reasonLabel => switch (reason) {

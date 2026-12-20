@@ -1,5 +1,9 @@
 class ReceiptLine {
-  ReceiptLine({required this.qty, required this.title, this.detail, required this.amount});
+  ReceiptLine(
+      {required this.qty,
+      required this.title,
+      this.detail,
+      required this.amount});
   final int qty;
   final String title;
   final String? detail;

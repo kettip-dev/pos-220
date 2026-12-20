@@ -54,14 +54,19 @@ class PosData extends ChangeNotifier {
       serviceChargePct = toDouble(d['serviceCharge']);
       final s = Map<String, dynamic>.from(d['storeSettings'] ?? {});
       currency = (s['currency'] ?? '\$').toString();
-      usdToKhr = toDouble(s['exchange_rate_usd_to_khr']) > 0 ? toDouble(s['exchange_rate_usd_to_khr']) : 4100;
+      usdToKhr = toDouble(s['exchange_rate_usd_to_khr']) > 0
+          ? toDouble(s['exchange_rate_usd_to_khr'])
+          : 4100;
       storeName = (s['store_name'] ?? '').toString();
       storeAddress = s['address']?.toString();
       storePhone = s['phone']?.toString();
-      kitchenEnabled = !(s['is_kitchen_enabled'] == 0 || s['is_kitchen_enabled'] == false);
+      kitchenEnabled =
+          !(s['is_kitchen_enabled'] == 0 || s['is_kitchen_enabled'] == false);
       final img = d['imageStorageConfig'];
       final pub = img is Map ? img['publicUrl']?.toString() : null;
-      _imageBase = (pub != null && pub.isNotEmpty) ? pub.replaceAll(RegExp(r'/+$'), '') : null;
+      _imageBase = (pub != null && pub.isNotEmpty)
+          ? pub.replaceAll(RegExp(r'/+$'), '')
+          : null;
     } on ApiException catch (e) {
       error = e.message;
     } catch (e) {
@@ -77,12 +82,16 @@ class PosData extends ChangeNotifier {
     if (path.startsWith('http')) return path;
     final clean = path.startsWith('/') ? path.substring(1) : path;
     if (_imageBase != null) return '$_imageBase/$clean';
-    return clean.startsWith('public/') ? '${api.baseUrl}/$clean' : '${api.publicBase}/$clean';
+    return clean.startsWith('public/')
+        ? '${api.baseUrl}/$clean'
+        : '${api.publicBase}/$clean';
   }
 
   Map<String, dynamic>? get defaultPrinter {
-    final receipt = printers.where((p) => toInt(p['is_kot_printer']) != 1).toList();
+    final receipt =
+        printers.where((p) => toInt(p['is_kot_printer']) != 1).toList();
     if (receipt.isEmpty) return null;
-    return receipt.firstWhere((p) => toInt(p['is_default']) == 1, orElse: () => receipt.first);
+    return receipt.firstWhere((p) => toInt(p['is_default']) == 1,
+        orElse: () => receipt.first);
   }
 }

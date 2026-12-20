@@ -3,7 +3,16 @@ import 'package:flutter/material.dart';
 import '../core/money.dart';
 
 /// Table status the same way the web Tables page shows it (getTableBindoStatus).
-enum TableStatus { available, reserved, seated, ordered, multiple, split, paid, blocked }
+enum TableStatus {
+  available,
+  reserved,
+  seated,
+  ordered,
+  multiple,
+  split,
+  paid,
+  blocked
+}
 
 extension TableStatusStyle on TableStatus {
   String get label => switch (this) {
@@ -101,7 +110,11 @@ class LiveTable {
     if (paymentStatus == 'paid') return TableStatus.paid;
     if (splitStatus == 'split_in_progress') return TableStatus.split;
     if (ordersCount > 1) return TableStatus.multiple;
-    if (itemsCount > 0 || orderStatus == 'created' || orderStatus == 'preparing') return TableStatus.ordered;
+    if (itemsCount > 0 ||
+        orderStatus == 'created' ||
+        orderStatus == 'preparing') {
+      return TableStatus.ordered;
+    }
     return TableStatus.seated;
   }
 
@@ -116,14 +129,23 @@ class LiveTable {
   factory LiveTable.fromJson(Map<String, dynamic> j) {
     List<int> ids(dynamic v) => v == null
         ? []
-        : v.toString().split(',').map((s) => int.tryParse(s.trim())).whereType<int>().toList();
-    final active = j['active_order_id'] == null ? null : toInt(j['active_order_id']);
+        : v
+            .toString()
+            .split(',')
+            .map((s) => int.tryParse(s.trim()))
+            .whereType<int>()
+            .toList();
+    final active =
+        j['active_order_id'] == null ? null : toInt(j['active_order_id']);
     final allIds = ids(j['active_order_ids']);
     return LiveTable(
       id: toInt(j['id']),
       title: (j['table_title'] ?? 'Table').toString(),
-      floor: (j['floor']?.toString().trim().isNotEmpty == true) ? j['floor'].toString() : 'Main',
-      seats: j['seating_capacity'] == null ? null : toInt(j['seating_capacity']),
+      floor: (j['floor']?.toString().trim().isNotEmpty == true)
+          ? j['floor'].toString()
+          : 'Main',
+      seats:
+          j['seating_capacity'] == null ? null : toInt(j['seating_capacity']),
       posX: j['pos_x'] == null ? null : toDouble(j['pos_x']),
       posY: j['pos_y'] == null ? null : toDouble(j['pos_y']),
       shape: (j['shape'] ?? 'square').toString(),
@@ -131,7 +153,8 @@ class LiveTable {
       activeOrderId: active,
       activeOrderIds: allIds.isEmpty && active != null ? [active] : allIds,
       tokens: (j['active_order_tokens'] ?? j['active_order_token'])?.toString(),
-      orderDate: DateTime.tryParse((j['active_order_date'] ?? '').toString())?.toLocal(),
+      orderDate: DateTime.tryParse((j['active_order_date'] ?? '').toString())
+          ?.toLocal(),
       orderStatus: j['active_order_status']?.toString(),
       paymentStatus: j['active_payment_status']?.toString(),
       splitStatus: j['active_split_status']?.toString(),
@@ -140,29 +163,39 @@ class LiveTable {
       ordersCount: toInt(j['active_orders_count']),
       customerName: j['customer_name']?.toString(),
       pendingQr: toInt(j['pending_qr_orders_count']),
-      linkedTableId: j['linked_table_id'] == null ? null : toInt(j['linked_table_id']),
+      linkedTableId:
+          j['linked_table_id'] == null ? null : toInt(j['linked_table_id']),
       linkedTableTitle: j['linked_table_title']?.toString(),
       isLinkedMaster: j['is_linked_master'] == true,
       isLinkedSecondary: j['is_linked_secondary'] == true,
-      splitRemaining: j['split_remaining_payable'] == null ? null : toDouble(j['split_remaining_payable']),
+      splitRemaining: j['split_remaining_payable'] == null
+          ? null
+          : toDouble(j['split_remaining_payable']),
     );
   }
 
   /// Fallback when the account only has the WAITER scope (no live-status access).
   factory LiveTable.fromFloor(Map<String, dynamic> j) {
-    final active = j['active_order_id'] == null ? null : toInt(j['active_order_id']);
+    final active =
+        j['active_order_id'] == null ? null : toInt(j['active_order_id']);
     final t = LiveTable(
       id: toInt(j['id']),
       title: (j['table_title'] ?? 'Table').toString(),
-      floor: (j['floor']?.toString().trim().isNotEmpty == true) ? j['floor'].toString() : 'Main',
-      seats: j['seating_capacity'] == null ? null : toInt(j['seating_capacity']),
+      floor: (j['floor']?.toString().trim().isNotEmpty == true)
+          ? j['floor'].toString()
+          : 'Main',
+      seats:
+          j['seating_capacity'] == null ? null : toInt(j['seating_capacity']),
       activeOrderId: active,
       activeOrderIds: active == null ? [] : [active],
       tokens: j['token_no']?.toString(),
-      orderDate: DateTime.tryParse((j['order_date'] ?? '').toString())?.toLocal(),
+      orderDate:
+          DateTime.tryParse((j['order_date'] ?? '').toString())?.toLocal(),
       orderStatus: j['order_status']?.toString(),
       paymentStatus: j['payment_status']?.toString(),
-      itemsCount: toInt(j['items_in_kitchen']) + toInt(j['items_ready']) + toInt(j['items_served']),
+      itemsCount: toInt(j['items_in_kitchen']) +
+          toInt(j['items_ready']) +
+          toInt(j['items_served']),
       ordersCount: toInt(j['active_order_count']),
     );
     t.applyFloor(j);

@@ -27,7 +27,8 @@ class Session extends ChangeNotifier {
   bool get isSignedIn => api.accessToken != null && username != null;
   bool get isAdmin => role == 'admin' || role == 'group_owner';
   bool get canCashier => isAdmin || scopes.contains('POS');
-  bool get canWaiter => isAdmin || scopes.contains('WAITER') || scopes.contains('POS');
+  bool get canWaiter =>
+      isAdmin || scopes.contains('WAITER') || scopes.contains('POS');
 
   /// Placing orders goes through /pos/create-order, which needs the POS scope.
   bool get canTakeOrders => isAdmin || scopes.contains('POS');
@@ -61,11 +62,13 @@ class Session extends ChangeNotifier {
     notifyListeners();
   }
 
-  Future<void> signIn(String user, String password, {String? managerPin}) async {
+  Future<void> signIn(String user, String password,
+      {String? managerPin}) async {
     final res = await api.post('/auth/signin', {
       'username': user.trim(),
       'password': password,
-      if (managerPin != null && managerPin.isNotEmpty) 'manager_pin': managerPin,
+      if (managerPin != null && managerPin.isNotEmpty)
+        'manager_pin': managerPin,
     });
     final u = Map<String, dynamic>.from(res['user'] ?? {});
     api.accessToken = res['accessToken'] as String?;
@@ -98,6 +101,20 @@ class Session extends ChangeNotifier {
     await prefs.setString('role', role ?? '');
     await prefs.setStringList('scopes', scopes.toList());
     await _saveMode(prefs);
+    notifyListeners();
+  }
+
+  int? get registerId => api.registerId;
+
+  /// The till this device takes payments for (sent as X-Register-Id).
+  Future<void> setRegister(int? id) async {
+    api.registerId = id;
+    final prefs = await SharedPreferences.getInstance();
+    if (id == null) {
+      await prefs.remove('registerId');
+    } else {
+      await prefs.setInt('registerId', id);
+    }
     notifyListeners();
   }
 
