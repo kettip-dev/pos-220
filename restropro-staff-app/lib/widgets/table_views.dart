@@ -81,14 +81,17 @@ class TableCard extends StatelessWidget {
                                   decoration: BoxDecoration(
                                       color: c, shape: BoxShape.circle)),
                               const SizedBox(width: 5),
-                              Text(st.label.toUpperCase(),
-                                  style: TextStyle(
-                                      color: c,
-                                      fontSize: 11,
-                                      fontWeight: FontWeight.w800,
-                                      letterSpacing: 0.3)),
+                              Expanded(
+                                child: Text(st.label.toUpperCase(),
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: TextStyle(
+                                        color: c,
+                                        fontSize: 11,
+                                        fontWeight: FontWeight.w800,
+                                        letterSpacing: 0.3)),
+                              ),
                               if (table.elapsed != null) ...[
-                                const Spacer(),
                                 Icon(Icons.schedule,
                                     size: 12, color: Colors.grey.shade500),
                                 const SizedBox(width: 2),
