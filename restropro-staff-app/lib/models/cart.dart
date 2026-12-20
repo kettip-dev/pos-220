@@ -80,7 +80,9 @@ class Totals {
     required this.serviceCharge,
     required this.discount,
     required this.total,
+    this.promo = 0,
   });
+  final double promo;
   final double subtotal;
   final double tax;
   final double serviceCharge;
@@ -92,7 +94,8 @@ class Totals {
   static Totals compute(List<CartLine> lines,
       {double serviceChargePct = 0,
       double discount = 0,
-      double discountPercent = 0}) {
+      double discountPercent = 0,
+      double promo = 0}) {
     double net = 0, tax = 0, payable = 0;
     for (final l in lines) {
       final price = l.lineTotal;
@@ -117,7 +120,8 @@ class Totals {
             : discount)
         .clamp(0, net)
         .toDouble();
-    payable = (payable - d).clamp(0, double.infinity).toDouble();
+    final pd = promo.clamp(0, (net - d).clamp(0, net)).toDouble();
+    payable = (payable - d - pd).clamp(0, double.infinity).toDouble();
     final sc = serviceChargePct > 0 ? net * serviceChargePct / 100 : 0.0;
     payable += sc;
     return Totals(
@@ -125,6 +129,7 @@ class Totals {
       tax: round2(tax),
       serviceCharge: round2(sc),
       discount: round2(d),
+      promo: round2(pd),
       total: round2(payable),
     );
   }

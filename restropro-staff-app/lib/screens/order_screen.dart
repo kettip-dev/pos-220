@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
@@ -13,6 +15,8 @@ import '../state/pos_layout.dart';
 import '../state/session.dart';
 import '../widgets/common.dart';
 import '../widgets/customer_sheet.dart';
+import '../widgets/gift_card_sheet.dart';
+import '../widgets/open_item_sheet.dart';
 import '../widgets/table_picker.dart';
 import 'cart_panel.dart';
 import 'item_options_sheet.dart';
@@ -44,12 +48,28 @@ class _OrderScreenState extends State<OrderScreen> {
     }
   }
 
+  Timer? _promoTimer;
+  String _promoKey = '';
+
   void _onCart() {
     if (mounted) setState(() {});
+    // Re-check promotions shortly after the ticket stops changing.
+    final key = _cart.promoKey;
+    if (key == _promoKey) return;
+    _promoKey = key;
+    _promoTimer?.cancel();
+    _promoTimer = Timer(const Duration(milliseconds: 400), () {
+      if (!mounted) return;
+      context
+          .read<StaffApi>()
+          .evaluatePromotions(_cart)
+          .catchError((_) {}); // promotions are a bonus; never block a sale
+    });
   }
 
   @override
   void dispose() {
+    _promoTimer?.cancel();
     _cart.removeListener(_onCart);
     _cart.dispose();
     super.dispose();
@@ -102,6 +122,173 @@ class _OrderScreenState extends State<OrderScreen> {
     } else if (pick == 'sold') {
       await _toggleSoldOut(item);
     }
+  }
+
+  /// Web "Often with" bar: items often ordered with what is on the ticket.
+  final Set<int> _dismissed = {};
+  Widget _oftenWith(PosData data) {
+    if (_cart.isEmpty) return const SizedBox.shrink();
+    final inCart = _cart.lines.map((l) => l.item.id).toSet();
+    final score = <int, int>{};
+    String anchor = '';
+    for (final l in _cart.lines.reversed) {
+      final pairs = data.upsellPairs[l.item.id] ?? const [];
+      if (pairs.isNotEmpty && anchor.isEmpty) anchor = l.item.title;
+      for (var k = 0; k < pairs.length; k++) {
+        final id = pairs[k];
+        if (inCart.contains(id) || _dismissed.contains(id)) continue;
+        score[id] = (score[id] ?? 0) + (pairs.length - k);
+      }
+    }
+    final picks = (score.entries.toList()
+          ..sort((a, b) => b.value.compareTo(a.value)))
+        .map((e) => data.items.where((i) => i.id == e.key).firstOrNull)
+        .whereType<MenuItem>()
+        .where((i) => !i.isSoldOut)
+        .take(4)
+        .toList();
+    final m = data.money;
+    return Container(
+      height: 64,
+      padding: const EdgeInsets.symmetric(horizontal: 12),
+      decoration: const BoxDecoration(
+          color: Color(0xFFFFFBEB),
+          border: Border(top: BorderSide(color: Color(0xFFFDE68A)))),
+      child: Row(children: [
+        Container(
+          width: 32,
+          height: 32,
+          decoration: BoxDecoration(
+              color: const Color(0xFFFEF3C7),
+              borderRadius: BorderRadius.circular(8)),
+          child: const Icon(Icons.lightbulb_outline,
+              size: 18, color: Color(0xFFD97706)),
+        ),
+        const SizedBox(width: 6),
+        SizedBox(
+          width: 150,
+          child: Column(
+              mainAxisAlignment: MainAxisAlignment.center,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const Text('OFTEN WITH',
+                    style: TextStyle(
+                        fontSize: 10,
+                        fontWeight: FontWeight.w800,
+                        letterSpacing: 0.8,
+                        color: Color(0xFFB45309))),
+                Text(anchor.isEmpty ? 'this order' : anchor,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(
+                        fontSize: 12, fontWeight: FontWeight.w700)),
+              ]),
+        ),
+        Expanded(
+          child: picks.isEmpty
+              ? Text('No suggestions yet',
+                  style: TextStyle(fontSize: 12, color: Colors.grey.shade500))
+              : ListView(scrollDirection: Axis.horizontal, children: [
+                  for (final it in picks)
+                    Padding(
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 4, vertical: 8),
+                      child: Material(
+                        color: Colors.white,
+                        shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(12),
+                            side: const BorderSide(color: Color(0xFFFCD34D))),
+                        child: InkWell(
+                          borderRadius: BorderRadius.circular(12),
+                          onTap: () => _tapItem(it),
+                          onLongPress: () =>
+                              setState(() => _dismissed.add(it.id)),
+                          child: Padding(
+                            padding: const EdgeInsets.fromLTRB(10, 0, 6, 0),
+                            child: Row(children: [
+                              Column(
+                                  mainAxisAlignment: MainAxisAlignment.center,
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    ConstrainedBox(
+                                      constraints:
+                                          const BoxConstraints(maxWidth: 140),
+                                      child: Text(it.title,
+                                          maxLines: 1,
+                                          overflow: TextOverflow.ellipsis,
+                                          style: const TextStyle(
+                                              fontSize: 13,
+                                              fontWeight: FontWeight.w700)),
+                                    ),
+                                    Text(m.format(it.price),
+                                        style: TextStyle(
+                                            fontSize: 11,
+                                            color: Colors.grey.shade600)),
+                                  ]),
+                              const SizedBox(width: 8),
+                              const CircleAvatar(
+                                  radius: 13,
+                                  backgroundColor: Color(0xFF2CA01C),
+                                  child: Icon(Icons.add,
+                                      size: 16, color: Colors.white)),
+                            ]),
+                          ),
+                        ),
+                      ),
+                    ),
+                ]),
+        ),
+      ]),
+    );
+  }
+
+  /// Web "86 board": everything sold out right now, one tap to bring back.
+  Future<void> _soldOutBoard() async {
+    await showModalBottomSheet(
+      context: context,
+      showDragHandle: true,
+      isScrollControlled: true,
+      constraints: const BoxConstraints(maxWidth: 640),
+      builder: (ctx) => Consumer<PosData>(builder: (ctx, data, _) {
+        final out = data.items.where((i) => i.isSoldOut).toList();
+        return SafeArea(
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(20, 0, 20, 16),
+            child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  const Text('86 board',
+                      style:
+                          TextStyle(fontSize: 18, fontWeight: FontWeight.w900)),
+                  Text('Sold-out items. Long-press any menu item to 86 it.',
+                      style:
+                          TextStyle(fontSize: 12, color: Colors.grey.shade600)),
+                  const SizedBox(height: 10),
+                  if (out.isEmpty)
+                    const Padding(
+                      padding: EdgeInsets.symmetric(vertical: 24),
+                      child: Center(child: Text('Nothing is sold out')),
+                    ),
+                  Flexible(
+                    child: ListView(shrinkWrap: true, children: [
+                      for (final it in out)
+                        ListTile(
+                          contentPadding: EdgeInsets.zero,
+                          leading:
+                              const Icon(Icons.block, color: Color(0xFFE11D48)),
+                          title: Text(it.title),
+                          trailing: OutlinedButton(
+                              onPressed: () => _toggleSoldOut(it),
+                              child: const Text('Back in stock')),
+                        ),
+                    ]),
+                  ),
+                ]),
+          ),
+        );
+      }),
+    );
   }
 
   Future<void> _toggleSoldOut(MenuItem item) async {
@@ -219,6 +406,7 @@ class _OrderScreenState extends State<OrderScreen> {
     final data = context.watch<PosData>();
     final layout = context.watch<PosLayout>();
     final pushed = widget.table != null;
+    final cashier = context.watch<Session>().canCashier;
     final wide = MediaQuery.sizeOf(context).width >= 900;
     // Keep clear of the system navigation bar (Android 15 draws edge-to-edge).
     final safeBottom = MediaQuery.paddingOf(context).bottom;
@@ -322,6 +510,32 @@ class _OrderScreenState extends State<OrderScreen> {
             tooltip: layout.showImages ? 'Text tiles' : 'Photo tiles',
             onTap: () => layout.update(showImages: !layout.showImages),
           ),
+          if (cashier) ...[
+            const SizedBox(width: 8),
+            _SquareButton(
+                icon: Icons.card_giftcard,
+                tooltip: 'Gift cards',
+                color: const Color(0xFFDB2777),
+                onTap: () =>
+                    showGiftCardSheet(context, customer: _cart.customer)),
+          ],
+          const SizedBox(width: 8),
+          _SquareButton(
+              icon: Icons.post_add,
+              tooltip: 'Open item',
+              color: const Color(0xFF0284C7),
+              onTap: () async {
+                final line = await showOpenItemSheet(context);
+                if (line != null) _cart.add(line);
+              }),
+          if (cashier) ...[
+            const SizedBox(width: 8),
+            _SquareButton(
+                icon: Icons.block,
+                tooltip: '86 board (sold out)',
+                color: const Color(0xFFE11D48),
+                onTap: _soldOutBoard),
+          ],
           if (!pushed) ...[
             const SizedBox(width: 8),
             _SquareButton(
@@ -364,6 +578,7 @@ class _OrderScreenState extends State<OrderScreen> {
                     onLongPress: () => _itemMenu(items[i])),
               ),
       ),
+      if (wide) _oftenWith(data),
     ]);
 
     final body = wide
@@ -527,6 +742,31 @@ class _ItemTile extends StatelessWidget {
                     size: nameSize <= 14 ? 12 : 15, color: Colors.white),
               ),
             ),
+          if (item.lowStockLeft != null && !item.isSoldOut)
+            Positioned(
+              right: inCart > 0 ? 40 : 8,
+              top: 8,
+              child: Tooltip(
+                message: 'Low stock: ${item.lowStockLeft} left',
+                child: Container(
+                  height: 24,
+                  padding: const EdgeInsets.symmetric(horizontal: 6),
+                  decoration: BoxDecoration(
+                      color: const Color(0xFFFEF3C7),
+                      borderRadius: BorderRadius.circular(12)),
+                  child: Row(mainAxisSize: MainAxisSize.min, children: [
+                    const Icon(Icons.warning_amber_rounded,
+                        size: 14, color: Color(0xFFB45309)),
+                    const SizedBox(width: 2),
+                    Text('${item.lowStockLeft}',
+                        style: const TextStyle(
+                            fontSize: 12,
+                            fontWeight: FontWeight.w900,
+                            color: Color(0xFF92400E))),
+                  ]),
+                ),
+              ),
+            ),
           if (inCart > 0)
             Positioned(
               right: 8,
@@ -576,8 +816,12 @@ class _ItemTile extends StatelessWidget {
 
 class _SquareButton extends StatelessWidget {
   const _SquareButton(
-      {required this.icon, required this.tooltip, required this.onTap});
+      {required this.icon,
+      required this.tooltip,
+      required this.onTap,
+      this.color = const Color(0xFF475569)});
   final IconData icon;
+  final Color color;
   final String tooltip;
   final VoidCallback onTap;
   @override
@@ -592,10 +836,8 @@ class _SquareButton extends StatelessWidget {
         child: InkWell(
           borderRadius: BorderRadius.circular(14),
           onTap: onTap,
-          child: SizedBox(
-              width: 48,
-              height: 48,
-              child: Icon(icon, color: const Color(0xFF475569))),
+          child:
+              SizedBox(width: 48, height: 48, child: Icon(icon, color: color)),
         ),
       ),
     );

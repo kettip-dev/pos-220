@@ -65,6 +65,44 @@ class MenuItem {
 
   bool get hasOptions => variants.isNotEmpty || addons.isNotEmpty;
 
+  /// Like the web tile's "Low stock" badge: how many portions the base
+  /// recipe can still make, when an ingredient is at or under its minimum.
+  /// Null when stock is fine or the item has no recipe.
+  int? get lowStockLeft {
+    final r = ((raw['recipeItems'] as List?) ?? [])
+        .whereType<Map>()
+        .where((e) => toInt(e['variant_id']) == 0 && toInt(e['addon_id']) == 0)
+        .toList();
+    if (r.isEmpty) return null;
+    final low = r.any((e) =>
+        toDouble(e['current_quantity']) <=
+        toDouble(e['min_quantity_threshold']));
+    if (!low) return null;
+    int? least;
+    for (final e in r) {
+      final need = toDouble(e['recipe_quantity']);
+      final n = (toDouble(e['current_quantity']) / (need > 0 ? need : 1))
+          .floor()
+          .clamp(0, 99999);
+      if (least == null || n < least) least = n;
+    }
+    return least;
+  }
+
+  /// A line for something not on the menu, sold on the store's hidden
+  /// "Open item" row (id from /pos/init openItemId), like the web POS.
+  factory MenuItem.openItem(int openItemId, String title, double price) =>
+      MenuItem.fromJson({
+        'id': openItemId,
+        'title': title,
+        'custom_title': title,
+        'price': price,
+        'is_open_item': true,
+        'recipeItems': <dynamic>[],
+        'addons': <dynamic>[],
+        'variants': <dynamic>[],
+      });
+
   factory MenuItem.fromJson(Map<String, dynamic> j) => MenuItem(
         raw: j,
         id: toInt(j['id']),
@@ -90,8 +128,10 @@ class PaymentType {
       {required this.id,
       required this.title,
       required this.isCash,
-      required this.isSpecial});
+      required this.isSpecial,
+      this.isGiftCard = false});
   final int id;
+  final bool isGiftCard;
   final String title;
   final bool isCash;
 
@@ -104,6 +144,7 @@ class PaymentType {
         isCash: toInt(j['is_cash']) == 1,
         isSpecial:
             toInt(j['is_gift_card']) == 1 || toInt(j['is_room_charge']) == 1,
+        isGiftCard: toInt(j['is_gift_card']) == 1,
       );
 }
 

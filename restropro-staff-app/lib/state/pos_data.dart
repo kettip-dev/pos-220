@@ -32,6 +32,12 @@ class PosData extends ChangeNotifier {
 
   /// This cashier's favourite items (GET /pos/favorites).
   List<int> favoriteIds = [];
+
+  /// Hidden menu row used to sell open items (null if the server has none).
+  int? openItemId;
+
+  /// "Often with": item id -> items often ordered with it, best first.
+  Map<int, List<int>> upsellPairs = {};
   String? _imageBase;
 
   bool get isLoaded => items.isNotEmpty || categories.isNotEmpty;
@@ -73,6 +79,20 @@ class PosData extends ChangeNotifier {
           !(s['is_kitchen_enabled'] == 0 || s['is_kitchen_enabled'] == false);
       paymentMode = (s['pos_payment_mode'] ?? s['posPaymentMode'] ?? 'flexible')
           .toString();
+      openItemId = d['openItemId'] == null ? null : toInt(d['openItemId']);
+      try {
+        final u = await api.get('/pos/upsell-pairs');
+        final p = (u is Map ? u['pairs'] : null);
+        upsellPairs = {
+          if (p is Map)
+            for (final e in p.entries)
+              toInt(e.key): ((e.value as List?) ?? [])
+                  .map((x) => toInt(x is Map ? x['id'] : x))
+                  .toList()
+        };
+      } catch (_) {
+        upsellPairs = {};
+      }
       try {
         final f = await api.get('/pos/favorites');
         favoriteIds = ((f is Map ? f['menuItemIds'] : null) as List? ?? [])

@@ -18,7 +18,9 @@ class PaymentLine {
       this.tenderedUsd,
       this.tenderedKhr,
       this.changeUsd,
-      this.changeKhr});
+      this.changeKhr,
+      this.giftCardCode});
+  final String? giftCardCode;
   final int paymentTypeId;
   final String title;
   final double amount;
@@ -32,6 +34,8 @@ class PaymentLine {
         'paymentTypeId': paymentTypeId,
         'amount': round2(amount),
         if (reference != null && reference!.isNotEmpty) 'reference': reference,
+        if (giftCardCode != null && giftCardCode!.isNotEmpty)
+          'giftCardCode': giftCardCode,
         if (tenderedUsd != null || tenderedKhr != null)
           'tender': {
             'tenderedUSD': tenderedUsd ?? 0,
@@ -82,7 +86,62 @@ class StaffApi {
         'tableId': cart.table?.id,
         'selectedQrOrderItem': null,
         if (cart.guests > 0) 'guestCount': cart.guests,
+        if (cart.appliedPromotions.isNotEmpty) ...{
+          'appliedPromotions': cart.appliedPromotions,
+          'promotionDiscountTotal': cart.promoDiscount,
+        },
       };
+
+  /// Same engine the web POS runs: which promotions apply to this ticket.
+  Future<void> evaluatePromotions(Cart cart) async {
+    final key = cart.promoKey;
+    if (cart.lines.isEmpty) {
+      cart.setPromotions([], 0, cart.eligiblePromotions);
+      return;
+    }
+    final r = await api.post('/promotions/evaluate', {
+      'cartItems': [
+        for (final l in cart.lines)
+          {
+            'id': l.item.id,
+            'title': l.item.title,
+            'price': l.unitPrice,
+            'quantity': l.quantity,
+            'category_id': l.item.categoryId,
+          }
+      ],
+      'diningOption': cart.dining.name,
+      'enteredCode': cart.couponCode.isEmpty ? null : cart.couponCode,
+    });
+    if (cart.promoKey != key) return; // ticket changed meanwhile
+    List<Map<String, dynamic>> maps(dynamic v) => ((v as List?) ?? [])
+        .map((e) => Map<String, dynamic>.from(e as Map))
+        .toList();
+    cart.setPromotions(maps(r['appliedPromotions']),
+        toDouble(r['totalPromotionDiscount']), maps(r['eligiblePromotions']));
+  }
+
+  /// GET /pos/gift-cards/:code -> card with balance, status, transactions.
+  Future<Map<String, dynamic>> lookupGiftCard(String code) async {
+    final r =
+        await api.get('/pos/gift-cards/${Uri.encodeComponent(code.trim())}');
+    return Map<String, dynamic>.from(r as Map);
+  }
+
+  /// Sell a new gift card or top one up (needs an open register session).
+  Future<Map<String, dynamic>> issueGiftCard(
+      {String? code,
+      required double amount,
+      required int paymentTypeId,
+      String? customerPhone}) async {
+    final r = await api.post('/pos/gift-cards', {
+      if (code != null && code.trim().isNotEmpty) 'code': code.trim(),
+      'amount': amount,
+      'paymentTypeId': paymentTypeId,
+      if (customerPhone != null) 'customerPhone': customerPhone,
+    });
+    return Map<String, dynamic>.from((r as Map)['card'] as Map);
+  }
 
   /// Waiter / cashier "Send to kitchen": order now, pay later.
   Future<OrderResult> sendToKitchen(Cart cart) async {
@@ -107,6 +166,7 @@ class StaffApi {
       'discountType': cart.discountPercent ? 'percentage' : 'fixed',
       'discountValue': cart.discountPercent ? cart.discount : t.discount,
       'discountTotal': t.discount,
+      'promotionDiscountTotal': t.promo,
       'loyaltyPointsRedeemed': loyaltyPoints,
       'payments': payments.map((p) => p.toJson()).toList(),
     });

@@ -26,6 +26,29 @@ class Cart extends ChangeNotifier {
   bool discountPercent = false;
   Customer? customer;
 
+  /// Promotions, as the server's /promotions/evaluate worked them out.
+  String couponCode = '';
+  List<Map<String, dynamic>> appliedPromotions = [];
+  List<Map<String, dynamic>> eligiblePromotions = [];
+  double promoDiscount = 0;
+
+  /// Changes whenever something that affects promotions changes.
+  String get promoKey =>
+      '${dining.name}|$couponCode|${lines.map((l) => '${l.item.id}:${l.unitPrice}:${l.quantity}').join(',')}';
+
+  void setCoupon(String code) {
+    couponCode = code.trim().toUpperCase();
+    notifyListeners();
+  }
+
+  void setPromotions(List<Map<String, dynamic>> applied, double total,
+      List<Map<String, dynamic>> eligible) {
+    appliedPromotions = applied;
+    promoDiscount = total;
+    eligiblePromotions = eligible;
+    notifyListeners();
+  }
+
   bool get isEmpty => lines.isEmpty;
   int get count => lines.fold(0, (s, l) => s + l.quantity);
 
@@ -122,11 +145,15 @@ class Cart extends ChangeNotifier {
     discountPercent = false;
     customer = null;
     guests = 0;
+    couponCode = '';
+    appliedPromotions = [];
+    promoDiscount = 0;
     notifyListeners();
   }
 
   Totals totals(double serviceChargePct) => Totals.compute(lines,
       serviceChargePct: serviceChargePct,
       discount: discountPercent ? 0 : discount,
-      discountPercent: discountPercent ? discount : 0);
+      discountPercent: discountPercent ? discount : 0,
+      promo: promoDiscount);
 }

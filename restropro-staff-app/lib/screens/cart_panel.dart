@@ -12,6 +12,7 @@ import '../widgets/common.dart';
 import '../state/held_orders.dart';
 import '../widgets/customer_sheet.dart';
 import '../widgets/line_adjust_sheet.dart';
+import '../widgets/promotions_sheet.dart';
 import '../core/money.dart';
 import '../widgets/table_picker.dart';
 import 'payment_screen.dart';
@@ -383,6 +384,48 @@ class _CartPanelState extends State<CartPanel> {
                       ]),
                     ),
                   ),
+                InkWell(
+                  onTap: cart.isEmpty
+                      ? null
+                      : () => showPromotionsSheet(context, cart),
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(vertical: 2),
+                    child: Row(children: [
+                      const Icon(Icons.local_offer_outlined,
+                          size: 14, color: Color(0xFFDB2777)),
+                      const SizedBox(width: 4),
+                      Flexible(
+                        child: Text(
+                            cart.appliedPromotions.isEmpty
+                                ? 'Promotions & Coupons'
+                                : cart.appliedPromotions
+                                    .map((p) => p['title'])
+                                    .join(', '),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(
+                                fontSize: 13, color: Color(0xFF64748B))),
+                      ),
+                      const SizedBox(width: 4),
+                      Text(
+                          cart.couponCode.isEmpty
+                              ? '(voucher)'
+                              : '(${cart.couponCode})',
+                          style: const TextStyle(
+                              fontSize: 12, color: Color(0xFF0284C7))),
+                      const Spacer(),
+                      Text(
+                          t.promo > 0
+                              ? '-${money.format(t.promo)}'
+                              : money.format(0),
+                          style: TextStyle(
+                              fontSize: 13,
+                              color: t.promo > 0
+                                  ? const Color(0xFF16A34A)
+                                  : const Color(0xFF94A3B8))),
+                    ]),
+                  ),
+                ),
                 _row('Tax Total', '+${money.format(t.tax)}'),
                 if (t.serviceCharge > 0)
                   _row('Service Charge', '+${money.format(t.serviceCharge)}'),

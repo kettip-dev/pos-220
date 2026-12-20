@@ -44,4 +44,31 @@ void main() {
     expect(j['recipeItems'], isA<List>());
     expect(j['addons_ids'], isEmpty);
   });
+
+  test('promotion comes off after the manual discount, never below zero', () {
+    final t = Totals.compute([CartLine(item: item(10), quantity: 2)],
+        discount: 5, promo: 30);
+    expect(t.discount, 5);
+    expect(t.promo, 15);
+    expect(t.total, 0);
+  });
+
+  test('open item and low stock read from the item map', () {
+    final o = MenuItem.openItem(99, 'Cake service', 7.5);
+    final j = CartLine(item: o).toJson();
+    expect(j['id'], 99);
+    expect(j['custom_title'], 'Cake service');
+    expect(j['price'], 7.5);
+    final low = MenuItem.fromJson({
+      'id': 2,
+      'title': 'Latte',
+      'price': 4,
+      'recipeItems': [
+        {'variant_id': 0, 'addon_id': 0, 'current_quantity': '9', 'min_quantity_threshold': '10', 'recipe_quantity': '1'},
+        {'variant_id': 0, 'addon_id': 0, 'current_quantity': '100', 'min_quantity_threshold': '5', 'recipe_quantity': '20'},
+      ],
+    });
+    expect(low.lowStockLeft, 5);
+    expect(item(3).lowStockLeft, isNull);
+  });
 }

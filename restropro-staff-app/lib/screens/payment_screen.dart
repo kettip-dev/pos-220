@@ -52,11 +52,37 @@ class _PaymentScreenState extends State<PaymentScreen> {
 
   bool get _isNew => widget.cart != null;
 
+  /// Gift card tender: card looked up by number, balance caps the amount.
+  Map<String, dynamic>? _gift;
+  bool _giftBusy = false;
+
+  Future<void> _checkGift() async {
+    final code = _reference.text.trim();
+    if (code.isEmpty) return;
+    setState(() {
+      _giftBusy = true;
+      _gift = null;
+    });
+    try {
+      final c = await context.read<StaffApi>().lookupGiftCard(code);
+      if (!mounted) return;
+      setState(() => _gift = c);
+      final bal = toDouble(c['balance']);
+      if (c['status'] == 'ACTIVE' && bal < _remaining) {
+        _amount.text = bal.toStringAsFixed(2);
+      }
+    } on ApiException catch (e) {
+      if (mounted) showMessage(context, e.message, error: true);
+    }
+    if (mounted) setState(() => _giftBusy = false);
+  }
+
   @override
   void initState() {
     super.initState();
     final data = context.read<PosData>();
     final usable = data.paymentTypes.where((p) => !p.isSpecial).toList();
+    // Gift cards are offered as a tender too (room charge stays on the web).
     _type = usable.where((p) => p.isCash).firstOrNull ?? usable.firstOrNull;
     if (!_isNew) _loadSummary();
     _customer = widget.cart?.customer;
@@ -135,6 +161,7 @@ class _PaymentScreenState extends State<PaymentScreen> {
     _received.clear();
     _receivedKhr.clear();
     _reference.clear();
+    _gift = null;
     if (mounted) setState(() {});
   }
 
@@ -171,6 +198,21 @@ class _PaymentScreenState extends State<PaymentScreen> {
         return showMessage(context, 'Enter an amount', error: true);
       }
       if (amount > _remaining + 0.001) amount = _remaining;
+      if (type.isGiftCard) {
+        final g = _gift;
+        if (_reference.text.trim().isEmpty || g == null) {
+          return showMessage(context, 'Check the gift card first', error: true);
+        }
+        if (g['status'] != 'ACTIVE') {
+          return showMessage(context, 'This gift card is ${g['status']}',
+              error: true);
+        }
+        if (amount > toDouble(g['balance']) + 0.001) {
+          return showMessage(context,
+              'Only ${money(data).format(toDouble(g['balance']))} left on this card',
+              error: true);
+        }
+      }
     }
 
     final line = PaymentLine(
@@ -182,8 +224,10 @@ class _PaymentScreenState extends State<PaymentScreen> {
       tenderedKhr: khr,
       changeUsd: changeUsd,
       changeKhr: changeKhr,
+      giftCardCode: type.isGiftCard ? _reference.text.trim() : null,
     );
     _paid.add(line);
+    _gift = null;
 
     if (_remaining > 0.004) {
       _resetAmount();
@@ -360,7 +404,8 @@ class _PaymentScreenState extends State<PaymentScreen> {
   Widget build(BuildContext context) {
     final data = context.watch<PosData>();
     final m = data.money;
-    final types = data.paymentTypes.where((p) => !p.isSpecial).toList();
+    final types =
+        data.paymentTypes.where((p) => !p.isSpecial || p.isGiftCard).toList();
 
     if (!_isNew && _summary == null) {
       return Scaffold(
@@ -436,7 +481,11 @@ class _PaymentScreenState extends State<PaymentScreen> {
                       padding: const EdgeInsets.symmetric(vertical: 6),
                       child: Text(t.title)),
                   avatar: Icon(
-                      t.isCash ? Icons.payments_outlined : Icons.credit_card,
+                      t.isCash
+                          ? Icons.payments_outlined
+                          : t.isGiftCard
+                              ? Icons.card_giftcard
+                              : Icons.credit_card,
                       size: 18),
                   selected: _type?.id == t.id,
                   onSelected: (_) => setState(() {
@@ -516,12 +565,47 @@ class _PaymentScreenState extends State<PaymentScreen> {
                     helperText: 'Lower it to split the bill across methods'),
               ),
               const SizedBox(height: 12),
-              TextField(
-                controller: _reference,
-                decoration: const InputDecoration(
-                    labelText: 'Reference / approval code (optional)',
-                    border: OutlineInputBorder()),
-              ),
+              if (_type!.isGiftCard) ...[
+                Row(children: [
+                  Expanded(
+                    child: TextField(
+                      controller: _reference,
+                      onSubmitted: (_) => _checkGift(),
+                      onChanged: (_) => setState(() => _gift = null),
+                      decoration: const InputDecoration(
+                          prefixIcon: Icon(Icons.qr_code_scanner),
+                          labelText: 'Gift card number',
+                          border: OutlineInputBorder()),
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  SizedBox(
+                    height: 56,
+                    child: FilledButton.tonal(
+                        onPressed: _giftBusy ? null : _checkGift,
+                        child: const Text('Check')),
+                  ),
+                ]),
+                if (_gift != null)
+                  Padding(
+                    padding: const EdgeInsets.only(top: 6),
+                    child: Text(
+                        _gift!['status'] == 'ACTIVE'
+                            ? 'Balance ${m.format(toDouble(_gift!['balance']))}${_gift!['customer_name'] != null ? ' · ${_gift!['customer_name']}' : ''}'
+                            : 'Card is ${_gift!['status']}',
+                        style: TextStyle(
+                            fontWeight: FontWeight.w700,
+                            color: _gift!['status'] == 'ACTIVE'
+                                ? const Color(0xFF059669)
+                                : const Color(0xFFE11D48))),
+                  ),
+              ] else
+                TextField(
+                  controller: _reference,
+                  decoration: const InputDecoration(
+                      labelText: 'Reference / approval code (optional)',
+                      border: OutlineInputBorder()),
+                ),
             ],
             const SizedBox(height: 24),
             FilledButton(
