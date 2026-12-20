@@ -1,0 +1,5 @@
+{
+  "APP_NAME": "Bong POS Staff",
+  "API_BASE_URL": "http://10.0.2.2:3000",
+  "PRIMARY_COLOR": "#44A13D"
+}

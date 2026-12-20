@@ -1,0 +1,88 @@
+import 'package:flutter/foundation.dart';
+
+import '../core/api.dart';
+import '../core/money.dart';
+import '../models/menu.dart';
+
+/// Menu, tables, payment types and store settings from GET /pos/init.
+class PosData extends ChangeNotifier {
+  PosData(this.api);
+  final Api api;
+
+  bool loading = false;
+  String? error;
+  List<MenuCategory> categories = [];
+  List<MenuItem> items = [];
+  List<PaymentType> paymentTypes = [];
+  List<StoreTable> tables = [];
+  List<Map<String, dynamic>> printers = [];
+  double serviceChargePct = 0;
+  String currency = '\$';
+  double usdToKhr = 4100;
+  String storeName = '';
+  String? storeAddress;
+  String? storePhone;
+  bool kitchenEnabled = true;
+  String? _imageBase;
+
+  bool get isLoaded => items.isNotEmpty || categories.isNotEmpty;
+  Money get money => Money(currency);
+
+  Future<void> load({bool force = false}) async {
+    if (loading || (isLoaded && !force)) return;
+    loading = true;
+    error = null;
+    notifyListeners();
+    try {
+      final d = Map<String, dynamic>.from(await api.get('/pos/init'));
+      categories = ((d['categories'] as List?) ?? [])
+          .map((e) => MenuCategory.fromJson(Map<String, dynamic>.from(e)))
+          .toList();
+      items = ((d['menuItems'] as List?) ?? [])
+          .map((e) => MenuItem.fromJson(Map<String, dynamic>.from(e)))
+          .where((i) => i.isEnabled)
+          .toList();
+      paymentTypes = ((d['paymentTypes'] as List?) ?? [])
+          .map((e) => PaymentType.fromJson(Map<String, dynamic>.from(e)))
+          .toList();
+      tables = ((d['storeTables'] as List?) ?? [])
+          .map((e) => StoreTable.fromJson(Map<String, dynamic>.from(e)))
+          .toList();
+      printers = ((d['printerConfigs'] as List?) ?? [])
+          .map((e) => Map<String, dynamic>.from(e))
+          .toList();
+      serviceChargePct = toDouble(d['serviceCharge']);
+      final s = Map<String, dynamic>.from(d['storeSettings'] ?? {});
+      currency = (s['currency'] ?? '\$').toString();
+      usdToKhr = toDouble(s['exchange_rate_usd_to_khr']) > 0 ? toDouble(s['exchange_rate_usd_to_khr']) : 4100;
+      storeName = (s['store_name'] ?? '').toString();
+      storeAddress = s['address']?.toString();
+      storePhone = s['phone']?.toString();
+      kitchenEnabled = !(s['is_kitchen_enabled'] == 0 || s['is_kitchen_enabled'] == false);
+      final img = d['imageStorageConfig'];
+      final pub = img is Map ? img['publicUrl']?.toString() : null;
+      _imageBase = (pub != null && pub.isNotEmpty) ? pub.replaceAll(RegExp(r'/+$'), '') : null;
+    } on ApiException catch (e) {
+      error = e.message;
+    } catch (e) {
+      error = e.toString();
+    } finally {
+      loading = false;
+      notifyListeners();
+    }
+  }
+
+  String? imageUrl(String? path) {
+    if (path == null || path.trim().isEmpty) return null;
+    if (path.startsWith('http')) return path;
+    final clean = path.startsWith('/') ? path.substring(1) : path;
+    if (_imageBase != null) return '$_imageBase/$clean';
+    return clean.startsWith('public/') ? '${api.baseUrl}/$clean' : '${api.publicBase}/$clean';
+  }
+
+  Map<String, dynamic>? get defaultPrinter {
+    final receipt = printers.where((p) => toInt(p['is_kot_printer']) != 1).toList();
+    if (receipt.isEmpty) return null;
+    return receipt.firstWhere((p) => toInt(p['is_default']) == 1, orElse: () => receipt.first);
+  }
+}
