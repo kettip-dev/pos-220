@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../widgets/app_icon.dart';
 import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
 
@@ -60,7 +61,7 @@ class _RequestsScreenState extends State<RequestsScreen>
                     contentPadding: const EdgeInsets.fromLTRB(16, 8, 12, 8),
                     leading: CircleAvatar(
                       backgroundColor: open ? Colors.red : Colors.orange,
-                      child: Icon(
+                      child: AppIcon(
                           r.reason == 'bill'
                               ? Icons.receipt
                               : Icons.pan_tool_alt_outlined,

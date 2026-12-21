@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
+import '../widgets/app_icon.dart';
 import 'package:provider/provider.dart';
 
 import '../models/cart.dart';
@@ -98,14 +99,14 @@ class _OrderScreenState extends State<OrderScreen> {
               title: Text(item.title,
                   style: const TextStyle(fontWeight: FontWeight.w800))),
           ListTile(
-            leading: Icon(fav ? Icons.star : Icons.star_border,
+            leading: AppIcon(fav ? Icons.star : Icons.star_border,
                 color: Colors.amber.shade700),
             title: Text(fav ? 'Remove from Favorites' : 'Add to Favorites'),
             onTap: () => Navigator.pop(ctx, 'fav'),
           ),
           if (cashier)
             ListTile(
-              leading: const Icon(Icons.block),
+              leading: const AppIcon(Icons.block),
               title: Text(
                   item.isSoldOut ? 'Mark available' : 'Mark sold out (86)'),
               onTap: () => Navigator.pop(ctx, 'sold'),
@@ -162,7 +163,7 @@ class _OrderScreenState extends State<OrderScreen> {
           decoration: BoxDecoration(
               color: const Color(0xFFFEF3C7),
               borderRadius: BorderRadius.circular(8)),
-          child: const Icon(Icons.lightbulb_outline,
+          child: const AppIcon(Icons.lightbulb_outline,
               size: 18, color: Color(0xFFD97706)),
         ),
         const SizedBox(width: 6),
@@ -230,7 +231,7 @@ class _OrderScreenState extends State<OrderScreen> {
                               const CircleAvatar(
                                   radius: 13,
                                   backgroundColor: Color(0xFF2CA01C),
-                                  child: Icon(Icons.add,
+                                  child: AppIcon(Icons.add,
                                       size: 16, color: Colors.white)),
                             ]),
                           ),
@@ -276,8 +277,8 @@ class _OrderScreenState extends State<OrderScreen> {
                       for (final it in out)
                         ListTile(
                           contentPadding: EdgeInsets.zero,
-                          leading:
-                              const Icon(Icons.block, color: Color(0xFFE11D48)),
+                          leading: const AppIcon(Icons.block,
+                              color: Color(0xFFE11D48)),
                           title: Text(it.title),
                           trailing: OutlinedButton(
                               onPressed: () => _toggleSoldOut(it),
@@ -352,13 +353,13 @@ class _OrderScreenState extends State<OrderScreen> {
               child: ListView(children: [
                 for (final h in held)
                   ListTile(
-                    leading: const CircleAvatar(child: Icon(Icons.pause)),
+                    leading: const CircleAvatar(child: AppIcon(Icons.pause)),
                     title: Text(h.label),
                     subtitle: Text(
                         '${h.itemCount} items · ${TimeOfDay.fromDateTime(h.savedAt).format(ctx)}'),
                     onTap: () => Navigator.pop(ctx, h),
                     trailing: IconButton(
-                      icon: const Icon(Icons.delete_outline),
+                      icon: const AppIcon(Icons.delete_outline),
                       onPressed: () async {
                         await HeldOrders.remove(h.id);
                         setS(() => held.remove(h));
@@ -490,7 +491,7 @@ class _OrderScreenState extends State<OrderScreen> {
                 onChanged: (v) => setState(() => _query = v.trim()),
                 decoration: InputDecoration(
                   hintText: 'Search menu items…',
-                  prefixIcon: const Icon(Icons.search),
+                  prefixIcon: const AppIcon(Icons.search),
                   contentPadding: EdgeInsets.zero,
                   filled: true,
                   fillColor: Colors.white,
@@ -740,7 +741,7 @@ class _ItemTile extends StatelessWidget {
                     shape: BoxShape.circle,
                     border:
                         Border.all(color: Colors.white.withValues(alpha: 0.4))),
-                child: Icon(Icons.tune,
+                child: AppIcon(Icons.tune,
                     size: nameSize <= 14 ? 12 : 15, color: Colors.white),
               ),
             ),
@@ -757,7 +758,7 @@ class _ItemTile extends StatelessWidget {
                       color: const Color(0xFFFEF3C7),
                       borderRadius: BorderRadius.circular(12)),
                   child: Row(mainAxisSize: MainAxisSize.min, children: [
-                    const Icon(Icons.warning_amber_rounded,
+                    const AppIcon(Icons.warning_amber_rounded,
                         size: 14, color: Color(0xFFB45309)),
                     const SizedBox(width: 2),
                     Text('${item.lowStockLeft}',
@@ -838,8 +839,8 @@ class _SquareButton extends StatelessWidget {
         child: InkWell(
           borderRadius: BorderRadius.circular(14),
           onTap: onTap,
-          child:
-              SizedBox(width: 48, height: 48, child: Icon(icon, color: color)),
+          child: SizedBox(
+              width: 48, height: 48, child: AppIcon(icon, color: color)),
         ),
       ),
     );
@@ -955,7 +956,7 @@ class _OrderSetup extends StatelessWidget {
                     child: Row(
                         mainAxisAlignment: MainAxisAlignment.center,
                         children: [
-                          Icon(
+                          AppIcon(
                               switch (d) {
                                 DiningType.dinein => Icons.restaurant,
                                 DiningType.takeaway => Icons.shopping_bag,
@@ -1015,7 +1016,7 @@ class _OrderSetup extends StatelessWidget {
                     CircleAvatar(
                         radius: 18,
                         backgroundColor: const Color(0xFFF1F5F9),
-                        child: Icon(icon,
+                        child: AppIcon(icon,
                             size: 20, color: const Color(0xFF64748B))),
                     const SizedBox(width: 10),
                     Expanded(
@@ -1037,7 +1038,7 @@ class _OrderSetup extends StatelessWidget {
                     trailing ??
                         (onTap == null
                             ? const SizedBox.shrink()
-                            : const Icon(Icons.expand_more,
+                            : const AppIcon(Icons.expand_more,
                                 color: Color(0xFF94A3B8))),
                   ]),
                 ),
@@ -1071,7 +1072,7 @@ class _OrderSetup extends StatelessWidget {
                     Padding(
                       padding: const EdgeInsets.symmetric(horizontal: 6),
                       child: Row(children: [
-                        const Icon(Icons.people_alt_outlined,
+                        const AppIcon(Icons.people_alt_outlined,
                             size: 20, color: Color(0xFF64748B)),
                         IconButton(
                           tooltip: 'Fewer guests',
@@ -1079,7 +1080,7 @@ class _OrderSetup extends StatelessWidget {
                           onPressed: cart.guests <= 0
                               ? null
                               : () => cart.setGuests(cart.guests - 1),
-                          icon: const Icon(Icons.remove_circle_outline),
+                          icon: const AppIcon(Icons.remove_circle_outline),
                         ),
                         Text('${cart.guests}',
                             style: const TextStyle(
@@ -1088,7 +1089,7 @@ class _OrderSetup extends StatelessWidget {
                           tooltip: 'More guests',
                           visualDensity: VisualDensity.compact,
                           onPressed: () => cart.setGuests(cart.guests + 1),
-                          icon: const Icon(Icons.add_circle_outline),
+                          icon: const AppIcon(Icons.add_circle_outline),
                         ),
                       ]),
                     ),
@@ -1131,7 +1132,7 @@ class _OrderSetup extends StatelessWidget {
                         : IconButton(
                             visualDensity: VisualDensity.compact,
                             onPressed: () => cart.setCustomer(null),
-                            icon: const Icon(Icons.close,
+                            icon: const AppIcon(Icons.close,
                                 size: 18, color: Color(0xFF94A3B8))),
                   ),
                 ]),
@@ -1217,7 +1218,7 @@ class _RailItem extends StatelessWidget {
           padding: const EdgeInsets.fromLTRB(10, 8, 10, 8),
           child: Row(children: [
             if (star) ...[
-              Icon(Icons.star,
+              AppIcon(Icons.star,
                   size: 18, color: selected ? Colors.white : Colors.amber),
               const SizedBox(width: 6),
             ],

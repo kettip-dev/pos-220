@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../widgets/app_icon.dart';
 import 'package:provider/provider.dart';
 
 import '../state/session.dart';
@@ -78,7 +79,7 @@ class _ModeCard extends StatelessWidget {
             CircleAvatar(
                 radius: 28,
                 backgroundColor: c.withValues(alpha: 0.12),
-                child: Icon(icon, color: c, size: 28)),
+                child: AppIcon(icon, color: c, size: 28)),
             const SizedBox(width: 16),
             Expanded(
               child: Column(
@@ -92,7 +93,7 @@ class _ModeCard extends StatelessWidget {
                         style: TextStyle(color: Colors.grey.shade600)),
                   ]),
             ),
-            const Icon(Icons.chevron_right),
+            const AppIcon(Icons.chevron_right),
           ]),
         ),
       ),

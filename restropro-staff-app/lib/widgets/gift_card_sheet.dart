@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'app_icon.dart';
 import 'package:provider/provider.dart';
 
 import '../core/api.dart';
@@ -125,7 +126,7 @@ class _GiftCardSheetState extends State<_GiftCardSheet> {
         TextField(
           controller: _code,
           decoration: const InputDecoration(
-              prefixIcon: Icon(Icons.qr_code_scanner),
+              prefixIcon: AppIcon(Icons.qr_code_scanner),
               labelText: 'Card number (optional)',
               helperText: 'Scan a physical card, or leave empty to create one',
               border: OutlineInputBorder()),
@@ -187,7 +188,7 @@ class _GiftCardSheetState extends State<_GiftCardSheet> {
           style: FilledButton.styleFrom(
               backgroundColor: pink, minimumSize: const Size.fromHeight(54)),
           onPressed: _busy ? null : _issue,
-          icon: const Icon(Icons.card_giftcard),
+          icon: const AppIcon(Icons.card_giftcard),
           label: Text(
               _code.text.trim().isEmpty ? 'Sell gift card' : 'Sell or top up'),
         ),
@@ -203,7 +204,7 @@ class _GiftCardSheetState extends State<_GiftCardSheet> {
             controller: _lookup,
             onSubmitted: (_) => _check(),
             decoration: const InputDecoration(
-                prefixIcon: Icon(Icons.qr_code_scanner),
+                prefixIcon: AppIcon(Icons.qr_code_scanner),
                 hintText: 'Card number',
                 border: OutlineInputBorder()),
           ),
@@ -282,7 +283,7 @@ class _GiftCardSheetState extends State<_GiftCardSheet> {
         child:
             Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
           const Row(children: [
-            Icon(Icons.card_giftcard, color: pink),
+            AppIcon(Icons.card_giftcard, color: pink),
             SizedBox(width: 8),
             Text('Gift cards',
                 style: TextStyle(fontSize: 18, fontWeight: FontWeight.w900)),

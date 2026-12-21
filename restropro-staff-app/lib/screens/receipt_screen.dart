@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../widgets/app_icon.dart';
 import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
 
@@ -72,7 +73,7 @@ class _ReceiptScreenState extends State<ReceiptScreen> {
               const CircleAvatar(
                   radius: 32,
                   backgroundColor: Color(0xFFDCFCE7),
-                  child: Icon(Icons.check, color: Colors.green, size: 36)),
+                  child: AppIcon(Icons.check, color: Colors.green, size: 36)),
               const SizedBox(height: 8),
               Text('Payment complete',
                   style: Theme.of(context)
@@ -171,7 +172,7 @@ class _ReceiptScreenState extends State<ReceiptScreen> {
                           width: 18,
                           height: 18,
                           child: CircularProgressIndicator(strokeWidth: 2))
-                      : const Icon(Icons.print_outlined),
+                      : const AppIcon(Icons.print_outlined),
                   label: const Text('Print receipt'),
                 ),
               ),

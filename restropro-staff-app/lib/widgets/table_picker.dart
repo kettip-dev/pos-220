@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'app_icon.dart';
 import 'package:provider/provider.dart';
 
 import '../core/api.dart';
@@ -78,7 +79,7 @@ class _PickerBodyState extends State<_PickerBody> {
               onSelected: (v) => setState(() => _availableOnly = v)),
           IconButton(
               onPressed: () => Navigator.pop(context),
-              icon: const Icon(Icons.close)),
+              icon: const AppIcon(Icons.close)),
         ]),
       ),
       if (zones.length > 1)

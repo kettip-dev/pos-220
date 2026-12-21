@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../widgets/app_icon.dart';
 import 'package:provider/provider.dart';
 
 import '../core/api.dart';
@@ -208,7 +209,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
     final st = _status;
     return Scaffold(
       appBar: AppBar(title: const Text('Register'), actions: [
-        IconButton(onPressed: _load, icon: const Icon(Icons.refresh))
+        IconButton(onPressed: _load, icon: const AppIcon(Icons.refresh))
       ]),
       body: _error != null && st == null
           ? ErrorView(message: _error!, onRetry: _load)
@@ -221,7 +222,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
                       Card(
                         color: Colors.amber.shade50,
                         child: const ListTile(
-                          leading: Icon(Icons.info_outline),
+                          leading: AppIcon(Icons.info_outline),
                           title: Text(
                               'This store needs an open register before taking payments.'),
                         ),
@@ -237,7 +238,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
                       for (final r in st.registers)
                         Card(
                           child: ListTile(
-                            leading: Icon(Icons.point_of_sale,
+                            leading: AppIcon(Icons.point_of_sale,
                                 color: r.openSessionId != null
                                     ? Colors.green
                                     : Colors.grey),
@@ -292,7 +293,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
           child:
               Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
             Row(children: [
-              const Icon(Icons.lock_open, color: Colors.green),
+              const AppIcon(Icons.lock_open, color: Colors.green),
               const SizedBox(width: 8),
               Text('${s['register_name'] ?? 'Register'} is open',
                   style: const TextStyle(
@@ -349,15 +350,15 @@ class _RegisterScreenState extends State<RegisterScreen> {
       Wrap(spacing: 8, runSpacing: 8, children: [
         FilledButton.tonalIcon(
             onPressed: () => _movement('PAY_IN'),
-            icon: const Icon(Icons.add),
+            icon: const AppIcon(Icons.add),
             label: const Text('Cash in')),
         FilledButton.tonalIcon(
             onPressed: () => _movement('PAY_OUT'),
-            icon: const Icon(Icons.remove),
+            icon: const AppIcon(Icons.remove),
             label: const Text('Cash out')),
         FilledButton.tonalIcon(
             onPressed: () => _movement('DROP'),
-            icon: const Icon(Icons.savings_outlined),
+            icon: const AppIcon(Icons.savings_outlined),
             label: const Text('Cash drop')),
       ]),
       const SizedBox(height: 16),
@@ -366,7 +367,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
             backgroundColor: Colors.red.shade700,
             minimumSize: const Size.fromHeight(54)),
         onPressed: _close,
-        icon: const Icon(Icons.lock_outline),
+        icon: const AppIcon(Icons.lock_outline),
         label: const Text('Close register'),
       ),
       SizedBox(height: MediaQuery.paddingOf(context).bottom),

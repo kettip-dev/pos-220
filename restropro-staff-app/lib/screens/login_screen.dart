@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../widgets/app_icon.dart';
 import 'package:provider/provider.dart';
 
 import '../core/api.dart';
@@ -96,7 +97,8 @@ class _LoginScreenState extends State<LoginScreen> {
                     CircleAvatar(
                       radius: 36,
                       backgroundColor: brand.withValues(alpha: 0.12),
-                      child: Icon(Icons.point_of_sale, size: 36, color: brand),
+                      child:
+                          AppIcon(Icons.point_of_sale, size: 36, color: brand),
                     ),
                     const SizedBox(height: 16),
                     Text(AppConfig.appName,
@@ -118,7 +120,7 @@ class _LoginScreenState extends State<LoginScreen> {
                       decoration: const InputDecoration(
                           labelText: 'Username / email',
                           border: OutlineInputBorder(),
-                          prefixIcon: Icon(Icons.person_outline)),
+                          prefixIcon: AppIcon(Icons.person_outline)),
                     ),
                     const SizedBox(height: 12),
                     TextField(
@@ -129,9 +131,9 @@ class _LoginScreenState extends State<LoginScreen> {
                       decoration: InputDecoration(
                         labelText: 'Password',
                         border: const OutlineInputBorder(),
-                        prefixIcon: const Icon(Icons.lock_outline),
+                        prefixIcon: const AppIcon(Icons.lock_outline),
                         suffixIcon: IconButton(
-                          icon: Icon(_showPass
+                          icon: AppIcon(_showPass
                               ? Icons.visibility_off
                               : Icons.visibility),
                           onPressed: () =>
@@ -148,7 +150,7 @@ class _LoginScreenState extends State<LoginScreen> {
                         decoration: const InputDecoration(
                           labelText: 'Manager PIN (shift override)',
                           border: OutlineInputBorder(),
-                          prefixIcon: Icon(Icons.verified_user_outlined),
+                          prefixIcon: AppIcon(Icons.verified_user_outlined),
                         ),
                       ),
                     ],
@@ -171,7 +173,7 @@ class _LoginScreenState extends State<LoginScreen> {
                     const SizedBox(height: 12),
                     TextButton.icon(
                       onPressed: _editServer,
-                      icon: const Icon(Icons.dns_outlined, size: 18),
+                      icon: const AppIcon(Icons.dns_outlined, size: 18),
                       label:
                           Text(_server.text, overflow: TextOverflow.ellipsis),
                     ),

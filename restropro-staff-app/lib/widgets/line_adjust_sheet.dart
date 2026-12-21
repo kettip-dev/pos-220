@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'app_icon.dart';
 import 'package:provider/provider.dart';
 
 import '../core/api.dart';
@@ -164,7 +165,7 @@ class _LineAdjustState extends State<_LineAdjust> {
                   child: Column(
                       mainAxisAlignment: MainAxisAlignment.center,
                       children: [
-                        Icon(icon,
+                        AppIcon(icon,
                             size: 18,
                             color:
                                 sel ? Colors.white : const Color(0xFF475569)),

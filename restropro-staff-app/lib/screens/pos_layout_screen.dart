@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../widgets/app_icon.dart';
 import 'package:provider/provider.dart';
 
 import '../state/pos_layout.dart';
@@ -134,7 +135,7 @@ class PosLayoutScreen extends StatelessWidget {
                                 width: l.ticketLeft == left ? 2 : 1),
                           ),
                           child: Row(children: [
-                            Icon(
+                            AppIcon(
                                 left
                                     ? Icons.vertical_split
                                     : Icons.vertical_split_outlined,
@@ -246,7 +247,7 @@ class _Toggle extends StatelessWidget {
           decoration: BoxDecoration(
               color: const Color(0xFFF1F5F9),
               borderRadius: BorderRadius.circular(12)),
-          child: Icon(icon, color: const Color(0xFF0D9488)),
+          child: AppIcon(icon, color: const Color(0xFF0D9488)),
         ),
         const SizedBox(width: 12),
         Expanded(

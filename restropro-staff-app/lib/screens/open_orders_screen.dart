@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../widgets/app_icon.dart';
 import 'package:provider/provider.dart';
 
 import '../core/api.dart';
@@ -239,7 +240,7 @@ class _OpenOrdersScreenState extends State<OpenOrdersScreen>
         onChanged: (v) => setState(() => _q = v.trim()),
         decoration: InputDecoration(
           hintText: 'Search token #, table, customer',
-          prefixIcon: const Icon(Icons.search, size: 20),
+          prefixIcon: const AppIcon(Icons.search, size: 20),
           contentPadding: EdgeInsets.zero,
           filled: true,
           fillColor: Colors.white,
@@ -380,7 +381,7 @@ class _Kpi extends StatelessWidget {
               decoration: BoxDecoration(
                   color: color.withValues(alpha: 0.12),
                   borderRadius: BorderRadius.circular(12)),
-              child: Icon(icon, color: color),
+              child: AppIcon(icon, color: color),
             ),
             const SizedBox(width: 12),
             Expanded(
@@ -518,7 +519,7 @@ class _OrderCard extends StatelessWidget {
                           ? const Color(0xFFECFDF5)
                           : const Color(0xFFEFF6FF),
                       borderRadius: BorderRadius.circular(12)),
-                  child: Icon(
+                  child: AppIcon(
                       g.isDineIn
                           ? Icons.chair
                           : type == 'delivery'
@@ -569,7 +570,7 @@ class _OrderCard extends StatelessWidget {
                         color: const Color(0xFFFFF1F2),
                         borderRadius: BorderRadius.circular(10)),
                     child: Row(mainAxisSize: MainAxisSize.min, children: [
-                      const Icon(Icons.schedule,
+                      const AppIcon(Icons.schedule,
                           size: 14, color: Color(0xFFE11D48)),
                       const SizedBox(width: 4),
                       Text(_elapsed(g.started),
@@ -630,7 +631,7 @@ class _OrderCard extends StatelessWidget {
                     borderRadius: BorderRadius.circular(10),
                     border: Border.all(color: const Color(0xFFFCD34D))),
                 child: Row(children: [
-                  const Icon(Icons.pause_circle_outline,
+                  const AppIcon(Icons.pause_circle_outline,
                       size: 18, color: Color(0xFFB45309)),
                   const SizedBox(width: 6),
                   Expanded(
@@ -644,7 +645,7 @@ class _OrderCard extends StatelessWidget {
                         backgroundColor: const Color(0xFFEA580C),
                         visualDensity: VisualDensity.compact),
                     onPressed: () => onFire(h.$1, h.$2),
-                    icon: const Icon(Icons.local_fire_department, size: 18),
+                    icon: const AppIcon(Icons.local_fire_department, size: 18),
                     label: Text('Fire C${h.$2}'),
                   ),
                 ]),
@@ -678,7 +679,8 @@ class _OrderCard extends StatelessWidget {
                           side: const BorderSide(color: _slate200),
                           shape: RoundedRectangleBorder(
                               borderRadius: BorderRadius.circular(14))),
-                      child: const Icon(Icons.print_outlined, color: _slate500),
+                      child:
+                          const AppIcon(Icons.print_outlined, color: _slate500),
                     ),
                   ),
                   const SizedBox(width: 10),
@@ -718,7 +720,7 @@ class _OrderCard extends StatelessWidget {
   static Widget _payRow(IconData icon, String label, String amount,
           {bool filled = false}) =>
       Row(children: [
-        Icon(icon, size: 20),
+        AppIcon(icon, size: 20),
         const SizedBox(width: 8),
         Expanded(
           child: Text(label,
@@ -807,7 +809,7 @@ class _ItemRow extends StatelessWidget {
                   ? const Padding(
                       padding: EdgeInsets.all(9),
                       child: CircularProgressIndicator(strokeWidth: 2))
-                  : (icon == null ? null : Icon(icon, size: 18, color: c)),
+                  : (icon == null ? null : AppIcon(icon, size: 18, color: c)),
             ),
           ),
           const SizedBox(width: 10),

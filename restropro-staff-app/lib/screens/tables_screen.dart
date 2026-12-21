@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../widgets/app_icon.dart';
 import 'package:provider/provider.dart';
 
 import '../core/staff_api.dart';
@@ -152,7 +153,7 @@ class _TablesScreenState extends State<TablesScreen>
         style: const TextStyle(fontSize: 14),
         decoration: InputDecoration(
           hintText: 'Search table or order #',
-          prefixIcon: const Icon(Icons.search, size: 20),
+          prefixIcon: const AppIcon(Icons.search, size: 20),
           contentPadding: EdgeInsets.zero,
           filled: true,
           fillColor: const Color(0xFFF8FAFC),
@@ -193,7 +194,8 @@ class _TablesScreenState extends State<TablesScreen>
                         ]
                       : null,
                 ),
-                child: Icon(fp ? Icons.map_outlined : Icons.grid_view_rounded,
+                child: AppIcon(
+                    fp ? Icons.map_outlined : Icons.grid_view_rounded,
                     size: 20,
                     color: _floorPlan == fp
                         ? const Color(0xFF0F172A)

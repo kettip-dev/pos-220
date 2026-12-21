@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'app_icon.dart';
 import 'package:provider/provider.dart';
 
 import '../models/cart.dart';
@@ -105,7 +106,7 @@ class _OpenItemSheetState extends State<_OpenItemSheet> {
                 backgroundColor: const Color(0xFF2CA01C),
                 minimumSize: const Size.fromHeight(54)),
             onPressed: _add,
-            icon: const Icon(Icons.add_circle),
+            icon: const AppIcon(Icons.add_circle),
             label: Text('Add to Order  ${m.format(total)}'),
           ),
         ]),

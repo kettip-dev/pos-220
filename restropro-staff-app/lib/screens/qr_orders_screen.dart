@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../widgets/app_icon.dart';
 import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
 
@@ -103,7 +104,7 @@ class _QrOrdersScreenState extends State<QrOrdersScreen>
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Row(children: [
-                    const Icon(Icons.qr_code_2),
+                    const AppIcon(Icons.qr_code_2),
                     const SizedBox(width: 8),
                     Expanded(
                       child: Text(
@@ -138,7 +139,7 @@ class _QrOrdersScreenState extends State<QrOrdersScreen>
                     Expanded(
                       child: OutlinedButton.icon(
                         onPressed: busy ? null : () => _act(o, false),
-                        icon: const Icon(Icons.close),
+                        icon: const AppIcon(Icons.close),
                         label: const Text('Reject'),
                         style: OutlinedButton.styleFrom(
                             foregroundColor: Colors.red),
@@ -154,7 +155,7 @@ class _QrOrdersScreenState extends State<QrOrdersScreen>
                                 height: 16,
                                 child:
                                     CircularProgressIndicator(strokeWidth: 2))
-                            : const Icon(Icons.check),
+                            : const AppIcon(Icons.check),
                         label: const Text('Approve'),
                       ),
                     ),

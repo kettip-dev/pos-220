@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../widgets/app_icon.dart';
 import 'package:provider/provider.dart';
 
 import '../core/api.dart';
@@ -488,7 +489,7 @@ class _PaymentScreenState extends State<PaymentScreen> {
                   label: Padding(
                       padding: const EdgeInsets.symmetric(vertical: 6),
                       child: Text(t.title)),
-                  avatar: Icon(
+                  avatar: AppIcon(
                       t.isCash
                           ? Icons.payments_outlined
                           : t.isGiftCard
@@ -548,7 +549,7 @@ class _PaymentScreenState extends State<PaymentScreen> {
                       color: Colors.green.shade50,
                       borderRadius: BorderRadius.circular(12)),
                   child: Row(children: [
-                    const Icon(Icons.change_circle_outlined,
+                    const AppIcon(Icons.change_circle_outlined,
                         color: Colors.green),
                     const SizedBox(width: 8),
                     Text('Change: ${m.format(change)}',
@@ -581,7 +582,7 @@ class _PaymentScreenState extends State<PaymentScreen> {
                       onSubmitted: (_) => _checkGift(),
                       onChanged: (_) => setState(() => _gift = null),
                       decoration: const InputDecoration(
-                          prefixIcon: Icon(Icons.qr_code_scanner),
+                          prefixIcon: AppIcon(Icons.qr_code_scanner),
                           labelText: 'Gift card number',
                           border: OutlineInputBorder()),
                     ),
@@ -640,7 +641,7 @@ class _PaymentScreenState extends State<PaymentScreen> {
         padding: const EdgeInsets.fromLTRB(16, 8, 8, 8),
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           Row(children: [
-            Icon(_customer == null ? Icons.person_outline : Icons.person,
+            AppIcon(_customer == null ? Icons.person_outline : Icons.person,
                 color: Theme.of(context).colorScheme.primary),
             const SizedBox(width: 8),
             Expanded(

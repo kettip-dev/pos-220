@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'app_icon.dart';
 import 'package:provider/provider.dart';
 
 import '../core/api.dart';
@@ -91,7 +92,7 @@ class _CustomerSheetState extends State<_CustomerSheet> {
                 _phone.text = _q.text;
               }
             }),
-            icon: Icon(_adding ? Icons.search : Icons.person_add_alt),
+            icon: AppIcon(_adding ? Icons.search : Icons.person_add_alt),
             label: Text(_adding ? 'Search' : 'New'),
           ),
         ),
@@ -128,7 +129,7 @@ class _CustomerSheetState extends State<_CustomerSheet> {
               onChanged: _search,
               decoration: const InputDecoration(
                   hintText: 'Phone or name',
-                  prefixIcon: Icon(Icons.search),
+                  prefixIcon: AppIcon(Icons.search),
                   border: OutlineInputBorder()),
             ),
           ),

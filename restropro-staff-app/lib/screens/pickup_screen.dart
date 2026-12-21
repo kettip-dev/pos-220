@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../widgets/app_icon.dart';
 import 'package:provider/provider.dart';
 
 import '../core/api.dart';
@@ -96,7 +97,7 @@ class _PickupScreenState extends State<PickupScreen>
                                       onPressed: () => _run(
                                           () => api.serveItem(l.id),
                                           '${l.title} served'),
-                                      icon: const Icon(Icons.check),
+                                      icon: const AppIcon(Icons.check),
                                     )
                                   : Pill(l.statusLabel,
                                       color: itemStatusColor(l.status)),

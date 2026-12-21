@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../widgets/app_icon.dart';
 import 'package:provider/provider.dart';
 
 import '../state/pos_data.dart';
@@ -65,34 +66,34 @@ class _HomeShellState extends State<HomeShell> {
     final destinations = _cashier
         ? const [
             NavigationDestination(
-                icon: Icon(Icons.add_shopping_cart_outlined),
-                selectedIcon: Icon(Icons.add_shopping_cart),
+                icon: AppIcon(Icons.add_shopping_cart_outlined),
+                selectedIcon: AppIcon(Icons.add_shopping_cart),
                 label: 'New sale'),
             NavigationDestination(
-                icon: Icon(Icons.table_restaurant_outlined),
-                selectedIcon: Icon(Icons.table_restaurant),
+                icon: AppIcon(Icons.table_restaurant_outlined),
+                selectedIcon: AppIcon(Icons.table_restaurant),
                 label: 'Tables'),
             NavigationDestination(
-                icon: Icon(Icons.receipt_long_outlined),
-                selectedIcon: Icon(Icons.receipt_long),
+                icon: AppIcon(Icons.receipt_long_outlined),
+                selectedIcon: AppIcon(Icons.receipt_long),
                 label: 'Orders'),
             NavigationDestination(
-                icon: Icon(Icons.more_horiz),
-                selectedIcon: Icon(Icons.more_horiz),
+                icon: AppIcon(Icons.more_horiz),
+                selectedIcon: AppIcon(Icons.more_horiz),
                 label: 'More'),
           ]
         : const [
             NavigationDestination(
-                icon: Icon(Icons.table_restaurant_outlined),
-                selectedIcon: Icon(Icons.table_restaurant),
+                icon: AppIcon(Icons.table_restaurant_outlined),
+                selectedIcon: AppIcon(Icons.table_restaurant),
                 label: 'Tables'),
             NavigationDestination(
-                icon: Icon(Icons.room_service_outlined),
-                selectedIcon: Icon(Icons.room_service),
+                icon: AppIcon(Icons.room_service_outlined),
+                selectedIcon: AppIcon(Icons.room_service),
                 label: 'Pickup'),
             NavigationDestination(
-                icon: Icon(Icons.notifications_none),
-                selectedIcon: Icon(Icons.notifications),
+                icon: AppIcon(Icons.notifications_none),
+                selectedIcon: AppIcon(Icons.notifications),
                 label: 'Requests'),
           ];
 
@@ -134,19 +135,19 @@ class _HomeShellState extends State<HomeShell> {
         const PopupMenuItem(
             value: 'refresh',
             child: ListTile(
-                leading: Icon(Icons.refresh), title: Text('Refresh menu'))),
+                leading: AppIcon(Icons.refresh), title: Text('Refresh menu'))),
         if (both)
           PopupMenuItem(
             value: 'switch',
             child: ListTile(
-              leading: const Icon(Icons.swap_horiz),
+              leading: const AppIcon(Icons.swap_horiz),
               title: Text(_cashier ? 'Switch to waiter' : 'Switch to cashier'),
             ),
           ),
         const PopupMenuItem(
             value: 'signout',
-            child:
-                ListTile(leading: Icon(Icons.logout), title: Text('Sign out'))),
+            child: ListTile(
+                leading: AppIcon(Icons.logout), title: Text('Sign out'))),
       ],
     );
   }

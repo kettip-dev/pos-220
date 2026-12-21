@@ -1,5 +1,6 @@
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
+import '../widgets/app_icon.dart';
 import 'package:provider/provider.dart';
 
 import '../models/cart.dart';
@@ -143,7 +144,7 @@ class _ItemOptionsSheetState extends State<ItemOptionsSheet> {
                       width: _variant?.id == v.id ? 2 : 1),
                 ),
                 child: Row(children: [
-                  Icon(
+                  AppIcon(
                       _variant?.id == v.id
                           ? Icons.radio_button_checked
                           : Icons.radio_button_off,
@@ -186,7 +187,7 @@ class _ItemOptionsSheetState extends State<ItemOptionsSheet> {
             label: Text(p),
             selected: _presets.contains(p),
             showCheckmark: false,
-            avatar: Icon(
+            avatar: AppIcon(
                 _presets.contains(p) ? Icons.check_circle : Icons.add_circle,
                 size: 18,
                 color: _presets.contains(p) ? green : const Color(0xFFCBD5E1)),
@@ -203,7 +204,7 @@ class _ItemOptionsSheetState extends State<ItemOptionsSheet> {
         controller: _notes,
         decoration: InputDecoration(
           hintText: 'Other instructions for the kitchen…',
-          prefixIcon: const Icon(Icons.edit_note),
+          prefixIcon: const AppIcon(Icons.edit_note),
           border: OutlineInputBorder(borderRadius: BorderRadius.circular(14)),
         ),
       ),
@@ -253,7 +254,7 @@ class _ItemOptionsSheetState extends State<ItemOptionsSheet> {
                                           fontWeight: FontWeight.w600,
                                           height: 1.2)),
                                 ),
-                                Icon(
+                                AppIcon(
                                     on
                                         ? Icons.check_box
                                         : Icons.check_box_outline_blank,
@@ -295,12 +296,12 @@ class _ItemOptionsSheetState extends State<ItemOptionsSheet> {
             height: 60,
             color: const Color(0xFFF1F5F9),
             child: img == null
-                ? const Icon(Icons.local_cafe, color: Color(0xFF94A3B8))
+                ? const AppIcon(Icons.local_cafe, color: Color(0xFF94A3B8))
                 : CachedNetworkImage(
                     imageUrl: img,
                     fit: BoxFit.cover,
-                    errorWidget: (_, __, ___) =>
-                        const Icon(Icons.local_cafe, color: Color(0xFF94A3B8))),
+                    errorWidget: (_, __, ___) => const AppIcon(Icons.local_cafe,
+                        color: Color(0xFF94A3B8))),
           ),
         ),
         const SizedBox(width: 14),
@@ -331,7 +332,7 @@ class _ItemOptionsSheetState extends State<ItemOptionsSheet> {
         ),
         IconButton.filledTonal(
             onPressed: () => Navigator.pop(context),
-            icon: const Icon(Icons.close)),
+            icon: const AppIcon(Icons.close)),
       ]),
     );
 
@@ -349,7 +350,7 @@ class _ItemOptionsSheetState extends State<ItemOptionsSheet> {
             child: Row(children: [
               IconButton(
                   onPressed: _qty > 1 ? () => setState(() => _qty--) : null,
-                  icon: const Icon(Icons.remove_circle)),
+                  icon: const AppIcon(Icons.remove_circle)),
               SizedBox(
                   width: 32,
                   child: Text('$_qty',
@@ -358,7 +359,7 @@ class _ItemOptionsSheetState extends State<ItemOptionsSheet> {
                           fontSize: 18, fontWeight: FontWeight.w800))),
               IconButton(
                   onPressed: () => setState(() => _qty++),
-                  icon: const Icon(Icons.add_circle)),
+                  icon: const AppIcon(Icons.add_circle)),
             ]),
           ),
           const SizedBox(width: 14),
@@ -372,7 +373,7 @@ class _ItemOptionsSheetState extends State<ItemOptionsSheet> {
                         borderRadius: BorderRadius.circular(16))),
                 onPressed: () => Navigator.pop(context, _line),
                 child: Row(children: [
-                  const Icon(Icons.add_circle),
+                  const AppIcon(Icons.add_circle),
                   const SizedBox(width: 10),
                   const Text('Add to Order',
                       style:

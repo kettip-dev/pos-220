@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import '../widgets/app_icon.dart';
 import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
 
@@ -71,7 +72,7 @@ class _InvoicesScreenState extends State<InvoicesScreen> {
             },
             decoration: const InputDecoration(
                 hintText: 'Search invoice #, token or customer',
-                prefixIcon: Icon(Icons.search),
+                prefixIcon: AppIcon(Icons.search),
                 isDense: true,
                 border: OutlineInputBorder()),
           ),
@@ -371,7 +372,7 @@ class _InvoiceDetailScreenState extends State<InvoiceDetailScreen> {
                 Card(
                   color: Colors.red.shade50,
                   child: ListTile(
-                    leading: const Icon(Icons.block, color: Colors.red),
+                    leading: const AppIcon(Icons.block, color: Colors.red),
                     title: const Text('Voided'),
                     subtitle: Text([d['voidedBy'], d['voidReason']]
                         .whereType<Object>()
@@ -416,7 +417,7 @@ class _InvoiceDetailScreenState extends State<InvoiceDetailScreen> {
                           style: OutlinedButton.styleFrom(
                               minimumSize: const Size(0, 52)),
                           onPressed: _busy ? null : _reprint,
-                          icon: const Icon(Icons.print_outlined),
+                          icon: const AppIcon(Icons.print_outlined),
                           label: const Text('Reprint'))),
                   const SizedBox(width: 8),
                   Expanded(
@@ -424,7 +425,7 @@ class _InvoiceDetailScreenState extends State<InvoiceDetailScreen> {
                           style: OutlinedButton.styleFrom(
                               minimumSize: const Size(0, 52)),
                           onPressed: _refund,
-                          icon: const Icon(Icons.undo),
+                          icon: const AppIcon(Icons.undo),
                           label: const Text('Refund'))),
                   const SizedBox(width: 8),
                   Expanded(
@@ -432,7 +433,7 @@ class _InvoiceDetailScreenState extends State<InvoiceDetailScreen> {
                       style: FilledButton.styleFrom(
                           backgroundColor: Colors.red.shade700),
                       onPressed: _void,
-                      icon: const Icon(Icons.block),
+                      icon: const AppIcon(Icons.block),
                       label: const Text('Void'),
                     ),
                   ),

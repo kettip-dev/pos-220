@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../widgets/app_icon.dart';
 
 import 'open_orders_screen.dart';
 import 'qr_orders_screen.dart';
@@ -21,11 +22,11 @@ class _OrdersTabState extends State<OrdersTab> {
           segments: const [
             ButtonSegment(
                 value: 0,
-                icon: Icon(Icons.receipt_long),
+                icon: AppIcon(Icons.receipt_long),
                 label: Text('Open orders')),
             ButtonSegment(
                 value: 1,
-                icon: Icon(Icons.qr_code_2),
+                icon: AppIcon(Icons.qr_code_2),
                 label: Text('QR orders')),
           ],
           selected: {_seg},

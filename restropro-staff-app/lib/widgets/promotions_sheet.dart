@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'app_icon.dart';
 import 'package:provider/provider.dart';
 
 import '../core/api.dart';
@@ -98,7 +99,7 @@ class _PromotionsSheetState extends State<_PromotionsSheet> {
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 Row(children: [
-                  const Icon(Icons.local_offer, color: Color(0xFFDB2777)),
+                  const AppIcon(Icons.local_offer, color: Color(0xFFDB2777)),
                   const SizedBox(width: 8),
                   const Text('Promotions & Coupons',
                       style:
@@ -118,7 +119,7 @@ class _PromotionsSheetState extends State<_PromotionsSheet> {
                       textCapitalization: TextCapitalization.characters,
                       onSubmitted: (_) => _apply(),
                       decoration: InputDecoration(
-                        prefixIcon: const Icon(Icons.confirmation_number),
+                        prefixIcon: const AppIcon(Icons.confirmation_number),
                         hintText: 'Voucher / coupon code',
                         border: const OutlineInputBorder(),
                         suffixIcon: cart.couponCode.isEmpty
@@ -126,7 +127,7 @@ class _PromotionsSheetState extends State<_PromotionsSheet> {
                             : IconButton(
                                 tooltip: 'Remove code',
                                 onPressed: _removeCode,
-                                icon: const Icon(Icons.close)),
+                                icon: const AppIcon(Icons.close)),
                       ),
                     ),
                   ),
@@ -150,7 +151,7 @@ class _PromotionsSheetState extends State<_PromotionsSheet> {
                           borderRadius: BorderRadius.circular(12),
                           border: Border.all(color: const Color(0xFF86EFAC))),
                       child: Row(children: [
-                        const Icon(Icons.check_circle,
+                        const AppIcon(Icons.check_circle,
                             color: Color(0xFF16A34A)),
                         const SizedBox(width: 10),
                         Expanded(
@@ -188,7 +189,7 @@ class _PromotionsSheetState extends State<_PromotionsSheet> {
                     for (final p in cart.eligiblePromotions)
                       ListTile(
                         contentPadding: EdgeInsets.zero,
-                        leading: Icon(
+                        leading: AppIcon(
                             appliedIds.contains(toInt(p['id']))
                                 ? Icons.check_circle
                                 : Icons.local_offer_outlined,

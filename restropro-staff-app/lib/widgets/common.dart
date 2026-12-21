@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'app_icon.dart';
 
 void showMessage(BuildContext context, String message, {bool error = false}) {
   final messenger = ScaffoldMessenger.maybeOf(context);
@@ -21,7 +22,7 @@ class ErrorView extends StatelessWidget {
       child: Padding(
         padding: const EdgeInsets.all(24),
         child: Column(mainAxisSize: MainAxisSize.min, children: [
-          Icon(Icons.cloud_off, size: 48, color: Colors.grey.shade500),
+          AppIcon(Icons.cloud_off, size: 48, color: Colors.grey.shade500),
           const SizedBox(height: 12),
           Text(message, textAlign: TextAlign.center),
           const SizedBox(height: 16),
@@ -42,7 +43,7 @@ class EmptyView extends StatelessWidget {
   Widget build(BuildContext context) {
     return ListView(children: [
       const SizedBox(height: 120),
-      Icon(icon, size: 56, color: Colors.grey.shade400),
+      AppIcon(icon, size: 56, color: Colors.grey.shade400),
       const SizedBox(height: 12),
       Text(text,
           textAlign: TextAlign.center,
@@ -97,8 +98,8 @@ class QtyStepper extends StatelessWidget {
       IconButton.filledTonal(
         constraints: const BoxConstraints(minWidth: 42, minHeight: 42),
         onPressed: !canRemove && value <= 1 ? null : () => onChanged(value - 1),
-        icon:
-            Icon(value <= 1 && canRemove ? Icons.delete_outline : Icons.remove),
+        icon: AppIcon(
+            value <= 1 && canRemove ? Icons.delete_outline : Icons.remove),
       ),
       SizedBox(
         width: 36,
@@ -109,7 +110,7 @@ class QtyStepper extends StatelessWidget {
       IconButton.filledTonal(
         constraints: const BoxConstraints(minWidth: 42, minHeight: 42),
         onPressed: () => onChanged(value + 1),
-        icon: const Icon(Icons.add),
+        icon: const AppIcon(Icons.add),
       ),
     ]);
   }

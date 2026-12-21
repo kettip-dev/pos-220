@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'app_icon.dart';
 import 'package:provider/provider.dart';
 
 import '../core/api.dart';
@@ -105,7 +106,7 @@ class _RoomPickerState extends State<_RoomPicker> {
           20, 0, 20, 16 + MediaQuery.viewInsetsOf(context).bottom),
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         Row(children: [
-          const Icon(Icons.bed, color: _violet),
+          const AppIcon(Icons.bed, color: _violet),
           const SizedBox(width: 8),
           const Expanded(
             child: Text('Room Service · pick the room',
@@ -114,7 +115,7 @@ class _RoomPickerState extends State<_RoomPicker> {
           IconButton(
               tooltip: 'Refresh',
               onPressed: _loading ? null : _load,
-              icon: const Icon(Icons.refresh)),
+              icon: const AppIcon(Icons.refresh)),
         ]),
         const SizedBox(height: 8),
         TextField(
@@ -124,7 +125,7 @@ class _RoomPickerState extends State<_RoomPicker> {
           }),
           onSubmitted: (_) => exact ? null : _checkTyped(),
           decoration: InputDecoration(
-            prefixIcon: const Icon(Icons.search),
+            prefixIcon: const AppIcon(Icons.search),
             hintText: 'Room number or guest name',
             border: const OutlineInputBorder(),
             suffixIcon: q.isNotEmpty && !exact
@@ -194,13 +195,13 @@ class _RoomPickerState extends State<_RoomPicker> {
                                         if (!r.canPostCharges)
                                           const Tooltip(
                                             message: 'Cannot charge to room',
-                                            child: Icon(
+                                            child: AppIcon(
                                                 Icons.warning_amber_rounded,
                                                 size: 18,
                                                 color: Color(0xFFD97706)),
                                           ),
                                         if (sel)
-                                          const Icon(Icons.check_circle,
+                                          const AppIcon(Icons.check_circle,
                                               color: _violet, size: 20),
                                       ]),
                                       Text(r.guestName ?? 'Guest',
@@ -222,16 +223,16 @@ class _RoomPickerState extends State<_RoomPicker> {
         ),
         const SizedBox(height: 10),
         Row(children: [
-          const Icon(Icons.people_alt_outlined, color: Color(0xFF64748B)),
+          const AppIcon(Icons.people_alt_outlined, color: Color(0xFF64748B)),
           IconButton(
               onPressed: _guests <= 1 ? null : () => setState(() => _guests--),
-              icon: const Icon(Icons.remove_circle_outline)),
+              icon: const AppIcon(Icons.remove_circle_outline)),
           Text('$_guests',
               style:
                   const TextStyle(fontSize: 16, fontWeight: FontWeight.w800)),
           IconButton(
               onPressed: () => setState(() => _guests++),
-              icon: const Icon(Icons.add_circle_outline)),
+              icon: const AppIcon(Icons.add_circle_outline)),
           const SizedBox(width: 8),
           Expanded(
             child: TextField(
@@ -254,7 +255,7 @@ class _RoomPickerState extends State<_RoomPicker> {
                   _picked!
                     ..guestCount = _guests
                     ..note = _note.text.trim()),
-          icon: const Icon(Icons.bed),
+          icon: const AppIcon(Icons.bed),
           label: Text(_picked == null
               ? 'Pick a room'
               : 'Deliver to room ${_picked!.roomNumber}'),

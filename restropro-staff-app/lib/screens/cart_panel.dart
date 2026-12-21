@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../widgets/app_icon.dart';
 import 'package:provider/provider.dart';
 
 import '../core/api.dart';
@@ -310,14 +311,14 @@ class _CartPanelState extends State<CartPanel> {
             ),
             if (cart.dining == DiningType.dinein)
               ListTile(
-                leading: const Icon(Icons.table_restaurant_outlined),
+                leading: const AppIcon(Icons.table_restaurant_outlined),
                 title: Text(cart.table?.title ?? 'No table selected'),
                 trailing: TextButton(
                     onPressed: _pickTable,
                     child: Text(cart.table == null ? 'Pick' : 'Change')),
               ),
             ListTile(
-              leading: Icon(
+              leading: AppIcon(
                   cart.customer == null ? Icons.person_add_alt : Icons.person),
               title: Text(cart.customer == null
                   ? 'Walk-in guest'
@@ -337,7 +338,7 @@ class _CartPanelState extends State<CartPanel> {
                       onPressed: _attachCustomer, child: const Text('Add'))
                   : IconButton(
                       onPressed: () => cart.setCustomer(null),
-                      icon: const Icon(Icons.close)),
+                      icon: const AppIcon(Icons.close)),
             ),
           ],
           Container(
@@ -346,7 +347,7 @@ class _CartPanelState extends State<CartPanel> {
                 color: Color(0xFFF4F5F8),
                 border: Border(bottom: BorderSide(color: Color(0xFFE3E5E8)))),
             child: Row(children: [
-              const Icon(Icons.receipt_long,
+              const AppIcon(Icons.receipt_long,
                   size: 20, color: Color(0xFF0D9488)),
               const SizedBox(width: 8),
               const Text('ORDER TICKET',
@@ -367,7 +368,7 @@ class _CartPanelState extends State<CartPanel> {
               IconButton(
                 tooltip: 'Clear ticket',
                 onPressed: cart.isEmpty ? null : () => _confirmClear(),
-                icon: const Icon(Icons.delete_outline, color: Colors.red),
+                icon: const AppIcon(Icons.delete_outline, color: Colors.red),
               ),
             ]),
           ),
@@ -409,7 +410,7 @@ class _CartPanelState extends State<CartPanel> {
                       CircleAvatar(
                           radius: 30,
                           backgroundColor: Color(0xFFF4F5F8),
-                          child: Icon(Icons.shopping_cart_outlined,
+                          child: AppIcon(Icons.shopping_cart_outlined,
                               color: Color(0xFF94A3B8))),
                       SizedBox(height: 10),
                       Text('Ticket is empty',
@@ -492,7 +493,7 @@ class _CartPanelState extends State<CartPanel> {
                   child: Padding(
                     padding: const EdgeInsets.symmetric(vertical: 2),
                     child: Row(children: [
-                      const Icon(Icons.local_offer_outlined,
+                      const AppIcon(Icons.local_offer_outlined,
                           size: 14, color: Color(0xFFDB2777)),
                       const SizedBox(width: 4),
                       Flexible(
@@ -553,7 +554,7 @@ class _CartPanelState extends State<CartPanel> {
                           shape: RoundedRectangleBorder(
                               borderRadius: BorderRadius.circular(10))),
                       onPressed: cart.isEmpty || _busy ? null : _hold,
-                      icon: const Icon(Icons.save_outlined, size: 18),
+                      icon: const AppIcon(Icons.save_outlined, size: 18),
                       label: const Text('Draft'),
                     ),
                   ),
@@ -589,7 +590,7 @@ class _CartPanelState extends State<CartPanel> {
                               shape: RoundedRectangleBorder(
                                   borderRadius: BorderRadius.circular(10))),
                           onPressed: cart.isEmpty || _busy ? null : _payNow,
-                          icon: const Icon(Icons.payments_outlined),
+                          icon: const AppIcon(Icons.payments_outlined),
                           label: const Text('Pay',
                               style: TextStyle(fontWeight: FontWeight.w800)),
                         ),
@@ -633,7 +634,7 @@ class _CartPanelState extends State<CartPanel> {
           width: 18,
           height: 18,
           child: CircularProgressIndicator(strokeWidth: 2))
-      : const Icon(Icons.soup_kitchen_outlined);
+      : const AppIcon(Icons.soup_kitchen_outlined);
 
   Widget _row(String label, String value,
       {bool big = false, bool accent = false}) {
@@ -716,7 +717,7 @@ class _TicketLine extends StatelessWidget {
                   child: Column(
                       mainAxisAlignment: MainAxisAlignment.center,
                       children: [
-                        Icon(icon, size: 20, color: color),
+                        AppIcon(icon, size: 20, color: color),
                         const SizedBox(height: 2),
                         Text(label,
                             maxLines: 1,

@@ -1,6 +1,7 @@
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
+import 'app_icon.dart';
 import 'package:provider/provider.dart';
 
 import '../models/live_table.dart';
@@ -61,7 +62,7 @@ class TableCard extends StatelessWidget {
             decoration: BoxDecoration(
                 color: _slate100, borderRadius: BorderRadius.circular(8)),
             child: Row(mainAxisSize: MainAxisSize.min, children: [
-              const Icon(Icons.schedule, size: 13, color: _slate500),
+              const AppIcon(Icons.schedule, size: 13, color: _slate500),
               const SizedBox(width: 3),
               Text(table.elapsed!,
                   style: const TextStyle(
@@ -168,7 +169,7 @@ class TableCard extends StatelessWidget {
                       _badge('QR ${table.pendingQr}', Colors.amber.shade700),
                     ],
                     const Spacer(),
-                    const Icon(Icons.chair_outlined,
+                    const AppIcon(Icons.chair_outlined,
                         size: 15, color: _slate400),
                     const SizedBox(width: 3),
                     Text('${table.seats ?? 2} Seats',
@@ -257,7 +258,7 @@ class TableCard extends StatelessWidget {
                               child: InkWell(
                                 borderRadius: BorderRadius.circular(12),
                                 onTap: onMore,
-                                child: const Icon(Icons.more_horiz,
+                                child: const AppIcon(Icons.more_horiz,
                                     color: _slate500),
                               ),
                             ),
@@ -322,7 +323,7 @@ class _ActionButton extends StatelessWidget {
         onTap: onTap,
         child: Center(
           child: Row(mainAxisSize: MainAxisSize.min, children: [
-            Icon(icon, size: 18, color: fg),
+            AppIcon(icon, size: 18, color: fg),
             const SizedBox(width: 6),
             Text(label,
                 style: TextStyle(
@@ -540,7 +541,7 @@ class FloorTableNode extends StatelessWidget {
                     if (table.isLinked)
                       const Padding(
                         padding: EdgeInsets.only(right: 3),
-                        child: Icon(Icons.link,
+                        child: AppIcon(Icons.link,
                             size: 11, color: Color(0xFF0EA5E9)),
                       ),
                     if (busy)
@@ -577,7 +578,7 @@ class FloorTableNode extends StatelessWidget {
                     border: Border.all(color: st.color.withValues(alpha: 0.35)),
                   ),
                   child: Row(mainAxisSize: MainAxisSize.min, children: [
-                    Icon(Icons.schedule, size: 11, color: st.color),
+                    AppIcon(Icons.schedule, size: 11, color: st.color),
                     const SizedBox(width: 3),
                     Text(table.elapsed!,
                         style: TextStyle(

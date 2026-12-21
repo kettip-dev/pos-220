@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../widgets/app_icon.dart';
 import 'package:provider/provider.dart';
 
 import '../core/api.dart';
@@ -24,42 +25,42 @@ class MoreScreen extends StatelessWidget {
       padding: EdgeInsets.only(bottom: MediaQuery.paddingOf(context).bottom),
       children: [
         ListTile(
-          leading: const Icon(Icons.point_of_sale),
+          leading: const AppIcon(Icons.point_of_sale),
           title: const Text('Register'),
           subtitle: const Text('Open, cash in / out, close and count'),
-          trailing: const Icon(Icons.chevron_right),
+          trailing: const AppIcon(Icons.chevron_right),
           onTap: () => open(const RegisterScreen()),
         ),
         ListTile(
-          leading: const Icon(Icons.receipt),
+          leading: const AppIcon(Icons.receipt),
           title: const Text('Invoices'),
           subtitle: const Text('Reprint, refund or void past sales'),
-          trailing: const Icon(Icons.chevron_right),
+          trailing: const AppIcon(Icons.chevron_right),
           onTap: () => open(const InvoicesScreen()),
         ),
         ListTile(
-          leading: const Icon(Icons.block),
+          leading: const AppIcon(Icons.block),
           title: const Text('Sold-out board'),
           subtitle: const Text('Mark items sold out (86) or available'),
-          trailing: const Icon(Icons.chevron_right),
+          trailing: const AppIcon(Icons.chevron_right),
           onTap: () => open(const SoldOutScreen()),
         ),
         ListTile(
-          leading: const Icon(Icons.dashboard_customize_outlined),
+          leading: const AppIcon(Icons.dashboard_customize_outlined),
           title: const Text('POS Layout'),
           subtitle: const Text('Tile size, photos, price, ticket side'),
-          trailing: const Icon(Icons.chevron_right),
+          trailing: const AppIcon(Icons.chevron_right),
           onTap: () => open(const PosLayoutScreen()),
         ),
         const Divider(),
         if (session.canCashier && session.canWaiter)
           ListTile(
-            leading: const Icon(Icons.swap_horiz),
+            leading: const AppIcon(Icons.swap_horiz),
             title: const Text('Switch to waiter'),
             onTap: () => session.chooseMode(null),
           ),
         ListTile(
-          leading: const Icon(Icons.logout),
+          leading: const AppIcon(Icons.logout),
           title: const Text('Sign out'),
           onTap: session.signOut,
         ),
@@ -109,7 +110,7 @@ class _SoldOutScreenState extends State<SoldOutScreen> {
           padding: const EdgeInsets.fromLTRB(12, 8, 12, 0),
           child: TextField(
             decoration: const InputDecoration(
-                prefixIcon: Icon(Icons.search), hintText: 'Search items'),
+                prefixIcon: AppIcon(Icons.search), hintText: 'Search items'),
             onChanged: (v) => setState(() => _q = v),
           ),
         ),

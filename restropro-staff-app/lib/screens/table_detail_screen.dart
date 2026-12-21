@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../widgets/app_icon.dart';
 import 'package:provider/provider.dart';
 
 import '../core/api.dart';
@@ -164,7 +165,7 @@ class _TableDetailScreenState extends State<TableDetailScreen>
                   style: TextStyle(fontWeight: FontWeight.w800))),
           for (final o in open)
             ListTile(
-              leading: const Icon(Icons.receipt_outlined),
+              leading: const AppIcon(Icons.receipt_outlined),
               title: Text('Token #${o.tokenNo}'),
               subtitle: Text(
                   '${o.items.where((l) => l.status != 'cancelled').length} items'),
@@ -339,37 +340,37 @@ class _TableDetailScreenState extends State<TableDetailScreen>
                   const PopupMenuItem(
                       value: 'move',
                       child: ListTile(
-                          leading: Icon(Icons.open_with),
+                          leading: AppIcon(Icons.open_with),
                           title: Text('Move table'))),
                 if (!t.isLinked)
                   const PopupMenuItem(
                       value: 'merge',
                       child: ListTile(
-                          leading: Icon(Icons.merge_type),
+                          leading: AppIcon(Icons.merge_type),
                           title: Text('Merge table'))),
                 if (t.isLinked)
                   const PopupMenuItem(
                       value: 'unlink',
                       child: ListTile(
-                          leading: Icon(Icons.link_off),
+                          leading: AppIcon(Icons.link_off),
                           title: Text('Unlink tables'))),
                 if (hasOrders)
                   const PopupMenuItem(
                       value: 'items',
                       child: ListTile(
-                          leading: Icon(Icons.swap_horiz),
+                          leading: AppIcon(Icons.swap_horiz),
                           title: Text('Move items'))),
                 if (hasOrders)
                   const PopupMenuItem(
                       value: 'split',
                       child: ListTile(
-                          leading: Icon(Icons.call_split),
+                          leading: AppIcon(Icons.call_split),
                           title: Text('Split check'))),
                 if (hasOrders)
                   const PopupMenuItem(
                       value: 'bill',
                       child: ListTile(
-                          leading: Icon(Icons.print_outlined),
+                          leading: AppIcon(Icons.print_outlined),
                           title: Text('Print bill'))),
               ],
             ),
@@ -391,7 +392,7 @@ class _TableDetailScreenState extends State<TableDetailScreen>
                             child: ListTile(
                               leading: CircleAvatar(
                                   backgroundColor: t.status.color,
-                                  child: const Icon(Icons.table_restaurant,
+                                  child: const AppIcon(Icons.table_restaurant,
                                       color: Colors.white)),
                               title: Text(t.status.label,
                                   style: TextStyle(
@@ -455,7 +456,7 @@ class _TableDetailScreenState extends State<TableDetailScreen>
                                                     'Order cancelled');
                                               }
                                             },
-                                            icon: const Icon(Icons.close),
+                                            icon: const AppIcon(Icons.close),
                                           ),
                                       ]),
                                       for (final l in o.items)
@@ -497,12 +498,12 @@ class _TableDetailScreenState extends State<TableDetailScreen>
                       style: OutlinedButton.styleFrom(
                           minimumSize: const Size(0, 52)),
                       onPressed: session.canTakeOrders ? _addItems : null,
-                      icon: const Icon(Icons.add),
+                      icon: const AppIcon(Icons.add),
                       label: const Text('Add items'),
                     )
                   : FilledButton.icon(
                       onPressed: session.canTakeOrders ? _addItems : null,
-                      icon: const Icon(Icons.add),
+                      icon: const AppIcon(Icons.add),
                       label: Text(hasOrders ? 'Add items' : 'New order'),
                     ),
             ),
@@ -511,7 +512,7 @@ class _TableDetailScreenState extends State<TableDetailScreen>
               Expanded(
                 child: FilledButton.icon(
                   onPressed: () => _pay(g),
-                  icon: const Icon(Icons.payments_outlined),
+                  icon: const AppIcon(Icons.payments_outlined),
                   label: const Text('Pay / Settle'),
                 ),
               ),
