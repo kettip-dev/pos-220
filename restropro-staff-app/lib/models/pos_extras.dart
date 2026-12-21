@@ -164,3 +164,30 @@ class RegisterStatus {
   final List<Map<String, dynamic>> openSessions;
   final bool canManage;
 }
+
+/// A checked-in hotel room for a Room Service order (GET /pms/checked-in-rooms).
+class RoomInfo {
+  RoomInfo(
+      {required this.reservationId,
+      required this.roomNumber,
+      this.guestName,
+      this.roomType,
+      this.canPostCharges = true,
+      this.note = '',
+      this.guestCount = 1});
+  final dynamic reservationId;
+  final String roomNumber;
+  final String? guestName;
+  final String? roomType;
+  final bool canPostCharges;
+  String note;
+  int guestCount;
+
+  factory RoomInfo.fromJson(Map<String, dynamic> j) => RoomInfo(
+        reservationId: j['reservation_id'],
+        roomNumber: (j['room_number'] ?? '').toString(),
+        guestName: j['guest_display_name']?.toString(),
+        roomType: j['room_type_name']?.toString(),
+        canPostCharges: j['can_post_charges'] != false,
+      );
+}

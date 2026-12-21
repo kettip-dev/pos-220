@@ -118,6 +118,20 @@ class _OpenOrdersScreenState extends State<OpenOrdersScreen>
     }
   }
 
+  Future<void> _fire(int orderId, int course) async {
+    try {
+      final n =
+          await context.read<StaffApi>().fireCourse(orderId, course: course);
+      if (mounted) {
+        showMessage(context,
+            n > 0 ? 'Course $course sent to the kitchen' : 'Nothing on hold');
+      }
+      refresh(silent: true);
+    } on ApiException catch (e) {
+      if (mounted) showMessage(context, e.message, error: true);
+    }
+  }
+
   Future<void> _advance(OrderLine l) async {
     final next = switch (l.status) {
       'created' => 'preparing',
@@ -313,6 +327,7 @@ class _OpenOrdersScreenState extends State<OpenOrdersScreen>
                   onAdvance: _advance,
                   onPay: () => _pay(shown[i]),
                   onComplete: () => _complete(shown[i]),
+                  onFire: _fire,
                   onPrint: () => printBill(
                       context,
                       shown[i].isUnpaid
@@ -457,7 +472,9 @@ class _OrderCard extends StatelessWidget {
     required this.onPay,
     required this.onComplete,
     required this.onPrint,
+    required this.onFire,
   });
+  final void Function(int orderId, int course) onFire;
   final OrderGroup group;
   final Money money;
   final Set<int> busyItems;
@@ -521,7 +538,9 @@ class _OrderCard extends StatelessWidget {
                                 ? g.label
                                 : (type == 'delivery'
                                     ? 'Delivery'
-                                    : 'Take Away'),
+                                    : type == 'roomservice'
+                                        ? 'Room Service'
+                                        : 'Take Away'),
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
                             style: const TextStyle(
@@ -598,6 +617,38 @@ class _OrderCard extends StatelessWidget {
                         color: _slate500)),
               ]),
             ),
+            for (final h in {
+              for (final o in g.orders)
+                for (final l in o.items.where((l) => l.held))
+                  (o.id, l.course ?? 2)
+            })
+              Container(
+                margin: const EdgeInsets.fromLTRB(12, 4, 12, 4),
+                padding: const EdgeInsets.fromLTRB(10, 4, 4, 4),
+                decoration: BoxDecoration(
+                    color: const Color(0xFFFFFBEB),
+                    borderRadius: BorderRadius.circular(10),
+                    border: Border.all(color: const Color(0xFFFCD34D))),
+                child: Row(children: [
+                  const Icon(Icons.pause_circle_outline,
+                      size: 18, color: Color(0xFFB45309)),
+                  const SizedBox(width: 6),
+                  Expanded(
+                    child: Text('Course ${h.$2} on hold',
+                        style: const TextStyle(
+                            fontWeight: FontWeight.w800,
+                            color: Color(0xFF92400E))),
+                  ),
+                  FilledButton.icon(
+                    style: FilledButton.styleFrom(
+                        backgroundColor: const Color(0xFFEA580C),
+                        visualDensity: VisualDensity.compact),
+                    onPressed: () => onFire(h.$1, h.$2),
+                    icon: const Icon(Icons.local_fire_department, size: 18),
+                    label: Text('Fire C${h.$2}'),
+                  ),
+                ]),
+              ),
             Expanded(
               child: ListView(
                 padding: const EdgeInsets.fromLTRB(8, 0, 12, 8),
@@ -769,6 +820,18 @@ class _ItemRow extends StatelessWidget {
                       text: '${l.quantity}× ',
                       style: const TextStyle(fontWeight: FontWeight.w800)),
                   TextSpan(text: l.title),
+                  if (l.course != null || l.seat != null || l.held)
+                    TextSpan(
+                        text: [
+                          '',
+                          if (l.course != null) 'C${l.course}',
+                          if (l.seat != null) 'S${l.seat}',
+                          if (l.held) 'HELD',
+                        ].join(' '),
+                        style: const TextStyle(
+                            fontSize: 12,
+                            fontWeight: FontWeight.w800,
+                            color: Color(0xFFB45309))),
                   if (l.variant != null)
                     TextSpan(
                         text: ' · ${l.variant}',

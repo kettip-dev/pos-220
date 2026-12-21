@@ -36,6 +36,9 @@ class PosData extends ChangeNotifier {
   /// Hidden menu row used to sell open items (null if the server has none).
   int? openItemId;
 
+  /// Room Service shows only when the hotel PMS integration is on.
+  bool roomServiceEnabled = false;
+
   /// "Often with": item id -> items often ordered with it, best first.
   Map<int, List<int>> upsellPairs = {};
   String? _imageBase;
@@ -80,6 +83,13 @@ class PosData extends ChangeNotifier {
       paymentMode = (s['pos_payment_mode'] ?? s['posPaymentMode'] ?? 'flexible')
           .toString();
       openItemId = d['openItemId'] == null ? null : toInt(d['openItemId']);
+      try {
+        final pms = await api.get('/pms/settings');
+        final ps = pms is Map ? (pms['settings'] ?? pms) : null;
+        roomServiceEnabled = ps is Map && toInt(ps['is_enabled']) == 1;
+      } catch (_) {
+        roomServiceEnabled = false;
+      }
       try {
         final u = await api.get('/pos/upsell-pairs');
         final p = (u is Map ? u['pairs'] : null);

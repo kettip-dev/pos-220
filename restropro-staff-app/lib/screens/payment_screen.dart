@@ -84,6 +84,10 @@ class _PaymentScreenState extends State<PaymentScreen> {
     final usable = data.paymentTypes.where((p) => !p.isSpecial).toList();
     // Gift cards are offered as a tender too (room charge stays on the web).
     _type = usable.where((p) => p.isCash).firstOrNull ?? usable.firstOrNull;
+    if (widget.cart?.room?.canPostCharges == true) {
+      _type =
+          data.paymentTypes.where((p) => p.isRoomCharge).firstOrNull ?? _type;
+    }
     if (!_isNew) _loadSummary();
     _customer = widget.cart?.customer;
     _loadLoyalty();
@@ -404,8 +408,12 @@ class _PaymentScreenState extends State<PaymentScreen> {
   Widget build(BuildContext context) {
     final data = context.watch<PosData>();
     final m = data.money;
-    final types =
-        data.paymentTypes.where((p) => !p.isSpecial || p.isGiftCard).toList();
+    final types = data.paymentTypes
+        .where((p) =>
+            !p.isSpecial ||
+            p.isGiftCard ||
+            (p.isRoomCharge && widget.cart?.room?.canPostCharges == true))
+        .toList();
 
     if (!_isNew && _summary == null) {
       return Scaffold(

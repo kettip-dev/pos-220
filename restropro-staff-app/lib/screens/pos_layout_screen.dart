@@ -169,6 +169,22 @@ class PosLayoutScreen extends StatelessWidget {
               ]),
             ],
           ),
+          const SizedBox(height: 14),
+          _Section(
+            title: 'Order ticket',
+            subtitle: 'Extra tools on the ticket for full-service dining.',
+            children: [
+              _Toggle(
+                icon: Icons.layers_outlined,
+                title: 'Courses (hold & fire)',
+                subtitle:
+                    'Dine-in course bar C1-C4. Later courses wait until you fire them from Orders.',
+                value: l.useCourses,
+                onChanged: (v) => l.update(useCourses: v),
+                last: true,
+              ),
+            ],
+          ),
         ],
       ),
     );

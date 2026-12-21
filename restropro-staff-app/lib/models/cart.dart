@@ -10,7 +10,13 @@ class CartLine {
     this.notes = '',
     this.adjust,
     this.adjustedUnitPrice,
+    this.course = 1,
+    this.seat,
   }) : addons = addons ?? [];
+
+  /// Dine-in course (1-4) and seat number, as on the web ticket.
+  int course;
+  int? seat;
 
   /// Comp / discount approved by the server (POST /pos/line-adjustments/authorize):
   /// {type, approval, original_price, reason_code, discount_type, discount_value}.
@@ -34,7 +40,9 @@ class CartLine {
       variant: variant,
       addons: [...addons],
       quantity: quantity,
-      notes: notes);
+      notes: notes,
+      course: course,
+      seat: seat);
 
   double get lineTotal => unitPrice * quantity;
 
@@ -49,6 +57,8 @@ class CartLine {
       o.item.id == item.id &&
       o.variant?.id == variant?.id &&
       o.notes == notes &&
+      o.course == course &&
+      o.seat == seat &&
       (o.addons.map((a) => a.id).toList()..sort()).join(',') ==
           (addons.map((a) => a.id).toList()..sort()).join(',');
 
@@ -70,6 +80,8 @@ class CartLine {
         'addons_ids': addons.map((a) => a.id).toList(),
         'addons': addons.map((a) => a.toJson()).toList(),
         if (adjust != null) 'adjust': adjust,
+        'course': course,
+        if (seat != null) 'seat': seat,
       };
 }
 

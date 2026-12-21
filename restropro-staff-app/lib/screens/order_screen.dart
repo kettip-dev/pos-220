@@ -17,6 +17,7 @@ import '../widgets/common.dart';
 import '../widgets/customer_sheet.dart';
 import '../widgets/gift_card_sheet.dart';
 import '../widgets/open_item_sheet.dart';
+import '../widgets/room_picker_sheet.dart';
 import '../widgets/table_picker.dart';
 import 'cart_panel.dart';
 import 'item_options_sheet.dart';
@@ -407,6 +408,7 @@ class _OrderScreenState extends State<OrderScreen> {
     final layout = context.watch<PosLayout>();
     final pushed = widget.table != null;
     final cashier = context.watch<Session>().canCashier;
+    _cart.coursesOn = layout.useCourses && data.kitchenEnabled;
     final wide = MediaQuery.sizeOf(context).width >= 900;
     // Keep clear of the system navigation bar (Android 15 draws edge-to-edge).
     final safeBottom = MediaQuery.paddingOf(context).bottom;
@@ -927,11 +929,21 @@ class _OrderSetup extends StatelessWidget {
               borderRadius: BorderRadius.circular(16),
               border: Border.all(color: const Color(0xFFE2E8F0))),
           child: Row(children: [
-            for (final d in DiningType.values)
+            for (final d in DiningType.values.where((d) =>
+                d != DiningType.roomservice ||
+                context.watch<PosData>().roomServiceEnabled))
               Expanded(
                 child: InkWell(
                   borderRadius: BorderRadius.circular(12),
-                  onTap: lockTable ? null : () => cart.setDining(d),
+                  onTap: lockTable
+                      ? null
+                      : () async {
+                          if (d != DiningType.roomservice) {
+                            return cart.setDining(d);
+                          }
+                          final r = await pickRoom(context, current: cart.room);
+                          if (r != null) cart.setRoom(r);
+                        },
                   child: Container(
                     height: 44,
                     decoration: BoxDecoration(
@@ -948,6 +960,7 @@ class _OrderSetup extends StatelessWidget {
                                 DiningType.dinein => Icons.restaurant,
                                 DiningType.takeaway => Icons.shopping_bag,
                                 DiningType.delivery => Icons.delivery_dining,
+                                DiningType.roomservice => Icons.bed,
                               },
                               size: 18,
                               color: cart.dining == d
@@ -959,6 +972,8 @@ class _OrderSetup extends StatelessWidget {
                                         const Color(0xFF38BDF8),
                                       DiningType.delivery =>
                                         const Color(0xFFF97316),
+                                      DiningType.roomservice =>
+                                        const Color(0xFF7C3AED),
                                     }),
                           const SizedBox(width: 6),
                           Flexible(
@@ -967,6 +982,7 @@ class _OrderSetup extends StatelessWidget {
                                   DiningType.dinein => 'Dine-In',
                                   DiningType.takeaway => 'Take Away',
                                   DiningType.delivery => 'Delivery',
+                                  DiningType.roomservice => 'Room Service',
                                 },
                                 overflow: TextOverflow.ellipsis,
                                 style: TextStyle(
@@ -1075,6 +1091,24 @@ class _OrderSetup extends StatelessWidget {
                           icon: const Icon(Icons.add_circle_outline),
                         ),
                       ]),
+                    ),
+                    const VerticalDivider(
+                        width: 1,
+                        indent: 10,
+                        endIndent: 10,
+                        color: Color(0xFFE2E8F0)),
+                  ],
+                  if (cart.dining == DiningType.roomservice) ...[
+                    picker(
+                      icon: Icons.bed,
+                      label: 'Room',
+                      value: cart.room == null
+                          ? 'Pick a room'
+                          : '${cart.room!.roomNumber} · ${cart.room!.guestName ?? 'Guest'}',
+                      onTap: () async {
+                        final r = await pickRoom(context, current: cart.room);
+                        if (r != null) cart.setRoom(r);
+                      },
                     ),
                     const VerticalDivider(
                         width: 1,

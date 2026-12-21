@@ -75,9 +75,22 @@ class StaffApi {
   final Api api;
   static const _uuid = Uuid();
 
+  /// Cart lines as the server reads them. With courses on, dine-in lines of
+  /// later courses go to the kitchen held, to be fired later (web buildSendCart).
+  List<Map<String, dynamic>> _sendCart(Cart cart) {
+    final hold = cart.usesCourses && cart.holdLater && cart.lines.isNotEmpty;
+    final first = hold
+        ? cart.lines.map((l) => l.course).reduce((a, b) => a < b ? a : b)
+        : 1;
+    return [
+      for (final l in cart.lines)
+        {...l.toJson(), 'hold': hold && l.course > first}
+    ];
+  }
+
   Map<String, dynamic> _orderBody(Cart cart) => {
         'clientOrderId': _uuid.v4(),
-        'cart': cart.lines.map((l) => l.toJson()).toList(),
+        'cart': _sendCart(cart),
         'deliveryType': cart.dining.name,
         'customerType': cart.customer == null ? 'WALKIN' : 'CUSTOMER',
         'customerId': cart.customer == null
@@ -86,6 +99,14 @@ class StaffApi {
         'tableId': cart.table?.id,
         'selectedQrOrderItem': null,
         if (cart.guests > 0) 'guestCount': cart.guests,
+        if (cart.room != null) ...{
+          'pmsReservationId': cart.room!.reservationId,
+          'pmsRoomNumber': cart.room!.roomNumber,
+          'pmsGuestName': cart.room!.guestName,
+          'roomServiceNote':
+              cart.room!.note.trim().isEmpty ? null : cart.room!.note.trim(),
+          'guestCount': cart.room!.guestCount,
+        },
         if (cart.appliedPromotions.isNotEmpty) ...{
           'appliedPromotions': cart.appliedPromotions,
           'promotionDiscountTotal': cart.promoDiscount,
@@ -119,6 +140,32 @@ class StaffApi {
         .toList();
     cart.setPromotions(maps(r['appliedPromotions']),
         toDouble(r['totalPromotionDiscount']), maps(r['eligiblePromotions']));
+  }
+
+  /// Hotel rooms with a checked-in guest, for Room Service.
+  Future<List<RoomInfo>> checkedInRooms() async {
+    final r = await api.get('/pms/checked-in-rooms');
+    return (((r is Map ? r['rooms'] : r) as List?) ?? [])
+        .map((e) => RoomInfo.fromJson(Map<String, dynamic>.from(e as Map)))
+        .toList();
+  }
+
+  /// Ask the PMS about a room typed by hand. Null with a reason if empty.
+  Future<(RoomInfo?, String?)> verifyRoom(String roomNumber) async {
+    final r = Map<String, dynamic>.from(await api
+        .get('/pms/verify-room', query: {'room_number': roomNumber.trim()}));
+    if (r['valid'] == true) return (RoomInfo.fromJson(r), null);
+    return (
+      null,
+      r['message']?.toString() ?? 'No checked-in guest in that room.'
+    );
+  }
+
+  /// Send held lines of an order to the kitchen (one course, or all).
+  Future<int> fireCourse(int orderId, {int? course}) async {
+    final r = await api.post(
+        '/pos/orders/$orderId/fire', {if (course != null) 'course': course});
+    return ((r is Map ? r['fired'] : null) as List?)?.length ?? 0;
   }
 
   /// GET /pos/gift-cards/:code -> card with balance, status, transactions.

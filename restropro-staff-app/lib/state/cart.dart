@@ -4,13 +4,14 @@ import '../models/cart.dart';
 import '../models/menu.dart';
 import '../models/pos_extras.dart';
 
-enum DiningType { dinein, takeaway, delivery }
+enum DiningType { dinein, takeaway, delivery, roomservice }
 
 extension DiningTypeLabel on DiningType {
   String get label => switch (this) {
         DiningType.dinein => 'Dine-in',
         DiningType.takeaway => 'Takeaway',
         DiningType.delivery => 'Delivery',
+        DiningType.roomservice => 'Room Service',
       };
 }
 
@@ -52,7 +53,47 @@ class Cart extends ChangeNotifier {
   bool get isEmpty => lines.isEmpty;
   int get count => lines.fold(0, (s, l) => s + l.quantity);
 
+  /// Room Service: the guest room the order goes to.
+  RoomInfo? room;
+
+  /// Courses (dine-in, when turned on in POS Layout): new lines go to
+  /// [activeCourse]; later courses are held until fired.
+  bool coursesOn = false;
+  int activeCourse = 1;
+  bool holdLater = true;
+  bool get usesCourses => coursesOn && dining == DiningType.dinein;
+
+  void setActiveCourse(int c) {
+    activeCourse = c;
+    notifyListeners();
+  }
+
+  void setHoldLater(bool v) {
+    holdLater = v;
+    notifyListeners();
+  }
+
+  void setCourse(CartLine line, int c) {
+    line.course = c;
+    notifyListeners();
+  }
+
+  void setSeat(CartLine line, int? seat) {
+    line.seat = seat;
+    notifyListeners();
+  }
+
+  void setRoom(RoomInfo? r) {
+    room = r;
+    if (r != null) {
+      dining = DiningType.roomservice;
+      table = null;
+    }
+    notifyListeners();
+  }
+
   void add(CartLine line) {
+    if (usesCourses) line.course = activeCourse;
     final existing = lines.where((l) => l.sameAs(line)).firstOrNull;
     if (existing != null) {
       existing.quantity += line.quantity;
@@ -100,6 +141,7 @@ class Cart extends ChangeNotifier {
   void setDining(DiningType d) {
     dining = d;
     if (d != DiningType.dinein) table = null;
+    if (d != DiningType.roomservice) room = null;
     notifyListeners();
   }
 
@@ -148,6 +190,8 @@ class Cart extends ChangeNotifier {
     couponCode = '';
     appliedPromotions = [];
     promoDiscount = 0;
+    room = null;
+    activeCourse = 1;
     notifyListeners();
   }
 

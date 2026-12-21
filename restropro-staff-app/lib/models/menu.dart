@@ -129,7 +129,9 @@ class PaymentType {
       required this.title,
       required this.isCash,
       required this.isSpecial,
-      this.isGiftCard = false});
+      this.isGiftCard = false,
+      this.isRoomCharge = false});
+  final bool isRoomCharge;
   final int id;
   final bool isGiftCard;
   final String title;
@@ -145,6 +147,7 @@ class PaymentType {
         isSpecial:
             toInt(j['is_gift_card']) == 1 || toInt(j['is_room_charge']) == 1,
         isGiftCard: toInt(j['is_gift_card']) == 1,
+        isRoomCharge: toInt(j['is_room_charge']) == 1,
       );
 }
 

@@ -71,4 +71,14 @@ void main() {
     expect(low.lowStockLeft, 5);
     expect(item(3).lowStockLeft, isNull);
   });
+
+  test('course and seat travel on the line and keep lines apart', () {
+    final a = CartLine(item: item(5), course: 2, seat: 3);
+    final b = CartLine(item: item(5), course: 1);
+    expect(a.sameAs(b), isFalse);
+    expect(a.toJson()['course'], 2);
+    expect(a.toJson()['seat'], 3);
+    expect(b.toJson().containsKey('seat'), isFalse);
+    expect(a.copy().seat, 3);
+  });
 }

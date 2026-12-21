@@ -12,6 +12,9 @@ class PosLayout extends ChangeNotifier {
   bool showCategory = true;
   bool ticketLeft = false;
 
+  /// Dine-in course bar (C1-C4) with hold & fire, off by default like the web.
+  bool useCourses = false;
+
   static const _k = 'pos_layout_v1';
 
   Future<void> load() async {
@@ -24,6 +27,7 @@ class PosLayout extends ChangeNotifier {
     showPrice = s[2] == '1';
     showCategory = s[3] == '1';
     ticketLeft = s[4] == '1';
+    useCourses = s.length > 5 && s[5] == '1';
     notifyListeners();
   }
 
@@ -37,6 +41,7 @@ class PosLayout extends ChangeNotifier {
       b(showPrice),
       b(showCategory),
       b(ticketLeft),
+      b(useCourses),
     ]);
   }
 
@@ -46,12 +51,14 @@ class PosLayout extends ChangeNotifier {
     bool? showPrice,
     bool? showCategory,
     bool? ticketLeft,
+    bool? useCourses,
   }) {
     this.tileSize = tileSize ?? this.tileSize;
     this.showImages = showImages ?? this.showImages;
     this.showPrice = showPrice ?? this.showPrice;
     this.showCategory = showCategory ?? this.showCategory;
     this.ticketLeft = ticketLeft ?? this.ticketLeft;
+    this.useCourses = useCourses ?? this.useCourses;
     _save();
   }
 
@@ -61,6 +68,7 @@ class PosLayout extends ChangeNotifier {
     showPrice = true;
     showCategory = true;
     ticketLeft = false;
+    useCourses = false;
     _save();
   }
 

@@ -13,6 +13,7 @@ import '../state/held_orders.dart';
 import '../widgets/customer_sheet.dart';
 import '../widgets/line_adjust_sheet.dart';
 import '../widgets/promotions_sheet.dart';
+import '../widgets/room_picker_sheet.dart';
 import '../core/money.dart';
 import '../widgets/table_picker.dart';
 import 'payment_screen.dart';
@@ -53,6 +54,67 @@ class _CartPanelState extends State<CartPanel> {
     if (widget.closeOnDone) nav.pop(true);
   }
 
+  /// Room Service needs a room before anything goes out.
+  Future<bool> _needsRoom() async {
+    if (cart.dining != DiningType.roomservice || cart.room != null) {
+      return false;
+    }
+    final r = await pickRoom(context, current: cart.room);
+    if (r != null) cart.setRoom(r);
+    return cart.room == null;
+  }
+
+  Future<void> _pickSeat(CartLine line) async {
+    final n = cart.guests > 0 ? cart.guests : 8;
+    final v = await showModalBottomSheet<int>(
+      context: context,
+      showDragHandle: true,
+      builder: (ctx) => SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(20, 0, 20, 20),
+          child: Column(mainAxisSize: MainAxisSize.min, children: [
+            Text('Seat for ${line.item.title}',
+                style:
+                    const TextStyle(fontSize: 17, fontWeight: FontWeight.w800)),
+            const SizedBox(height: 12),
+            Wrap(spacing: 8, runSpacing: 8, children: [
+              ChoiceChip(
+                  label: const Text('Shared'),
+                  selected: line.seat == null,
+                  onSelected: (_) => Navigator.pop(ctx, 0)),
+              for (var s = 1; s <= n; s++)
+                ChoiceChip(
+                    label: Text('Seat $s'),
+                    selected: line.seat == s,
+                    onSelected: (_) => Navigator.pop(ctx, s)),
+            ]),
+          ]),
+        ),
+      ),
+    );
+    if (v != null) cart.setSeat(line, v == 0 ? null : v);
+  }
+
+  Future<void> _pickCourse(CartLine line) async {
+    final v = await showModalBottomSheet<int>(
+      context: context,
+      showDragHandle: true,
+      builder: (ctx) => SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(20, 0, 20, 20),
+          child: Wrap(spacing: 8, runSpacing: 8, children: [
+            for (var c = 1; c <= 4; c++)
+              ChoiceChip(
+                  label: Text('Course $c'),
+                  selected: line.course == c,
+                  onSelected: (_) => Navigator.pop(ctx, c)),
+          ]),
+        ),
+      ),
+    );
+    if (v != null) cart.setCourse(line, v);
+  }
+
   Future<void> _sendToKitchen() async {
     final session = context.read<Session>();
     final api = context.read<StaffApi>();
@@ -66,6 +128,7 @@ class _CartPanelState extends State<CartPanel> {
       final picked = await _pickTable();
       if (picked == null) return;
     }
+    if (await _needsRoom()) return;
     setState(() => _busy = true);
     try {
       final r = await api.sendToKitchen(cart);
@@ -82,6 +145,8 @@ class _CartPanelState extends State<CartPanel> {
   }
 
   Future<void> _payNow() async {
+    if (await _needsRoom()) return;
+    if (!mounted) return;
     final done = await Navigator.of(context).push<bool>(
       MaterialPageRoute(builder: (_) => PaymentScreen.newOrder(cart: cart)),
     );
@@ -306,6 +371,37 @@ class _CartPanelState extends State<CartPanel> {
               ),
             ]),
           ),
+          if (cart.usesCourses)
+            Container(
+              padding: const EdgeInsets.fromLTRB(10, 6, 6, 6),
+              color: const Color(0xFFFFFBEB),
+              child: Row(children: [
+                for (var c = 1; c <= 4; c++)
+                  Padding(
+                    padding: const EdgeInsets.only(right: 6),
+                    child: ChoiceChip(
+                      label: Text('C$c',
+                          style: const TextStyle(fontWeight: FontWeight.w900)),
+                      selected: cart.activeCourse == c,
+                      selectedColor: const Color(0xFFF59E0B),
+                      showCheckmark: false,
+                      visualDensity: VisualDensity.compact,
+                      onSelected: (_) => cart.setActiveCourse(c),
+                    ),
+                  ),
+                const Spacer(),
+                Tooltip(
+                  message:
+                      'Later courses wait in the kitchen until you fire them from Orders',
+                  child: Row(children: [
+                    const Text('Hold later',
+                        style: TextStyle(
+                            fontSize: 12, fontWeight: FontWeight.w700)),
+                    Switch(value: cart.holdLater, onChanged: cart.setHoldLater),
+                  ]),
+                ),
+              ]),
+            ),
           Expanded(
             child: cart.isEmpty
                 ? const Center(
@@ -338,6 +434,11 @@ class _CartPanelState extends State<CartPanel> {
                       onAdjust: () =>
                           showLineAdjustSheet(context, cart, cart.lines[i]),
                       onDuplicate: () => cart.duplicate(cart.lines[i]),
+                      showCourse: cart.usesCourses,
+                      onSeat: () => _pickSeat(cart.lines[i]),
+                      onCourse: cart.usesCourses
+                          ? () => _pickCourse(cart.lines[i])
+                          : null,
                       onRemove: () {
                         final l = cart.lines[i];
                         setState(() => _openLine = null);
@@ -568,7 +669,13 @@ class _TicketLine extends StatelessWidget {
     required this.onAdjust,
     required this.onDuplicate,
     required this.onRemove,
+    required this.onSeat,
+    this.onCourse,
+    this.showCourse = false,
   });
+  final VoidCallback onSeat;
+  final VoidCallback? onCourse;
+  final bool showCourse;
   final CartLine line;
   final Money money;
   final bool open;
@@ -660,6 +767,12 @@ class _TicketLine extends StatelessWidget {
                           style: const TextStyle(
                               fontWeight: FontWeight.w800, fontSize: 15)),
                       Wrap(children: [
+                        if (showCourse)
+                          chip('C${l.course}', const Color(0xFFB45309),
+                              const Color(0xFFFEF3C7)),
+                        if (l.seat != null)
+                          chip('Seat ${l.seat}', const Color(0xFF4F46E5),
+                              const Color(0xFFEEF2FF)),
                         if (l.variant != null)
                           chip(l.variant!.title, const Color(0xFF475569),
                               const Color(0xFFF4F5F8)),
@@ -713,7 +826,10 @@ class _TicketLine extends StatelessWidget {
               ]),
               const SizedBox(height: 8),
               Row(children: [
-                action(Icons.sticky_note_2_outlined, 'Add Notes', onNote),
+                action(Icons.event_seat_outlined, 'Seat', onSeat),
+                if (onCourse != null)
+                  action(Icons.layers_outlined, 'Course', onCourse!),
+                action(Icons.sticky_note_2_outlined, 'Notes', onNote),
                 if (cashier)
                   action(Icons.card_giftcard, 'Comp / Disc', onAdjust),
                 action(Icons.copy_outlined, 'Duplicate', onDuplicate),

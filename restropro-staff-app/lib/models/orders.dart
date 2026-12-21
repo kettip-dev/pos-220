@@ -10,7 +10,15 @@ class OrderLine {
     required this.status,
     this.notes,
     this.addons = const [],
+    this.course,
+    this.seat,
+    this.held = false,
   });
+  final int? course;
+  final int? seat;
+
+  /// Waiting for "Fire" (later course held back from the kitchen).
+  final bool held;
   final int id;
   final String title;
   final String? variant;
@@ -32,6 +40,9 @@ class OrderLine {
             .map((a) => a is Map ? (a['title'] ?? '').toString() : a.toString())
             .where((s) => s.isNotEmpty)
             .toList(),
+        course: toInt(j['course']) > 0 ? toInt(j['course']) : null,
+        seat: toInt(j['seat_no']) > 0 ? toInt(j['seat_no']) : null,
+        held: j['fire_status'] == 'held',
       );
 
   String get statusLabel => switch (status) {
