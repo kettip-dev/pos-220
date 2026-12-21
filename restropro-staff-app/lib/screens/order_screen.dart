@@ -480,10 +480,14 @@ class _OrderScreenState extends State<OrderScreen> {
       ]),
     );
     final menu = Column(children: [
-      _OrderSetup(cart: _cart, lockTable: pushed),
+      if (!wide) _OrderSetup(cart: _cart, lockTable: pushed),
       Padding(
-        padding: const EdgeInsets.fromLTRB(12, 8, 12, 4),
+        padding: EdgeInsets.fromLTRB(12, wide ? 10 : 8, 12, wide ? 10 : 4),
         child: Row(children: [
+          if (wide) ...[
+            _OrderSetup(cart: _cart, lockTable: pushed, part: 1),
+            const SizedBox(width: 8),
+          ],
           Expanded(
             child: SizedBox(
               height: 48,
@@ -507,42 +511,105 @@ class _OrderScreenState extends State<OrderScreen> {
               ),
             ),
           ),
-          const SizedBox(width: 8),
-          _SquareButton(
-            icon: layout.showImages ? Icons.text_fields : Icons.image_outlined,
-            tooltip: layout.showImages ? 'Text tiles' : 'Photo tiles',
-            onTap: () => layout.update(showImages: !layout.showImages),
-          ),
-          if (cashier) ...[
+          if (!wide) ...[
             const SizedBox(width: 8),
             _SquareButton(
-                icon: Icons.card_giftcard,
-                tooltip: 'Gift cards',
-                color: const Color(0xFFDB2777),
-                onTap: () =>
-                    showGiftCardSheet(context, customer: _cart.customer)),
-          ],
-          const SizedBox(width: 8),
-          _SquareButton(
-              icon: Icons.post_add,
-              tooltip: 'Open item',
-              color: const Color(0xFF0284C7),
-              onTap: () async {
-                final line = await showOpenItemSheet(context);
-                if (line != null) _cart.add(line);
-              }),
-          if (cashier) ...[
+              icon:
+                  layout.showImages ? Icons.text_fields : Icons.image_outlined,
+              tooltip: layout.showImages ? 'Text tiles' : 'Photo tiles',
+              onTap: () => layout.update(showImages: !layout.showImages),
+            ),
+            if (cashier) ...[
+              const SizedBox(width: 8),
+              _SquareButton(
+                  icon: Icons.card_giftcard,
+                  tooltip: 'Gift cards',
+                  color: const Color(0xFFDB2777),
+                  onTap: () =>
+                      showGiftCardSheet(context, customer: _cart.customer)),
+            ],
             const SizedBox(width: 8),
             _SquareButton(
-                icon: Icons.block,
-                tooltip: '86 board (sold out)',
-                color: const Color(0xFFE11D48),
-                onTap: _soldOutBoard),
+                icon: Icons.post_add,
+                tooltip: 'Open item',
+                color: const Color(0xFF0284C7),
+                onTap: () async {
+                  final line = await showOpenItemSheet(context);
+                  if (line != null) _cart.add(line);
+                }),
+            if (cashier) ...[
+              const SizedBox(width: 8),
+              _SquareButton(
+                  icon: Icons.block,
+                  tooltip: '86 board (sold out)',
+                  color: const Color(0xFFE11D48),
+                  onTap: _soldOutBoard),
+            ],
           ],
           if (!pushed) ...[
             const SizedBox(width: 8),
             _SquareButton(
                 icon: Icons.history, tooltip: 'Held orders', onTap: _recall),
+          ],
+          if (wide) ...[
+            const SizedBox(width: 8),
+            PopupMenuButton<String>(
+              tooltip: 'More tools',
+              position: PopupMenuPosition.under,
+              onSelected: (v) async {
+                switch (v) {
+                  case 'photo':
+                    layout.update(showImages: !layout.showImages);
+                  case 'gift':
+                    showGiftCardSheet(context, customer: _cart.customer);
+                  case 'open':
+                    final line = await showOpenItemSheet(context);
+                    if (line != null) _cart.add(line);
+                  case '86':
+                    _soldOutBoard();
+                }
+              },
+              itemBuilder: (_) => [
+                PopupMenuItem(
+                    value: 'photo',
+                    child: ListTile(
+                        leading: AppIcon(layout.showImages
+                            ? Icons.text_fields
+                            : Icons.image_outlined),
+                        title: Text(
+                            layout.showImages ? 'Text tiles' : 'Photo tiles'))),
+                if (cashier)
+                  const PopupMenuItem(
+                      value: 'gift',
+                      child: ListTile(
+                          leading: AppIcon(Icons.card_giftcard,
+                              color: Color(0xFFDB2777)),
+                          title: Text('Gift cards'))),
+                const PopupMenuItem(
+                    value: 'open',
+                    child: ListTile(
+                        leading:
+                            AppIcon(Icons.post_add, color: Color(0xFF0284C7)),
+                        title: Text('Open item'))),
+                if (cashier)
+                  const PopupMenuItem(
+                      value: '86',
+                      child: ListTile(
+                          leading:
+                              AppIcon(Icons.block, color: Color(0xFFE11D48)),
+                          title: Text('86 board (sold out)'))),
+              ],
+              child: Container(
+                width: 48,
+                height: 48,
+                decoration: BoxDecoration(
+                    color: Colors.white,
+                    borderRadius: BorderRadius.circular(14),
+                    border: Border.all(color: const Color(0xFFE2E8F0))),
+                child:
+                    const AppIcon(Icons.more_horiz, color: Color(0xFF475569)),
+              ),
+            ),
           ],
         ]),
       ),
@@ -593,7 +660,11 @@ class _OrderScreenState extends State<OrderScreen> {
               child: Material(
                   color: Colors.white,
                   child: CartPanel(
-                      cart: _cart, closeOnDone: pushed, showSetup: false)),
+                      cart: _cart,
+                      closeOnDone: pushed,
+                      showSetup: false,
+                      header: _OrderSetup(
+                          cart: _cart, lockTable: pushed, part: 2))),
             ),
             if (layout.ticketLeft) Expanded(flex: 3, child: menu),
             if (layout.ticketLeft) rail,
@@ -911,7 +982,12 @@ class _CategoryChip extends StatelessWidget {
 
 /// Order type tabs + table and customer pickers, like the top of the web POS.
 class _OrderSetup extends StatelessWidget {
-  const _OrderSetup({required this.cart, required this.lockTable});
+  const _OrderSetup(
+      {required this.cart, required this.lockTable, this.part = 0});
+
+  /// 0: order type + pickers in one row, 1: order-type buttons only,
+  /// 2: table / room / customer pickers only (above the ticket).
+  final int part;
   final Cart cart;
   final bool lockTable;
 
@@ -964,8 +1040,8 @@ class _OrderSetup extends StatelessWidget {
                             if (r != null) cart.setRoom(r);
                           },
                     child: Container(
-                      width: 52,
-                      height: 50,
+                      width: part == 1 ? 46 : 52,
+                      height: part == 1 ? 40 : 50,
                       alignment: Alignment.center,
                       decoration: BoxDecoration(
                         color: cart.dining == d
@@ -1045,20 +1121,14 @@ class _OrderSetup extends StatelessWidget {
               ),
             );
 
-        return Padding(
-          padding: const EdgeInsets.fromLTRB(12, 10, 12, 0),
-          child: Row(children: [
-            tabs,
-            const SizedBox(width: 8),
-            Expanded(
-                child: Container(
+        Widget boxOf({bool order = true, bool customer = true}) => Container(
               decoration: BoxDecoration(
                   color: Colors.white,
                   borderRadius: BorderRadius.circular(14),
                   border: Border.all(color: const Color(0xFFE2E8F0))),
               child: IntrinsicHeight(
                 child: Row(children: [
-                  if (cart.dining == DiningType.dinein) ...[
+                  if (order && cart.dining == DiningType.dinein) ...[
                     picker(
                       icon: Icons.chair_outlined,
                       label: 'Table',
@@ -1094,13 +1164,14 @@ class _OrderSetup extends StatelessWidget {
                         ),
                       ]),
                     ),
-                    const VerticalDivider(
-                        width: 1,
-                        indent: 10,
-                        endIndent: 10,
-                        color: Color(0xFFE2E8F0)),
+                    if (customer)
+                      const VerticalDivider(
+                          width: 1,
+                          indent: 10,
+                          endIndent: 10,
+                          color: Color(0xFFE2E8F0)),
                   ],
-                  if (cart.dining == DiningType.roomservice) ...[
+                  if (order && cart.dining == DiningType.roomservice) ...[
                     picker(
                       icon: Icons.bed,
                       label: 'Room',
@@ -1112,33 +1183,58 @@ class _OrderSetup extends StatelessWidget {
                         if (r != null) cart.setRoom(r);
                       },
                     ),
-                    const VerticalDivider(
-                        width: 1,
-                        indent: 10,
-                        endIndent: 10,
-                        color: Color(0xFFE2E8F0)),
+                    if (customer)
+                      const VerticalDivider(
+                          width: 1,
+                          indent: 10,
+                          endIndent: 10,
+                          color: Color(0xFFE2E8F0)),
                   ],
-                  picker(
-                    icon: Icons.person_outline,
-                    label: 'Customer',
-                    value: c == null
-                        ? 'WALK-IN CUSTOMER'
-                        : (c.name.isEmpty ? c.phone : c.name),
-                    onTap: () async {
-                      final picked = await pickCustomer(context);
-                      if (picked != null) cart.setCustomer(picked);
-                    },
-                    trailing: c == null
-                        ? null
-                        : IconButton(
-                            visualDensity: VisualDensity.compact,
-                            onPressed: () => cart.setCustomer(null),
-                            icon: const AppIcon(Icons.close,
-                                size: 18, color: Color(0xFF94A3B8))),
-                  ),
+                  if (customer)
+                    picker(
+                      icon: Icons.person_outline,
+                      label: 'Customer',
+                      value: c == null
+                          ? 'WALK-IN CUSTOMER'
+                          : (c.name.isEmpty ? c.phone : c.name),
+                      onTap: () async {
+                        final picked = await pickCustomer(context);
+                        if (picked != null) cart.setCustomer(picked);
+                      },
+                      trailing: c == null
+                          ? null
+                          : IconButton(
+                              visualDensity: VisualDensity.compact,
+                              onPressed: () => cart.setCustomer(null),
+                              icon: const AppIcon(Icons.close,
+                                  size: 18, color: Color(0xFF94A3B8))),
+                    ),
                 ]),
               ),
-            )),
+            );
+        final box = boxOf();
+        if (part == 1) return tabs;
+        if (part == 2) {
+          // Narrow ticket column: order details on one line, customer below.
+          final hasOrder = cart.dining == DiningType.dinein ||
+              cart.dining == DiningType.roomservice;
+          return Padding(
+            padding: const EdgeInsets.fromLTRB(10, 10, 10, 6),
+            child: Column(children: [
+              if (hasOrder) ...[
+                boxOf(customer: false),
+                const SizedBox(height: 6),
+              ],
+              boxOf(order: false),
+            ]),
+          );
+        }
+        return Padding(
+          padding: const EdgeInsets.fromLTRB(12, 10, 12, 0),
+          child: Row(children: [
+            tabs,
+            const SizedBox(width: 8),
+            Expanded(child: box),
           ]),
         );
       },

@@ -27,8 +27,12 @@ class CartPanel extends StatefulWidget {
       required this.cart,
       this.closeOnDone = false,
       this.popOnDone = false,
-      this.showSetup = true});
+      this.showSetup = true,
+      this.header});
   final Cart cart;
+
+  /// Shown above the ticket (tablet: table, guests and customer).
+  final Widget? header;
 
   /// Show order type, table and customer here (off when the menu shows them).
   final bool showSetup;
@@ -296,6 +300,7 @@ class _CartPanelState extends State<CartPanel> {
       builder: (context, _) {
         final t = cart.totals(data.serviceChargePct);
         return Column(children: [
+          if (widget.header != null) widget.header!,
           if (widget.showSetup) ...[
             Padding(
               padding: const EdgeInsets.fromLTRB(12, 12, 12, 4),
