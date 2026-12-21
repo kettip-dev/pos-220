@@ -215,10 +215,10 @@ class _HomeShellState extends State<HomeShell> {
           : IndexedStack(index: _tab, children: pages),
       bottomNavigationBar: wide
           ? null
-          : NavigationBar(
-              selectedIndex: _tab,
-              onDestinationSelected: (i) => setState(() => _tab = i),
-              destinations: destinations,
+          : _PillNavBar(
+              selected: _tab,
+              onTap: (i) => setState(() => _tab = i),
+              items: destinations,
             ),
     );
   }
@@ -266,6 +266,106 @@ class _HomeShellState extends State<HomeShell> {
             child: ListTile(
                 leading: AppIcon(Icons.logout), title: Text(tr('Sign out')))),
       ],
+    );
+  }
+}
+
+/// Phone / portrait bottom bar: the current tab is a green pill with its
+/// icon and name; the others are icons only (name on long-press).
+class _PillNavBar extends StatelessWidget {
+  const _PillNavBar(
+      {required this.selected, required this.onTap, required this.items});
+  final int selected;
+  final ValueChanged<int> onTap;
+  final List<NavigationDestination> items;
+
+  static const _green = Color(0xFF2E7D25);
+  static const _grey = Color(0xFF94A3B8);
+
+  @override
+  Widget build(BuildContext context) {
+    // Floating rounded bar, clear of the screen edges and system bar.
+    return SafeArea(
+      top: false,
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(12, 4, 12, 12),
+        child: DecoratedBox(
+          decoration: BoxDecoration(
+            color: Colors.white,
+            borderRadius: BorderRadius.circular(28),
+            boxShadow: const [
+              BoxShadow(
+                  color: Color(0x1F0F172A),
+                  blurRadius: 24,
+                  offset: Offset(0, 6))
+            ],
+          ),
+          child: SizedBox(
+            height: 64,
+            child: Row(children: [
+              for (var i = 0; i < items.length; i++)
+                Expanded(
+                  flex: i == selected ? 2 : 1,
+                  child: Tooltip(
+                    message: items[i].label,
+                    child: Semantics(
+                      button: true,
+                      selected: i == selected,
+                      label: items[i].label,
+                      excludeSemantics: true,
+                      child: InkResponse(
+                        onTap: () => onTap(i),
+                        radius: 32,
+                        highlightColor: Colors.transparent,
+                        child: Center(
+                          child: AnimatedContainer(
+                            duration: const Duration(milliseconds: 220),
+                            curve: Curves.easeOut,
+                            height: 44,
+                            padding: EdgeInsets.symmetric(
+                                horizontal: i == selected ? 16 : 10),
+                            decoration: BoxDecoration(
+                              color: i == selected
+                                  ? const Color(0xFFDCF2D8)
+                                  : Colors.transparent,
+                              borderRadius: BorderRadius.circular(22),
+                            ),
+                            child: IconTheme(
+                              data: IconThemeData(
+                                  size: 26,
+                                  color: i == selected ? _green : _grey),
+                              child: Row(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    i == selected
+                                        ? (items[i].selectedIcon ??
+                                            items[i].icon)
+                                        : items[i].icon,
+                                    if (i == selected) ...[
+                                      const SizedBox(width: 8),
+                                      Flexible(
+                                        child: Text(items[i].label,
+                                            maxLines: 1,
+                                            overflow: TextOverflow.ellipsis,
+                                            style: const TextStyle(
+                                                height: 1.6,
+                                                fontSize: 14,
+                                                fontWeight: FontWeight.w800,
+                                                color: _green)),
+                                      ),
+                                    ],
+                                  ]),
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+            ]),
+          ),
+        ),
+      ),
     );
   }
 }
