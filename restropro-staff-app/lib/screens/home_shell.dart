@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../l10n/l10n.dart';
 import '../widgets/app_icon.dart';
 import 'package:provider/provider.dart';
 
@@ -50,7 +51,7 @@ class _HomeShellState extends State<HomeShell> {
     if (!data.isLoaded) {
       return Scaffold(
         appBar: AppBar(
-            title: Text(_cashier ? 'Cashier' : 'Waiter'),
+            title: Text(_cashier ? tr('Cashier') : tr('Waiter')),
             actions: [_menu(session)]),
         body: data.error != null
             ? ErrorView(
@@ -77,44 +78,46 @@ class _HomeShellState extends State<HomeShell> {
             const RequestsScreen()
           ];
     final titles = _cashier
-        ? ['New sale', 'Tables', 'Orders', 'Customers', 'More']
-        : ['Tables', 'Ready to serve', 'Guest requests'];
+        ? ['New sale', tr('Tables'), tr('Orders'), tr('Customers'), tr('More')]
+            .map(tr)
+            .toList()
+        : ['Tables', 'Ready to serve', 'Guest requests'].map(tr).toList();
     final destinations = _cashier
-        ? const [
+        ? [
             NavigationDestination(
                 icon: AppIcon(Icons.add_shopping_cart_outlined),
                 selectedIcon: AppIcon(Icons.add_shopping_cart),
-                label: 'New sale'),
+                label: tr('New sale')),
             NavigationDestination(
                 icon: AppIcon(Icons.table_restaurant_outlined),
                 selectedIcon: AppIcon(Icons.table_restaurant),
-                label: 'Tables'),
+                label: tr('Tables')),
             NavigationDestination(
                 icon: AppIcon(Icons.receipt_long_outlined),
                 selectedIcon: AppIcon(Icons.receipt_long),
-                label: 'Orders'),
+                label: tr('Orders')),
             NavigationDestination(
                 icon: AppIcon(Icons.person_outline),
                 selectedIcon: AppIcon(Icons.person),
-                label: 'Customers'),
+                label: tr('Customers')),
             NavigationDestination(
                 icon: AppIcon(Icons.more_horiz),
                 selectedIcon: AppIcon(Icons.more_horiz),
-                label: 'More'),
+                label: tr('More')),
           ]
-        : const [
+        : [
             NavigationDestination(
                 icon: AppIcon(Icons.table_restaurant_outlined),
                 selectedIcon: AppIcon(Icons.table_restaurant),
-                label: 'Tables'),
+                label: tr('Tables')),
             NavigationDestination(
                 icon: AppIcon(Icons.room_service_outlined),
                 selectedIcon: AppIcon(Icons.room_service),
-                label: 'Pickup'),
+                label: tr('Pickup')),
             NavigationDestination(
                 icon: AppIcon(Icons.notifications_none),
                 selectedIcon: AppIcon(Icons.notifications),
-                label: 'Requests'),
+                label: tr('Requests')),
           ];
 
     final wide = MediaQuery.sizeOf(context).width >= 900;
@@ -227,7 +230,10 @@ class _HomeShellState extends State<HomeShell> {
         switch (v) {
           case 'refresh':
             await context.read<PosData>().load(force: true);
-            if (mounted) showMessage(context, 'Menu and tables refreshed');
+            if (mounted) showMessage(context, tr('Menu and tables refreshed'));
+          case 'lang':
+            await AppLang.set(AppLang.isKhmer ? 'en' : 'km');
+            if (mounted) setState(() {});
           case 'switch':
             session.chooseMode(null);
           case 'signout':
@@ -235,22 +241,30 @@ class _HomeShellState extends State<HomeShell> {
         }
       },
       itemBuilder: (_) => [
-        const PopupMenuItem(
+        PopupMenuItem(
+            value: 'lang',
+            child: ListTile(
+                leading: const AppIcon(Icons.translate),
+                title: Text(AppLang.isKhmer ? 'English' : 'ខ្មែរ (Khmer)'),
+                subtitle: Text(tr('Language')))),
+        PopupMenuItem(
             value: 'refresh',
             child: ListTile(
-                leading: AppIcon(Icons.refresh), title: Text('Refresh menu'))),
+                leading: AppIcon(Icons.refresh),
+                title: Text(tr('Refresh menu')))),
         if (both)
           PopupMenuItem(
             value: 'switch',
             child: ListTile(
               leading: const AppIcon(Icons.swap_horiz),
-              title: Text(_cashier ? 'Switch to waiter' : 'Switch to cashier'),
+              title:
+                  Text(_cashier ? tr('Switch to waiter') : 'Switch to cashier'),
             ),
           ),
-        const PopupMenuItem(
+        PopupMenuItem(
             value: 'signout',
             child: ListTile(
-                leading: AppIcon(Icons.logout), title: Text('Sign out'))),
+                leading: AppIcon(Icons.logout), title: Text(tr('Sign out')))),
       ],
     );
   }

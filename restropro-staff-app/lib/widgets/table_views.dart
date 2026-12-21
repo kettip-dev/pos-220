@@ -1,4 +1,5 @@
 import 'dart:math' as math;
+import '../l10n/l10n.dart';
 
 import 'package:flutter/material.dart';
 import 'app_icon.dart';
@@ -97,7 +98,7 @@ class TableCard extends StatelessWidget {
     Widget primaryButton() {
       if (!busy) {
         return _ActionButton(
-          label: '+ New Order',
+          label: tr('+ New Order'),
           icon: Icons.add_circle_outline,
           fg: _free,
           bg: const Color(0xFFECFDF5),
@@ -107,14 +108,14 @@ class TableCard extends StatelessWidget {
       }
       if (!cashier) {
         return _ActionButton(
-            label: 'Add items',
+            label: tr('Add items'),
             icon: Icons.add,
             fg: Colors.white,
             bg: c,
             onTap: onPrimary);
       }
       return _ActionButton(
-        label: paid ? 'Paid' : 'Pay / Settle',
+        label: paid ? tr('Paid') : tr('Pay / Settle'),
         icon: Icons.payments_outlined,
         fg: Colors.white,
         bg: paid ? _free : c,
@@ -224,7 +225,7 @@ class TableCard extends StatelessWidget {
                                   ],
                                 ]),
                               ])
-                        : const Row(
+                        : Row(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
                                 Padding(
@@ -235,7 +236,8 @@ class TableCard extends StatelessWidget {
                                 ),
                                 Expanded(
                                   child: Text(
-                                      'Ready for new guests. Tap below to start order.',
+                                      tr(
+                                          'Ready for new guests. Tap below to start order.'),
                                       maxLines: 2,
                                       overflow: TextOverflow.ellipsis,
                                       style: TextStyle(

@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../l10n/l10n.dart';
 import 'app_icon.dart';
 import 'package:provider/provider.dart';
 
@@ -86,7 +87,7 @@ class _LineAdjustState extends State<_LineAdjust> {
   }
 
   Future<void> _submit({String? pin}) async {
-    if (_reason == null) return showMessage(context, 'Choose a reason');
+    if (_reason == null) return showMessage(context, tr('Choose a reason'));
     if (_reason == 'OTHER' && _note.text.trim().isEmpty) {
       return showMessage(context, "Add a note for 'Other'");
     }
@@ -205,7 +206,7 @@ class _LineAdjustState extends State<_LineAdjust> {
                     }),
                 const Color(0xFF7C3AED)),
             seg(
-                'Discount',
+                tr('Discount'),
                 Icons.percent,
                 _action == 'discount',
                 () => setState(() {
@@ -255,7 +256,7 @@ class _LineAdjustState extends State<_LineAdjust> {
             ]),
           ],
           const SizedBox(height: 14),
-          const Text('Reason',
+          Text(tr('Reason'),
               style: TextStyle(
                   fontWeight: FontWeight.w700, color: Color(0xFF64748B))),
           const SizedBox(height: 6),
@@ -271,8 +272,8 @@ class _LineAdjustState extends State<_LineAdjust> {
           const SizedBox(height: 12),
           TextField(
             controller: _note,
-            decoration: const InputDecoration(
-                labelText: 'Note (optional)', border: OutlineInputBorder()),
+            decoration: InputDecoration(
+                labelText: tr('Note (optional)'), border: OutlineInputBorder()),
           ),
           const SizedBox(height: 12),
           Container(
@@ -281,8 +282,7 @@ class _LineAdjustState extends State<_LineAdjust> {
                 border: Border.all(color: const Color(0xFFE2E8F0)),
                 borderRadius: BorderRadius.circular(12)),
             child: Row(children: [
-              const Text('New price',
-                  style: TextStyle(color: Color(0xFF64748B))),
+              Text(tr('New price'), style: TextStyle(color: Color(0xFF64748B))),
               const Spacer(),
               Text(money.format(_base),
                   style: const TextStyle(
@@ -302,7 +302,7 @@ class _LineAdjustState extends State<_LineAdjust> {
                   widget.cart.setAdjust(l, null, null);
                   Navigator.pop(context);
                 },
-                child: const Text('Remove comp / discount'),
+                child: Text(tr('Remove comp / discount')),
               ),
             ),
           FilledButton(
@@ -315,13 +315,13 @@ class _LineAdjustState extends State<_LineAdjust> {
                     height: 20,
                     child: CircularProgressIndicator(
                         strokeWidth: 2, color: Colors.white))
-                : Text(_action == 'comp' ? 'Comp' : 'Discount',
+                : Text(_action == 'comp' ? 'Comp' : tr('Discount'),
                     style: const TextStyle(
                         fontSize: 16, fontWeight: FontWeight.w800)),
           ),
           const SizedBox(height: 6),
-          const Text(
-              'Needs a manager. You will be asked for a PIN if your role cannot approve.',
+          Text(
+              tr('Needs a manager. You will be asked for a PIN if your role cannot approve.'),
               textAlign: TextAlign.center,
               style: TextStyle(fontSize: 12, color: Color(0xFF94A3B8))),
         ]),

@@ -1,4 +1,5 @@
 import 'dart:async';
+import '../l10n/l10n.dart';
 
 import 'package:flutter/material.dart';
 import 'app_icon.dart';
@@ -71,7 +72,8 @@ class _CustomerSheetState extends State<_CustomerSheet> {
 
   Future<void> _add() async {
     if (_phone.text.trim().isEmpty || _name.text.trim().isEmpty) {
-      return showMessage(context, 'Enter a name and phone number', error: true);
+      return showMessage(context, tr('Enter a name and phone number'),
+          error: true);
     }
     setState(() => _loading = true);
     try {
@@ -98,7 +100,7 @@ class _CustomerSheetState extends State<_CustomerSheet> {
       padding: EdgeInsets.only(bottom: MediaQuery.viewInsetsOf(context).bottom),
       child: Column(children: [
         ListTile(
-          title: Text(_adding ? 'New customer' : 'Customers',
+          title: Text(_adding ? tr('New customer') : tr('Customers'),
               style:
                   const TextStyle(fontWeight: FontWeight.w800, fontSize: 18)),
           trailing: TextButton.icon(
@@ -120,20 +122,20 @@ class _CustomerSheetState extends State<_CustomerSheet> {
               TextField(
                   controller: _phone,
                   keyboardType: TextInputType.phone,
-                  decoration: const InputDecoration(
-                      labelText: 'Phone', border: OutlineInputBorder())),
+                  decoration: InputDecoration(
+                      labelText: tr('Phone'), border: OutlineInputBorder())),
               const SizedBox(height: 12),
               TextField(
                   controller: _name,
                   textCapitalization: TextCapitalization.words,
-                  decoration: const InputDecoration(
-                      labelText: 'Name', border: OutlineInputBorder())),
+                  decoration: InputDecoration(
+                      labelText: tr('Name'), border: OutlineInputBorder())),
               const SizedBox(height: 16),
               FilledButton(
                   style: FilledButton.styleFrom(
                       minimumSize: const Size.fromHeight(52)),
                   onPressed: _loading ? null : _add,
-                  child: const Text('Save and attach')),
+                  child: Text(tr('Save and attach'))),
             ]),
           )
         else ...[
@@ -142,8 +144,8 @@ class _CustomerSheetState extends State<_CustomerSheet> {
             child: TextField(
               controller: _q,
               onChanged: _search,
-              decoration: const InputDecoration(
-                  hintText: 'Search name or phone',
+              decoration: InputDecoration(
+                  hintText: tr('Search name or phone'),
                   prefixIcon: AppIcon(Icons.search, size: 20),
                   filled: true,
                   fillColor: Color(0xFFF1F5F9),
@@ -157,7 +159,7 @@ class _CustomerSheetState extends State<_CustomerSheet> {
           Expanded(
             child: _results.isEmpty
                 ? Center(
-                    child: Text(_loading ? '' : 'No customers found',
+                    child: Text(_loading ? '' : tr('No customers found'),
                         style: TextStyle(color: Colors.grey.shade600)))
                 : ListView.separated(
                     itemCount: _results.length,

@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../l10n/l10n.dart';
 import '../widgets/app_icon.dart';
 import 'package:provider/provider.dart';
 
@@ -17,12 +18,12 @@ enum TableFilter { all, available, occupied, ready, requests, paid }
 
 extension on TableFilter {
   String get label => switch (this) {
-        TableFilter.all => 'All',
+        TableFilter.all => tr('All'),
         TableFilter.available => 'Free',
-        TableFilter.occupied => 'Ordered',
+        TableFilter.occupied => tr('Ordered'),
         TableFilter.ready => 'Food ready',
-        TableFilter.requests => 'Requests',
-        TableFilter.paid => 'Paid',
+        TableFilter.requests => tr('Requests'),
+        TableFilter.paid => tr('Paid'),
       };
 
   bool test(LiveTable t) => switch (this) {
@@ -93,9 +94,9 @@ class _TablesScreenState extends State<TablesScreen>
     if (all.isEmpty) {
       return RefreshIndicator(
         onRefresh: refresh,
-        child: const EmptyView(
+        child: EmptyView(
             icon: Icons.table_restaurant_outlined,
-            text: 'No tables yet.\nAdd them in Bong POS → Tables.'),
+            text: tr('No tables yet.\nAdd them in Bong POS → Tables.')),
       );
     }
     final zones = <String>{for (final t in all) t.floor}.toList();
@@ -128,7 +129,7 @@ class _TablesScreenState extends State<TablesScreen>
         scrollDirection: Axis.horizontal,
         child: Row(children: [
           _TabPill(
-              label: 'All zones',
+              label: tr('All zones'),
               count: all.length,
               selected: _zone == null,
               selectedColor: Colors.white,
@@ -152,7 +153,7 @@ class _TablesScreenState extends State<TablesScreen>
         onChanged: (v) => setState(() => _query = v.trim()),
         style: const TextStyle(fontSize: 14),
         decoration: InputDecoration(
-          hintText: 'Search table or order #',
+          hintText: tr('Search table or order #'),
           prefixIcon: const AppIcon(Icons.search, size: 20),
           contentPadding: EdgeInsets.zero,
           filled: true,
@@ -228,7 +229,7 @@ class _TablesScreenState extends State<TablesScreen>
           ),
         if (!widget.cashier && hasAssignments)
           _StatusPill(
-            label: 'My tables',
+            label: tr('My tables'),
             dot: primary,
             selected: _mineOnly,
             onTap: () => setState(() => _mineOnly = !_mineOnly),
@@ -282,9 +283,9 @@ class _TablesScreenState extends State<TablesScreen>
         child: RefreshIndicator(
           onRefresh: refresh,
           child: shown.isEmpty
-              ? const EmptyView(
+              ? EmptyView(
                   icon: Icons.filter_alt_off_outlined,
-                  text: 'No tables match these filters')
+                  text: tr('No tables match these filters'))
               : _floorPlan
                   ? Padding(
                       padding: EdgeInsets.only(top: 8, bottom: safeBottom),

@@ -1,4 +1,5 @@
 import 'dart:async';
+import '../l10n/l10n.dart';
 
 import 'package:flutter/material.dart';
 import '../widgets/app_icon.dart';
@@ -58,7 +59,7 @@ class _InvoicesScreenState extends State<InvoicesScreen> {
     final total =
         (rows ?? []).where((r) => !r.isVoid).fold(0.0, (s, r) => s + r.total);
     return Scaffold(
-      appBar: AppBar(title: const Text('Invoices')),
+      appBar: AppBar(title: Text(tr('Invoices'))),
       body: Column(children: [
         Padding(
           padding: const EdgeInsets.fromLTRB(12, 8, 12, 0),
@@ -70,8 +71,8 @@ class _InvoicesScreenState extends State<InvoicesScreen> {
                 _load();
               });
             },
-            decoration: const InputDecoration(
-                hintText: 'Search invoice #, token or customer',
+            decoration: InputDecoration(
+                hintText: tr('Search invoice #, token or customer'),
                 prefixIcon: AppIcon(Icons.search),
                 isDense: true,
                 border: OutlineInputBorder()),
@@ -121,9 +122,9 @@ class _InvoicesScreenState extends State<InvoicesScreen> {
                   : RefreshIndicator(
                       onRefresh: _load,
                       child: rows.isEmpty
-                          ? const EmptyView(
+                          ? EmptyView(
                               icon: Icons.receipt_long_outlined,
-                              text: 'No invoices')
+                              text: tr('No invoices'))
                           : ListView.builder(
                               padding: EdgeInsets.fromLTRB(12, 8, 12,
                                   12 + MediaQuery.paddingOf(context).bottom),
@@ -230,7 +231,8 @@ class _InvoiceDetailScreenState extends State<InvoiceDetailScreen> {
     final session = context.read<Session>();
     final printer = data.defaultPrinter;
     if (printer == null) {
-      return showMessage(context, 'No receipt printer is set up.', error: true);
+      return showMessage(context, tr('No receipt printer is set up.'),
+          error: true);
     }
     final d = _d!;
     setState(() => _busy = true);
@@ -270,7 +272,7 @@ class _InvoiceDetailScreenState extends State<InvoiceDetailScreen> {
           ReceiptPrinter.escPosBase64(receipt, data.money,
               width: wide ? 48 : 32),
           'reprint-${inv.id}');
-      if (mounted) showMessage(context, 'Reprinted');
+      if (mounted) showMessage(context, tr('Reprinted'));
     } on ApiException catch (e) {
       if (mounted) showMessage(context, e.message, error: true);
     } finally {
@@ -287,16 +289,17 @@ class _InvoiceDetailScreenState extends State<InvoiceDetailScreen> {
         content: TextField(
             controller: reason,
             autofocus: true,
-            decoration: const InputDecoration(
-                labelText: 'Reason (required)', border: OutlineInputBorder())),
+            decoration: InputDecoration(
+                labelText: tr('Reason (required)'),
+                border: OutlineInputBorder())),
         actions: [
           TextButton(
               onPressed: () => Navigator.pop(ctx, false),
-              child: const Text('Back')),
+              child: Text(tr('Back'))),
           FilledButton(
               style: FilledButton.styleFrom(backgroundColor: Colors.red),
               onPressed: () => Navigator.pop(ctx, true),
-              child: const Text('Void')),
+              child: Text(tr('Void'))),
         ],
       ),
     );
@@ -307,7 +310,7 @@ class _InvoiceDetailScreenState extends State<InvoiceDetailScreen> {
       try {
         await api.voidInvoice(inv.id, reason.text.trim(), managerPin: pin);
         if (!mounted) return;
-        showMessage(context, 'Invoice voided');
+        showMessage(context, tr('Invoice voided'));
         Navigator.of(context).pop();
         return;
       } on ApiException catch (e) {
@@ -373,7 +376,7 @@ class _InvoiceDetailScreenState extends State<InvoiceDetailScreen> {
                   color: Colors.red.shade50,
                   child: ListTile(
                     leading: const AppIcon(Icons.block, color: Colors.red),
-                    title: const Text('Voided'),
+                    title: Text(tr('Voided')),
                     subtitle: Text([d['voidedBy'], d['voidReason']]
                         .whereType<Object>()
                         .join(' · ')),
@@ -396,12 +399,13 @@ class _InvoiceDetailScreenState extends State<InvoiceDetailScreen> {
                       row('Service charge',
                           m.format(toDouble(d['serviceChargeTotal']))),
                     if (toDouble(d['discountTotal']) > 0)
-                      row('Discount',
+                      row(tr('Discount'),
                           '-${m.format(toDouble(d['discountTotal']))}'),
                     if (toDouble(d['promotion_discount_total']) > 0)
                       row('Promotions',
                           '-${m.format(toDouble(d['promotion_discount_total']))}'),
-                    row('Total', m.format(toDouble(d['total'])), bold: true),
+                    row(tr('Total'), m.format(toDouble(d['total'])),
+                        bold: true),
                   ]),
                 ),
               ),
@@ -418,7 +422,7 @@ class _InvoiceDetailScreenState extends State<InvoiceDetailScreen> {
                               minimumSize: const Size(0, 52)),
                           onPressed: _busy ? null : _reprint,
                           icon: const AppIcon(Icons.print_outlined),
-                          label: const Text('Reprint'))),
+                          label: Text(tr('Reprint')))),
                   const SizedBox(width: 8),
                   Expanded(
                       child: OutlinedButton.icon(
@@ -426,7 +430,7 @@ class _InvoiceDetailScreenState extends State<InvoiceDetailScreen> {
                               minimumSize: const Size(0, 52)),
                           onPressed: _refund,
                           icon: const AppIcon(Icons.undo),
-                          label: const Text('Refund'))),
+                          label: Text(tr('Refund')))),
                   const SizedBox(width: 8),
                   Expanded(
                     child: FilledButton.icon(
@@ -434,7 +438,7 @@ class _InvoiceDetailScreenState extends State<InvoiceDetailScreen> {
                           backgroundColor: Colors.red.shade700),
                       onPressed: _void,
                       icon: const AppIcon(Icons.block),
-                      label: const Text('Void'),
+                      label: Text(tr('Void')),
                     ),
                   ),
                 ]),
@@ -534,7 +538,7 @@ class _RefundSheetState extends State<_RefundSheet> {
       padding: EdgeInsets.only(bottom: MediaQuery.viewInsetsOf(context).bottom),
       child: Column(children: [
         ListTile(
-          title: const Text('Refund',
+          title: Text(tr('Refund'),
               style: TextStyle(fontWeight: FontWeight.w800, fontSize: 18)),
           subtitle:
               Text('Refundable: ${m.format(toDouble(inv['refundable']))}'),
@@ -544,10 +548,10 @@ class _RefundSheetState extends State<_RefundSheet> {
               padding: const EdgeInsets.symmetric(horizontal: 16),
               children: [
                 SegmentedButton<String>(
-                  segments: const [
-                    ButtonSegment(value: 'FULL', label: Text('Full')),
-                    ButtonSegment(value: 'ITEMS', label: Text('Items')),
-                    ButtonSegment(value: 'PARTIAL', label: Text('Amount')),
+                  segments: [
+                    ButtonSegment(value: 'FULL', label: Text(tr('Full'))),
+                    ButtonSegment(value: 'ITEMS', label: Text(tr('Items'))),
+                    ButtonSegment(value: 'PARTIAL', label: Text(tr('Amount'))),
                   ],
                   selected: {_type},
                   onSelectionChanged: (s) => setState(() => _type = s.first),
@@ -558,8 +562,9 @@ class _RefundSheetState extends State<_RefundSheet> {
                       controller: _amount,
                       keyboardType:
                           const TextInputType.numberWithOptions(decimal: true),
-                      decoration: const InputDecoration(
-                          labelText: 'Amount', border: OutlineInputBorder())),
+                      decoration: InputDecoration(
+                          labelText: tr('Amount'),
+                          border: OutlineInputBorder())),
                 if (_type == 'ITEMS')
                   for (final it in items)
                     Builder(builder: (_) {
@@ -590,7 +595,7 @@ class _RefundSheetState extends State<_RefundSheet> {
                       );
                     }),
                 const SizedBox(height: 12),
-                const Text('Reason',
+                Text(tr('Reason'),
                     style: TextStyle(fontWeight: FontWeight.w700)),
                 Wrap(spacing: 6, runSpacing: 6, children: [
                   for (final e in _reasons.entries)
@@ -602,11 +607,11 @@ class _RefundSheetState extends State<_RefundSheet> {
                 const SizedBox(height: 8),
                 TextField(
                     controller: _reason,
-                    decoration: const InputDecoration(
-                        labelText: 'Note (optional)',
+                    decoration: InputDecoration(
+                        labelText: tr('Note (optional)'),
                         border: OutlineInputBorder())),
                 const SizedBox(height: 12),
-                const Text('Refund by',
+                Text(tr('Refund by'),
                     style: TextStyle(fontWeight: FontWeight.w700)),
                 Wrap(spacing: 6, children: [
                   for (final p in types)
@@ -628,7 +633,7 @@ class _RefundSheetState extends State<_RefundSheet> {
               onPressed: _busy || (_type == 'ITEMS' && _items.isEmpty)
                   ? null
                   : _submit,
-              child: const Text('Record refund'),
+              child: Text(tr('Record refund')),
             ),
           ),
         ),

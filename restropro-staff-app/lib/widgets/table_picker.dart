@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../l10n/l10n.dart';
 import 'app_icon.dart';
 import 'package:provider/provider.dart';
 
@@ -74,7 +75,7 @@ class _PickerBodyState extends State<_PickerBody> {
                   style: const TextStyle(
                       fontSize: 18, fontWeight: FontWeight.w800))),
           FilterChip(
-              label: const Text('Available only'),
+              label: Text(tr('Available only')),
               selected: _availableOnly,
               onSelected: (v) => setState(() => _availableOnly = v)),
           IconButton(
@@ -92,7 +93,7 @@ class _PickerBodyState extends State<_PickerBody> {
               Padding(
                 padding: const EdgeInsets.only(right: 6),
                 child: ChoiceChip(
-                    label: const Text('All zones'),
+                    label: Text(tr('All zones')),
                     selected: _zone == null,
                     onSelected: (_) => setState(() => _zone = null)),
               ),
@@ -113,7 +114,7 @@ class _PickerBodyState extends State<_PickerBody> {
             : tables == null
                 ? const Center(child: CircularProgressIndicator())
                 : shown.isEmpty
-                    ? const Center(child: Text('No tables'))
+                    ? Center(child: Text(tr('No tables')))
                     : TableGrid(
                         tables: shown,
                         selectedId: widget.selectedId,

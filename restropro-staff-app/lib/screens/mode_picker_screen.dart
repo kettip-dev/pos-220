@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../l10n/l10n.dart';
 import '../widgets/app_icon.dart';
 import 'package:provider/provider.dart';
 
@@ -15,8 +16,7 @@ class ModePickerScreen extends StatelessWidget {
       appBar: AppBar(
         title: Text('Hi ${s.name?.isNotEmpty == true ? s.name : s.username}'),
         actions: [
-          TextButton(
-              onPressed: () => s.signOut(), child: const Text('Sign out')),
+          TextButton(onPressed: () => s.signOut(), child: Text(tr('Sign out'))),
         ],
       ),
       body: Center(
@@ -26,7 +26,7 @@ class ModePickerScreen extends StatelessWidget {
               padding: const EdgeInsets.all(20),
               shrinkWrap: true,
               children: [
-                Text('How are you working today?',
+                Text(tr('How are you working today?'),
                     style: Theme.of(context)
                         .textTheme
                         .titleLarge
@@ -35,16 +35,17 @@ class ModePickerScreen extends StatelessWidget {
                 if (s.canCashier)
                   _ModeCard(
                     icon: Icons.point_of_sale,
-                    title: 'Cashier',
-                    subtitle: 'Quick sales, table bills, payments and receipts',
+                    title: tr('Cashier'),
+                    subtitle:
+                        tr('Quick sales, table bills, payments and receipts'),
                     onTap: () => s.chooseMode(StaffMode.cashier),
                   ),
                 if (s.canWaiter)
                   _ModeCard(
                     icon: Icons.room_service_outlined,
-                    title: 'Waiter',
-                    subtitle:
-                        'Tables, take orders, serve ready food, guest requests',
+                    title: tr('Waiter'),
+                    subtitle: tr(
+                        'Tables, take orders, serve ready food, guest requests'),
                     onTap: () => s.chooseMode(StaffMode.waiter),
                   ),
               ]),

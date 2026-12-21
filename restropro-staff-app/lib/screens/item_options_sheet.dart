@@ -1,4 +1,5 @@
 import 'package:cached_network_image/cached_network_image.dart';
+import '../l10n/l10n.dart';
 import 'package:flutter/material.dart';
 import '../widgets/app_icon.dart';
 import 'package:provider/provider.dart';
@@ -203,7 +204,7 @@ class _ItemOptionsSheetState extends State<ItemOptionsSheet> {
       TextField(
         controller: _notes,
         decoration: InputDecoration(
-          hintText: 'Other instructions for the kitchen…',
+          hintText: tr('Other instructions for the kitchen…'),
           prefixIcon: const AppIcon(Icons.edit_note),
           border: OutlineInputBorder(borderRadius: BorderRadius.circular(14)),
         ),
@@ -375,7 +376,7 @@ class _ItemOptionsSheetState extends State<ItemOptionsSheet> {
                 child: Row(children: [
                   const AppIcon(Icons.add_circle),
                   const SizedBox(width: 10),
-                  const Text('Add to Order',
+                  Text(tr('Add to Order'),
                       style:
                           TextStyle(fontSize: 17, fontWeight: FontWeight.w800)),
                   const Spacer(),

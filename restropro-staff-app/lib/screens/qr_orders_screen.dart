@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../l10n/l10n.dart';
 import '../widgets/app_icon.dart';
 import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
@@ -31,17 +32,17 @@ class _QrOrdersScreenState extends State<QrOrdersScreen>
       final ok = await showDialog<bool>(
         context: context,
         builder: (ctx) => AlertDialog(
-          title: const Text('Reject this order?'),
+          title: Text(tr('Reject this order?')),
           content: Text(
               'Order #${o.id}${o.tableTitle != null ? ' from ${o.tableTitle}' : ''} will be cancelled.'),
           actions: [
             TextButton(
                 onPressed: () => Navigator.pop(ctx, false),
-                child: const Text('Back')),
+                child: Text(tr('Back'))),
             FilledButton(
                 style: FilledButton.styleFrom(backgroundColor: Colors.red),
                 onPressed: () => Navigator.pop(ctx, true),
-                child: const Text('Reject')),
+                child: Text(tr('Reject'))),
           ],
         ),
       );
@@ -78,11 +79,11 @@ class _QrOrdersScreenState extends State<QrOrdersScreen>
     if (list.isEmpty) {
       return RefreshIndicator(
         onRefresh: refresh,
-        child: ListView(children: const [
+        child: ListView(children: [
           SizedBox(height: 120),
           EmptyView(
               icon: Icons.qr_code_2,
-              text: 'No QR orders waiting.\nNew guest orders appear here.'),
+              text: tr('No QR orders waiting.\nNew guest orders appear here.')),
         ]),
       );
     }
@@ -140,7 +141,7 @@ class _QrOrdersScreenState extends State<QrOrdersScreen>
                       child: OutlinedButton.icon(
                         onPressed: busy ? null : () => _act(o, false),
                         icon: const AppIcon(Icons.close),
-                        label: const Text('Reject'),
+                        label: Text(tr('Reject')),
                         style: OutlinedButton.styleFrom(
                             foregroundColor: Colors.red),
                       ),
@@ -156,7 +157,7 @@ class _QrOrdersScreenState extends State<QrOrdersScreen>
                                 child:
                                     CircularProgressIndicator(strokeWidth: 2))
                             : const AppIcon(Icons.check),
-                        label: const Text('Approve'),
+                        label: Text(tr('Approve')),
                       ),
                     ),
                   ]),

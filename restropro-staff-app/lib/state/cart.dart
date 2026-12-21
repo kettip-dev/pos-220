@@ -1,4 +1,5 @@
 import 'package:flutter/foundation.dart';
+import '../l10n/l10n.dart';
 
 import '../models/cart.dart';
 import '../models/menu.dart';
@@ -8,10 +9,10 @@ enum DiningType { dinein, takeaway, delivery, roomservice }
 
 extension DiningTypeLabel on DiningType {
   String get label => switch (this) {
-        DiningType.dinein => 'Dine-in',
-        DiningType.takeaway => 'Takeaway',
-        DiningType.delivery => 'Delivery',
-        DiningType.roomservice => 'Room Service',
+        DiningType.dinein => tr('Dine-in'),
+        DiningType.takeaway => tr('Takeaway'),
+        DiningType.delivery => tr('Delivery'),
+        DiningType.roomservice => tr('Room Service'),
       };
 }
 

@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../l10n/l10n.dart';
 import '../widgets/app_icon.dart';
 import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
@@ -46,9 +47,9 @@ class _RequestsScreenState extends State<RequestsScreen>
     return RefreshIndicator(
       onRefresh: refresh,
       child: list.isEmpty
-          ? const EmptyView(
+          ? EmptyView(
               icon: Icons.notifications_none,
-              text: 'No guest requests right now')
+              text: tr('No guest requests right now'))
           : ListView.builder(
               padding: const EdgeInsets.all(12),
               itemCount: list.length,
@@ -67,7 +68,8 @@ class _RequestsScreenState extends State<RequestsScreen>
                               : Icons.pan_tool_alt_outlined,
                           color: Colors.white),
                     ),
-                    title: Text('${r.tableTitle ?? 'Table'} · ${r.reasonLabel}',
+                    title: Text(
+                        '${r.tableTitle ?? tr('Table')} · ${r.reasonLabel}',
                         style: const TextStyle(fontWeight: FontWeight.w700)),
                     subtitle: Text([
                       if (r.notes?.isNotEmpty == true) r.notes!,
@@ -78,11 +80,11 @@ class _RequestsScreenState extends State<RequestsScreen>
                     trailing: open
                         ? FilledButton.tonal(
                             onPressed: () => _run(() => api.ackRequest(r.id)),
-                            child: const Text('On it'))
+                            child: Text(tr('On it')))
                         : FilledButton(
                             onPressed: () =>
                                 _run(() => api.resolveRequest(r.id)),
-                            child: const Text('Done')),
+                            child: Text(tr('Done'))),
                   ),
                 );
               },

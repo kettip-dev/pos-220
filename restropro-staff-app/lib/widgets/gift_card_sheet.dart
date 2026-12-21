@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../l10n/l10n.dart';
 import 'app_icon.dart';
 import 'package:provider/provider.dart';
 
@@ -43,10 +44,10 @@ class _GiftCardSheetState extends State<_GiftCardSheet> {
   Future<void> _issue() async {
     final amount = double.tryParse(_amount.text) ?? 0;
     if (amount <= 0) {
-      return showMessage(context, 'Enter an amount', error: true);
+      return showMessage(context, tr('Enter an amount'), error: true);
     }
     if (_tender == null) {
-      return showMessage(context, 'Choose how it is paid', error: true);
+      return showMessage(context, tr('Choose how it is paid'), error: true);
     }
     setState(() => _busy = true);
     try {
@@ -108,7 +109,8 @@ class _GiftCardSheetState extends State<_GiftCardSheet> {
                   letterSpacing: 2)),
           Text('Balance ${m.format(toDouble(c['balance']))}'),
           const SizedBox(height: 4),
-          Text('Write this number on the card or give the guest a printout.',
+          Text(
+              tr('Write this number on the card or give the guest a printout.'),
               textAlign: TextAlign.center,
               style: TextStyle(fontSize: 12, color: Colors.grey.shade600)),
           const SizedBox(height: 12),
@@ -118,21 +120,22 @@ class _GiftCardSheetState extends State<_GiftCardSheet> {
                     _code.clear();
                     _amount.clear();
                   }),
-              child: const Text('Another card')),
+              child: Text(tr('Another card'))),
         ]),
       );
     } else {
       sell = Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         TextField(
           controller: _code,
-          decoration: const InputDecoration(
+          decoration: InputDecoration(
               prefixIcon: AppIcon(Icons.qr_code_scanner),
-              labelText: 'Card number (optional)',
-              helperText: 'Scan a physical card, or leave empty to create one',
+              labelText: tr('Card number (optional)'),
+              helperText:
+                  tr('Scan a physical card, or leave empty to create one'),
               border: OutlineInputBorder()),
         ),
         const SizedBox(height: 14),
-        const Text('Amount',
+        Text(tr('Amount'),
             style: TextStyle(
                 fontSize: 12, fontWeight: FontWeight.w700, color: Colors.grey)),
         const SizedBox(height: 6),
@@ -155,15 +158,15 @@ class _GiftCardSheetState extends State<_GiftCardSheet> {
               onChanged: (_) => setState(() {}),
               keyboardType:
                   const TextInputType.numberWithOptions(decimal: true),
-              decoration: const InputDecoration(
-                  hintText: 'Other',
+              decoration: InputDecoration(
+                  hintText: tr('Other'),
                   isDense: true,
                   border: OutlineInputBorder()),
             ),
           ),
         ]),
         const SizedBox(height: 14),
-        const Text('Paid with',
+        Text(tr('Paid with'),
             style: TextStyle(
                 fontSize: 12, fontWeight: FontWeight.w700, color: Colors.grey)),
         const SizedBox(height: 6),
@@ -203,9 +206,9 @@ class _GiftCardSheetState extends State<_GiftCardSheet> {
           child: TextField(
             controller: _lookup,
             onSubmitted: (_) => _check(),
-            decoration: const InputDecoration(
+            decoration: InputDecoration(
                 prefixIcon: AppIcon(Icons.qr_code_scanner),
-                hintText: 'Card number',
+                hintText: tr('Card number'),
                 border: OutlineInputBorder()),
           ),
         ),
@@ -213,7 +216,7 @@ class _GiftCardSheetState extends State<_GiftCardSheet> {
         SizedBox(
             height: 56,
             child: FilledButton(
-                onPressed: _busy ? null : _check, child: const Text('Check'))),
+                onPressed: _busy ? null : _check, child: Text(tr('Check')))),
       ]),
       if (c != null) ...[
         const SizedBox(height: 14),
@@ -282,17 +285,17 @@ class _GiftCardSheetState extends State<_GiftCardSheet> {
             20, 0, 20, 16 + MediaQuery.viewInsetsOf(context).bottom),
         child:
             Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-          const Row(children: [
+          Row(children: [
             AppIcon(Icons.card_giftcard, color: pink),
             SizedBox(width: 8),
-            Text('Gift cards',
+            Text(tr('Gift cards'),
                 style: TextStyle(fontSize: 18, fontWeight: FontWeight.w900)),
           ]),
           const SizedBox(height: 12),
           SegmentedButton<bool>(
-            segments: const [
-              ButtonSegment(value: true, label: Text('Sell / top up')),
-              ButtonSegment(value: false, label: Text('Check balance')),
+            segments: [
+              ButtonSegment(value: true, label: Text(tr('Sell / top up'))),
+              ButtonSegment(value: false, label: Text(tr('Check balance'))),
             ],
             selected: {_sell},
             showSelectedIcon: false,

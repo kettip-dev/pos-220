@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../l10n/l10n.dart';
 import '../widgets/app_icon.dart';
 import 'package:provider/provider.dart';
 
@@ -47,7 +48,8 @@ class _TableDetailScreenState extends State<TableDetailScreen>
   Future<void> _pay(OrderGroup g) async {
     final ids = g.unpaidOrderIds;
     if (ids.isEmpty) {
-      return showMessage(context, 'Everything on this table is already paid.');
+      return showMessage(
+          context, tr('Everything on this table is already paid.'));
     }
     final done = await Navigator.of(context).push<bool>(
       MaterialPageRoute(
@@ -85,7 +87,7 @@ class _TableDetailScreenState extends State<TableDetailScreen>
         actions: [
           TextButton(
               onPressed: () => Navigator.pop(ctx, false),
-              child: const Text('Back')),
+              child: Text(tr('Back'))),
           FilledButton(
             style: danger
                 ? FilledButton.styleFrom(backgroundColor: Colors.red)
@@ -152,7 +154,7 @@ class _TableDetailScreenState extends State<TableDetailScreen>
   Future<KitchenOrder?> _chooseOrder(OrderGroup g) async {
     final open = g.orders.where((o) => !o.isPaid).toList();
     if (open.isEmpty) {
-      showMessage(context, 'No unpaid orders on this table');
+      showMessage(context, tr('No unpaid orders on this table'));
       return null;
     }
     if (open.length == 1) return open.first;
@@ -160,8 +162,8 @@ class _TableDetailScreenState extends State<TableDetailScreen>
       context: context,
       builder: (ctx) => SafeArea(
         child: Column(mainAxisSize: MainAxisSize.min, children: [
-          const ListTile(
-              title: Text('Which order?',
+          ListTile(
+              title: Text(tr('Which order?'),
                   style: TextStyle(fontWeight: FontWeight.w800))),
           for (final o in open)
             ListTile(
@@ -182,7 +184,7 @@ class _TableDetailScreenState extends State<TableDetailScreen>
     final items = await _selectItems(o, 'Choose items to move');
     if (items == null || items.isEmpty || !mounted) return;
     final dest = await pickLiveTable(context,
-        title: 'Move items to…', allow: (x) => x.id != t.id);
+        title: tr('Move items to…'), allow: (x) => x.id != t.id);
     if (dest == null || !mounted) return;
     await _run(() => context.read<StaffApi>().moveItems(o.id, dest.id, items),
         'Items moved to ${dest.title}');
@@ -235,7 +237,7 @@ class _TableDetailScreenState extends State<TableDetailScreen>
                   }
                 }),
                 child: Text(
-                    picked.length == lines.length ? 'Clear' : 'Select all'),
+                    picked.length == lines.length ? tr('Clear') : 'Select all'),
               ),
             ),
             const Divider(height: 1),
@@ -318,7 +320,7 @@ class _TableDetailScreenState extends State<TableDetailScreen>
         actions: [
           if (canManage)
             PopupMenuButton<String>(
-              tooltip: 'Table actions',
+              tooltip: tr('Table actions'),
               onSelected: (v) {
                 switch (v) {
                   case 'move':
@@ -337,41 +339,41 @@ class _TableDetailScreenState extends State<TableDetailScreen>
               },
               itemBuilder: (_) => [
                 if (hasOrders)
-                  const PopupMenuItem(
+                  PopupMenuItem(
                       value: 'move',
                       child: ListTile(
                           leading: AppIcon(Icons.open_with),
-                          title: Text('Move table'))),
+                          title: Text(tr('Move table')))),
                 if (!t.isLinked)
-                  const PopupMenuItem(
+                  PopupMenuItem(
                       value: 'merge',
                       child: ListTile(
                           leading: AppIcon(Icons.merge_type),
-                          title: Text('Merge table'))),
+                          title: Text(tr('Merge table')))),
                 if (t.isLinked)
-                  const PopupMenuItem(
+                  PopupMenuItem(
                       value: 'unlink',
                       child: ListTile(
                           leading: AppIcon(Icons.link_off),
-                          title: Text('Unlink tables'))),
+                          title: Text(tr('Unlink tables')))),
                 if (hasOrders)
-                  const PopupMenuItem(
+                  PopupMenuItem(
                       value: 'items',
                       child: ListTile(
                           leading: AppIcon(Icons.swap_horiz),
-                          title: Text('Move items'))),
+                          title: Text(tr('Move items')))),
                 if (hasOrders)
-                  const PopupMenuItem(
+                  PopupMenuItem(
                       value: 'split',
                       child: ListTile(
                           leading: AppIcon(Icons.call_split),
-                          title: Text('Split check'))),
+                          title: Text(tr('Split check')))),
                 if (hasOrders)
-                  const PopupMenuItem(
+                  PopupMenuItem(
                       value: 'bill',
                       child: ListTile(
                           leading: AppIcon(Icons.print_outlined),
-                          title: Text('Print bill'))),
+                          title: Text(tr('Print bill')))),
               ],
             ),
         ],
@@ -383,9 +385,10 @@ class _TableDetailScreenState extends State<TableDetailScreen>
               : RefreshIndicator(
                   onRefresh: refresh,
                   child: !hasOrders
-                      ? const EmptyView(
+                      ? EmptyView(
                           icon: Icons.event_seat_outlined,
-                          text: 'Ready for guests.\nTap “New order” to start.')
+                          text: tr(
+                              'Ready for guests.\nTap “New order” to start.'))
                       : ListView(padding: const EdgeInsets.all(12), children: [
                           Card(
                             color: t.status.color.withValues(alpha: 0.08),
@@ -426,7 +429,10 @@ class _TableDetailScreenState extends State<TableDetailScreen>
                                                 fontWeight: FontWeight.w800,
                                                 fontSize: 16)),
                                         const SizedBox(width: 8),
-                                        Pill(o.isPaid ? 'Paid' : 'Unpaid',
+                                        Pill(
+                                            o.isPaid
+                                                ? tr('Paid')
+                                                : tr('Unpaid'),
                                             color: o.isPaid
                                                 ? Colors.green
                                                 : Colors.orange),
@@ -437,17 +443,16 @@ class _TableDetailScreenState extends State<TableDetailScreen>
                                             onPressed: () => _run(
                                                 () => api.serveAllReady(o.id),
                                                 'Marked as served'),
-                                            child:
-                                                const Text('Serve all ready'),
+                                            child: Text(tr('Serve all ready')),
                                           ),
                                         if (widget.cashier && !o.isPaid)
                                           IconButton(
-                                            tooltip: 'Cancel order',
+                                            tooltip: tr('Cancel order'),
                                             onPressed: () async {
                                               if (await _confirm(
                                                       'Cancel token #${o.tokenNo}?',
                                                       'The kitchen will stop preparing this order.',
-                                                      'Cancel order',
+                                                      tr('Cancel order'),
                                                       danger: true) &&
                                                   mounted) {
                                                 await _run(
@@ -477,7 +482,7 @@ class _TableDetailScreenState extends State<TableDetailScreen>
                                                   onPressed: () => _run(
                                                       () => api.serveItem(l.id),
                                                       '${l.title} served'),
-                                                  child: const Text('Serve'),
+                                                  child: Text(tr('Serve')),
                                                 )
                                               : Pill(l.statusLabel,
                                                   color: itemStatusColor(
@@ -499,12 +504,12 @@ class _TableDetailScreenState extends State<TableDetailScreen>
                           minimumSize: const Size(0, 52)),
                       onPressed: session.canTakeOrders ? _addItems : null,
                       icon: const AppIcon(Icons.add),
-                      label: const Text('Add items'),
+                      label: Text(tr('Add items')),
                     )
                   : FilledButton.icon(
                       onPressed: session.canTakeOrders ? _addItems : null,
                       icon: const AppIcon(Icons.add),
-                      label: Text(hasOrders ? 'Add items' : 'New order'),
+                      label: Text(hasOrders ? tr('Add items') : 'New order'),
                     ),
             ),
             if (hasOrders && widget.cashier) ...[
@@ -513,7 +518,7 @@ class _TableDetailScreenState extends State<TableDetailScreen>
                 child: FilledButton.icon(
                   onPressed: () => _pay(g),
                   icon: const AppIcon(Icons.payments_outlined),
-                  label: const Text('Pay / Settle'),
+                  label: Text(tr('Pay / Settle')),
                 ),
               ),
             ],

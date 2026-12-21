@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../l10n/l10n.dart';
 
 import '../core/money.dart';
 
@@ -16,14 +17,14 @@ enum TableStatus {
 
 extension TableStatusStyle on TableStatus {
   String get label => switch (this) {
-        TableStatus.available => 'Available',
-        TableStatus.reserved => 'Reserved',
-        TableStatus.seated => 'Seated',
-        TableStatus.ordered => 'Ordered',
-        TableStatus.multiple => 'Multiple',
-        TableStatus.split => 'Split',
-        TableStatus.paid => 'Paid',
-        TableStatus.blocked => 'Blocked',
+        TableStatus.available => tr('Available'),
+        TableStatus.reserved => tr('Reserved'),
+        TableStatus.seated => tr('Seated'),
+        TableStatus.ordered => tr('Ordered'),
+        TableStatus.multiple => tr('Multiple'),
+        TableStatus.split => tr('Split'),
+        TableStatus.paid => tr('Paid'),
+        TableStatus.blocked => tr('Blocked'),
       };
 
   /// Colours from BINDO_STATUS_CONFIG in the web app.
@@ -140,7 +141,7 @@ class LiveTable {
     final allIds = ids(j['active_order_ids']);
     return LiveTable(
       id: toInt(j['id']),
-      title: (j['table_title'] ?? 'Table').toString(),
+      title: (j['table_title'] ?? tr('Table')).toString(),
       floor: (j['floor']?.toString().trim().isNotEmpty == true)
           ? j['floor'].toString()
           : 'Main',
@@ -180,7 +181,7 @@ class LiveTable {
         j['active_order_id'] == null ? null : toInt(j['active_order_id']);
     final t = LiveTable(
       id: toInt(j['id']),
-      title: (j['table_title'] ?? 'Table').toString(),
+      title: (j['table_title'] ?? tr('Table')).toString(),
       floor: (j['floor']?.toString().trim().isNotEmpty == true)
           ? j['floor'].toString()
           : 'Main',

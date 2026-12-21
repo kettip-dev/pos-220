@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../l10n/l10n.dart';
 import 'app_icon.dart';
 import 'package:provider/provider.dart';
 
@@ -11,7 +12,8 @@ import 'common.dart';
 Future<CartLine?> showOpenItemSheet(BuildContext context) {
   final data = context.read<PosData>();
   if (data.openItemId == null) {
-    showMessage(context, 'Open items are not available right now', error: true);
+    showMessage(context, tr('Open items are not available right now'),
+        error: true);
     return Future.value(null);
   }
   return showModalBottomSheet<CartLine>(
@@ -39,7 +41,8 @@ class _OpenItemSheetState extends State<_OpenItemSheet> {
   void _add() {
     final name = _name.text.trim();
     final price = double.tryParse(_price.text) ?? 0;
-    if (name.isEmpty) return showMessage(context, 'Enter a name', error: true);
+    if (name.isEmpty)
+      return showMessage(context, tr('Enter a name'), error: true);
     final data = context.read<PosData>();
     Navigator.pop(
         context,
@@ -59,18 +62,18 @@ class _OpenItemSheetState extends State<_OpenItemSheet> {
             20, 0, 20, 16 + MediaQuery.viewInsetsOf(context).bottom),
         child:
             Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-          const Text('Open item',
+          Text(tr('Open item'),
               style: TextStyle(fontSize: 18, fontWeight: FontWeight.w900)),
-          Text('Sell something that is not on the menu',
+          Text(tr('Sell something that is not on the menu'),
               style: TextStyle(fontSize: 12, color: Colors.grey.shade600)),
           const SizedBox(height: 16),
           TextField(
             controller: _name,
             autofocus: true,
             textCapitalization: TextCapitalization.sentences,
-            decoration: const InputDecoration(
-                labelText: 'Item name',
-                hintText: 'e.g. Birthday cake service',
+            decoration: InputDecoration(
+                labelText: tr('Item name'),
+                hintText: tr('e.g. Birthday cake service'),
                 border: OutlineInputBorder()),
           ),
           const SizedBox(height: 12),
@@ -82,7 +85,7 @@ class _OpenItemSheetState extends State<_OpenItemSheet> {
                 keyboardType:
                     const TextInputType.numberWithOptions(decimal: true),
                 decoration: InputDecoration(
-                    labelText: 'Price',
+                    labelText: tr('Price'),
                     prefixText: m.symbol,
                     border: const OutlineInputBorder()),
               ),
@@ -96,8 +99,8 @@ class _OpenItemSheetState extends State<_OpenItemSheet> {
           const SizedBox(height: 12),
           TextField(
             controller: _notes,
-            decoration: const InputDecoration(
-                labelText: 'Note for the kitchen (optional)',
+            decoration: InputDecoration(
+                labelText: tr('Note for the kitchen (optional)'),
                 border: OutlineInputBorder()),
           ),
           const SizedBox(height: 16),

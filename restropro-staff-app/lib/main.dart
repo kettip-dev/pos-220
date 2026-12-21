@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'l10n/l10n.dart';
 import 'package:provider/provider.dart';
 
 import 'core/app_config.dart';
@@ -10,8 +11,9 @@ import 'state/pos_data.dart';
 import 'state/pos_layout.dart';
 import 'state/session.dart';
 
-void main() {
+Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
+  await AppLang.load();
   final session = Session()..restore();
   runApp(StaffApp(session: session));
 }

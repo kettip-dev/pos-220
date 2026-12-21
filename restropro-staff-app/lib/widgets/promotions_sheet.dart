@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../l10n/l10n.dart';
 import 'app_icon.dart';
 import 'package:provider/provider.dart';
 
@@ -101,7 +102,7 @@ class _PromotionsSheetState extends State<_PromotionsSheet> {
                 Row(children: [
                   const AppIcon(Icons.local_offer, color: Color(0xFFDB2777)),
                   const SizedBox(width: 8),
-                  const Text('Promotions & Coupons',
+                  Text(tr('Promotions & Coupons'),
                       style:
                           TextStyle(fontSize: 18, fontWeight: FontWeight.w900)),
                   const Spacer(),
@@ -120,12 +121,12 @@ class _PromotionsSheetState extends State<_PromotionsSheet> {
                       onSubmitted: (_) => _apply(),
                       decoration: InputDecoration(
                         prefixIcon: const AppIcon(Icons.confirmation_number),
-                        hintText: 'Voucher / coupon code',
+                        hintText: tr('Voucher / coupon code'),
                         border: const OutlineInputBorder(),
                         suffixIcon: cart.couponCode.isEmpty
                             ? null
                             : IconButton(
-                                tooltip: 'Remove code',
+                                tooltip: tr('Remove code'),
                                 onPressed: _removeCode,
                                 icon: const AppIcon(Icons.close)),
                       ),
@@ -136,7 +137,7 @@ class _PromotionsSheetState extends State<_PromotionsSheet> {
                     height: 56,
                     child: FilledButton(
                         onPressed: _busy ? null : _apply,
-                        child: const Text('Apply')),
+                        child: Text(tr('Apply'))),
                   ),
                 ]),
                 const SizedBox(height: 16),
@@ -205,7 +206,7 @@ class _PromotionsSheetState extends State<_PromotionsSheet> {
                             p['description'].toString(),
                         ].join(' · ')),
                         trailing: (p['promo_code'] ?? '').toString().isEmpty
-                            ? const Chip(label: Text('Automatic'))
+                            ? Chip(label: Text(tr('Automatic')))
                             : ActionChip(
                                 label: Text(p['promo_code'].toString()),
                                 onPressed: () {

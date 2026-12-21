@@ -1,4 +1,5 @@
 import '../core/money.dart';
+import '../l10n/l10n.dart';
 
 class OrderLine {
   OrderLine({
@@ -156,7 +157,7 @@ class FloorTable {
 
   factory FloorTable.fromJson(Map<String, dynamic> j) => FloorTable(
         id: toInt(j['id']),
-        title: (j['table_title'] ?? 'Table').toString(),
+        title: (j['table_title'] ?? tr('Table')).toString(),
         floor: j['floor']?.toString(),
         seats:
             j['seating_capacity'] == null ? null : toInt(j['seating_capacity']),
@@ -199,15 +200,15 @@ class ServiceRequest {
       );
 
   String get reasonLabel => switch (reason) {
-        'water' => 'Water',
-        'bill' => 'Asking for the bill',
-        'order_more' => 'Wants to order more',
-        'cutlery' => 'Cutlery',
-        'condiments' => 'Condiments',
-        'napkins' => 'Napkins',
-        'clean_table' => 'Clean table',
-        'complaint' => 'Complaint',
-        'captain' => 'Call captain',
-        _ => 'Other',
+        'water' => tr('Water'),
+        'bill' => tr('Asking for the bill'),
+        'order_more' => tr('Wants to order more'),
+        'cutlery' => tr('Cutlery'),
+        'condiments' => tr('Condiments'),
+        'napkins' => tr('Napkins'),
+        'clean_table' => tr('Clean table'),
+        'complaint' => tr('Complaint'),
+        'captain' => tr('Call captain'),
+        _ => tr('Other'),
       };
 }

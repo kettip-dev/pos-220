@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../l10n/l10n.dart';
 import '../widgets/app_icon.dart';
 import 'package:provider/provider.dart';
 
@@ -84,7 +85,7 @@ class _CartPanelState extends State<CartPanel> {
             const SizedBox(height: 12),
             Wrap(spacing: 8, runSpacing: 8, children: [
               ChoiceChip(
-                  label: const Text('Shared'),
+                  label: Text(tr('Shared')),
                   selected: line.seat == null,
                   onSelected: (_) => Navigator.pop(ctx, 0)),
               for (var s = 1; s <= n; s++)
@@ -125,7 +126,7 @@ class _CartPanelState extends State<CartPanel> {
     final api = context.read<StaffApi>();
     if (!session.canTakeOrders) {
       showMessage(context,
-          'Your account needs the POS permission to place orders. Ask a manager to add it.',
+          tr('Your account needs the POS permission to place orders. Ask a manager to add it.'),
           error: true);
       return;
     }
@@ -163,7 +164,7 @@ class _CartPanelState extends State<CartPanel> {
 
   Future<StoreTable?> _pickTable() async {
     final picked = await pickLiveTable(context,
-        title: 'Pick a table', selectedId: cart.table?.id);
+        title: tr('Pick a table'), selectedId: cart.table?.id);
     if (picked == null) return null;
     final t = StoreTable(
         id: picked.id,
@@ -184,7 +185,7 @@ class _CartPanelState extends State<CartPanel> {
       context: context,
       builder: (ctx) => StatefulBuilder(
         builder: (ctx, setD) => AlertDialog(
-          title: const Text('Discount'),
+          title: Text(tr('Discount')),
           content: Column(mainAxisSize: MainAxisSize.min, children: [
             SegmentedButton<bool>(
               segments: [
@@ -192,7 +193,7 @@ class _CartPanelState extends State<CartPanel> {
                     value: false,
                     label:
                         Text('Amount (${context.read<PosData>().currency})')),
-                const ButtonSegment(value: true, label: Text('Percent %')),
+                ButtonSegment(value: true, label: Text(tr('Percent %'))),
               ],
               selected: {percent},
               onSelectionChanged: (s) => setD(() => percent = s.first),
@@ -221,11 +222,11 @@ class _CartPanelState extends State<CartPanel> {
           actions: [
             TextButton(
                 onPressed: () => Navigator.pop(ctx, 0.0),
-                child: const Text('Remove')),
+                child: Text(tr('Remove'))),
             FilledButton(
                 onPressed: () =>
                     Navigator.pop(ctx, double.tryParse(c.text) ?? 0),
-                child: const Text('Apply')),
+                child: Text(tr('Apply'))),
           ],
         ),
       ),
@@ -239,16 +240,16 @@ class _CartPanelState extends State<CartPanel> {
     final label = await showDialog<String>(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: const Text('Hold this order'),
+        title: Text(tr('Hold this order')),
         content: TextField(
             controller: c,
             autofocus: true,
             decoration:
-                const InputDecoration(labelText: 'Name or note (optional)')),
+                InputDecoration(labelText: tr('Name or note (optional)'))),
         actions: [
           FilledButton(
               onPressed: () => Navigator.pop(ctx, c.text.trim()),
-              child: const Text('Hold'))
+              child: Text(tr('Hold')))
         ],
       ),
     );
@@ -256,8 +257,8 @@ class _CartPanelState extends State<CartPanel> {
     await HeldOrders.hold(cart,
         label.isEmpty ? 'Order ${TimeOfDay.now().format(context)}' : label);
     if (!mounted) return;
-    showMessage(
-        context, 'Order held. Recall it from “Held” on the New sale screen.');
+    showMessage(context,
+        tr('Order held. Recall it from “Held” on the New sale screen.'));
     cart.clear();
     _finish();
   }
@@ -285,7 +286,7 @@ class _CartPanelState extends State<CartPanel> {
                 child: Text.rich(
                   TextSpan(children: [
                     TextSpan(
-                        text: c == null ? 'Walk-in' : c.displayName,
+                        text: c == null ? tr('Walk-in') : c.displayName,
                         style: TextStyle(
                             fontWeight: FontWeight.w700,
                             color: c == null ? grey : const Color(0xFF0F172A))),
@@ -311,7 +312,7 @@ class _CartPanelState extends State<CartPanel> {
       ),
       if (c != null)
         IconButton(
-          tooltip: 'Back to walk-in',
+          tooltip: tr('Back to walk-in'),
           constraints: const BoxConstraints(minWidth: 44, minHeight: 44),
           onPressed: () => cart.setCustomer(null),
           icon: const AppIcon(Icons.close, size: 18, color: Color(0xFF94A3B8)),
@@ -329,11 +330,11 @@ class _CartPanelState extends State<CartPanel> {
             controller: c,
             autofocus: true,
             decoration:
-                const InputDecoration(hintText: 'e.g. no ice, less spicy')),
+                InputDecoration(hintText: tr('e.g. no ice, less spicy'))),
         actions: [
           FilledButton(
               onPressed: () => Navigator.pop(ctx, c.text),
-              child: const Text('Save'))
+              child: Text(tr('Save')))
         ],
       ),
     );
@@ -392,7 +393,7 @@ class _CartPanelState extends State<CartPanel> {
                     ].join(' · ')),
               trailing: cart.customer == null
                   ? TextButton(
-                      onPressed: _attachCustomer, child: const Text('Add'))
+                      onPressed: _attachCustomer, child: Text(tr('Add')))
                   : IconButton(
                       onPressed: () => cart.setCustomer(null),
                       icon: const AppIcon(Icons.close)),
@@ -410,7 +411,7 @@ class _CartPanelState extends State<CartPanel> {
               const AppIcon(Icons.receipt_long,
                   size: 20, color: Color(0xFF64748B)),
               const SizedBox(width: 6),
-              Text(widget.showSetup ? 'ORDER TICKET' : 'Ticket',
+              Text(widget.showSetup ? 'ORDER TICKET' : tr('Ticket'),
                   style: const TextStyle(
                       fontWeight: FontWeight.w800, color: Color(0xFF334155))),
               const SizedBox(width: 6),
@@ -437,7 +438,7 @@ class _CartPanelState extends State<CartPanel> {
                 Expanded(child: _customerInline()),
               ],
               IconButton(
-                tooltip: 'Clear ticket',
+                tooltip: tr('Clear ticket'),
                 onPressed: cart.isEmpty ? null : () => _confirmClear(),
                 icon: const AppIcon(Icons.delete_outline, color: Colors.red),
               ),
@@ -463,10 +464,10 @@ class _CartPanelState extends State<CartPanel> {
                   ),
                 const Spacer(),
                 Tooltip(
-                  message:
-                      'Later courses wait in the kitchen until you fire them from Orders',
+                  message: tr(
+                      'Later courses wait in the kitchen until you fire them from Orders'),
                   child: Row(children: [
-                    const Text('Hold later',
+                    Text(tr('Hold later'),
                         style: TextStyle(
                             fontSize: 12, fontWeight: FontWeight.w700)),
                     Switch(value: cart.holdLater, onChanged: cart.setHoldLater),
@@ -476,7 +477,7 @@ class _CartPanelState extends State<CartPanel> {
             ),
           Expanded(
             child: cart.isEmpty
-                ? const Center(
+                ? Center(
                     child: Column(mainAxisSize: MainAxisSize.min, children: [
                       CircleAvatar(
                           radius: 30,
@@ -484,9 +485,10 @@ class _CartPanelState extends State<CartPanel> {
                           child: AppIcon(Icons.shopping_cart_outlined,
                               color: Color(0xFF94A3B8))),
                       SizedBox(height: 10),
-                      Text('Ticket is empty',
+                      Text(tr('Ticket is empty'),
                           style: TextStyle(fontWeight: FontWeight.w800)),
-                      Text('Tap menu items to add them to this order ticket',
+                      Text(
+                          tr('Tap menu items to add them to this order ticket'),
                           style: TextStyle(
                               fontSize: 12, color: Color(0xFF94A3B8))),
                     ]),
@@ -527,7 +529,7 @@ class _CartPanelState extends State<CartPanel> {
             child: SafeArea(
               top: false,
               child: Column(children: [
-                _row('Items Net Total', money.format(t.subtotal)),
+                _row(tr('Items Net Total'), money.format(t.subtotal)),
                 if (cashier)
                   InkWell(
                     onTap: cart.isEmpty ? null : _editDiscount,
@@ -537,7 +539,7 @@ class _CartPanelState extends State<CartPanel> {
                         Text(
                             cart.discountPercent && cart.discount > 0
                                 ? 'Discount Total (${cart.discount.toStringAsFixed(0)}%)'
-                                : 'Discount Total',
+                                : tr('Discount Total'),
                             style: const TextStyle(
                                 fontSize: 13, color: Color(0xFF64748B))),
                         const SizedBox(width: 4),
@@ -570,7 +572,7 @@ class _CartPanelState extends State<CartPanel> {
                       Flexible(
                         child: Text(
                             cart.appliedPromotions.isEmpty
-                                ? 'Promotions & Coupons'
+                                ? tr('Promotions & Coupons')
                                 : cart.appliedPromotions
                                     .map((p) => p['title'])
                                     .join(', '),
@@ -599,12 +601,13 @@ class _CartPanelState extends State<CartPanel> {
                     ]),
                   ),
                 ),
-                _row('Tax Total', '+${money.format(t.tax)}'),
+                _row(tr('Tax Total'), '+${money.format(t.tax)}'),
                 if (t.serviceCharge > 0)
-                  _row('Service Charge', '+${money.format(t.serviceCharge)}'),
+                  _row(tr('Service Charge'),
+                      '+${money.format(t.serviceCharge)}'),
                 const Divider(height: 14),
                 Row(children: [
-                  const Text('Payable Total',
+                  Text(tr('Payable Total'),
                       style:
                           TextStyle(fontSize: 15, fontWeight: FontWeight.w800)),
                   const Spacer(),
@@ -626,7 +629,7 @@ class _CartPanelState extends State<CartPanel> {
                               borderRadius: BorderRadius.circular(10))),
                       onPressed: cart.isEmpty || _busy ? null : _hold,
                       icon: const AppIcon(Icons.save_outlined, size: 18),
-                      label: const Text('Draft'),
+                      label: Text(tr('Draft')),
                     ),
                   ),
                   if (!cashier || !data.prepaidOnly) ...[
@@ -643,7 +646,9 @@ class _CartPanelState extends State<CartPanel> {
                               cart.isEmpty || _busy ? null : _sendToKitchen,
                           icon: _sendIcon(),
                           label: Text(
-                              data.kitchenEnabled ? 'Kitchen' : 'Place Order',
+                              data.kitchenEnabled
+                                  ? tr('Kitchen')
+                                  : 'Place Order',
                               style:
                                   const TextStyle(fontWeight: FontWeight.w800)),
                         ),
@@ -662,7 +667,7 @@ class _CartPanelState extends State<CartPanel> {
                                   borderRadius: BorderRadius.circular(10))),
                           onPressed: cart.isEmpty || _busy ? null : _payNow,
                           icon: const AppIcon(Icons.payments_outlined),
-                          label: const Text('Pay',
+                          label: Text(tr('Pay'),
                               style: TextStyle(fontWeight: FontWeight.w800)),
                         ),
                       ),
@@ -681,16 +686,16 @@ class _CartPanelState extends State<CartPanel> {
     final ok = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: const Text('Clear this ticket?'),
-        content: const Text('All items on the ticket will be removed.'),
+        title: Text(tr('Clear this ticket?')),
+        content: Text(tr('All items on the ticket will be removed.')),
         actions: [
           TextButton(
               onPressed: () => Navigator.pop(ctx, false),
-              child: const Text('Back')),
+              child: Text(tr('Back'))),
           FilledButton(
               style: FilledButton.styleFrom(backgroundColor: Colors.red),
               onPressed: () => Navigator.pop(ctx, true),
-              child: const Text('Clear')),
+              child: Text(tr('Clear'))),
         ],
       ),
     );
@@ -901,11 +906,11 @@ class _TicketLine extends StatelessWidget {
                 action(Icons.event_seat_outlined, 'Seat', onSeat),
                 if (onCourse != null)
                   action(Icons.layers_outlined, 'Course', onCourse!),
-                action(Icons.sticky_note_2_outlined, 'Notes', onNote),
+                action(Icons.sticky_note_2_outlined, tr('Notes'), onNote),
                 if (cashier)
                   action(Icons.card_giftcard, 'Comp / Disc', onAdjust),
                 action(Icons.copy_outlined, 'Duplicate', onDuplicate),
-                action(Icons.delete_outline, 'Remove', onRemove,
+                action(Icons.delete_outline, tr('Remove'), onRemove,
                     color: const Color(0xFFDC2626)),
               ]),
             ],

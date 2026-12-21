@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../l10n/l10n.dart';
 import '../widgets/app_icon.dart';
 import 'package:provider/provider.dart';
 
@@ -200,13 +201,14 @@ class _PaymentScreenState extends State<PaymentScreen> {
     } else {
       amount = double.tryParse(_amount.text) ?? 0;
       if (amount <= 0) {
-        return showMessage(context, 'Enter an amount', error: true);
+        return showMessage(context, tr('Enter an amount'), error: true);
       }
       if (amount > _remaining + 0.001) amount = _remaining;
       if (type.isGiftCard) {
         final g = _gift;
         if (_reference.text.trim().isEmpty || g == null) {
-          return showMessage(context, 'Check the gift card first', error: true);
+          return showMessage(context, tr('Check the gift card first'),
+              error: true);
         }
         if (g['status'] != 'ACTIVE') {
           return showMessage(context, 'This gift card is ${g['status']}',
@@ -305,7 +307,7 @@ class _PaymentScreenState extends State<PaymentScreen> {
           invoiceNo: invoiceNo?.toString(),
           tableTitle: first?.tableTitle,
           diningLabel: first?.deliveryType == 'dinein'
-              ? 'Dine-in'
+              ? tr('Dine-in')
               : (first?.deliveryType ?? ''),
           cashier: session.name?.isNotEmpty == true
               ? session.name!
@@ -352,16 +354,16 @@ class _PaymentScreenState extends State<PaymentScreen> {
         final go = await showDialog<bool>(
           context: context,
           builder: (ctx) => AlertDialog(
-            title: const Text('Register is closed'),
-            content: const Text(
-                'Open a register (cash drawer) before taking payments.'),
+            title: Text(tr('Register is closed')),
+            content: Text(
+                tr('Open a register (cash drawer) before taking payments.')),
             actions: [
               TextButton(
                   onPressed: () => Navigator.pop(ctx, false),
-                  child: const Text('Later')),
+                  child: Text(tr('Later'))),
               FilledButton(
                   onPressed: () => Navigator.pop(ctx, true),
-                  child: const Text('Open register')),
+                  child: Text(tr('Open register'))),
             ],
           ),
         );
@@ -383,7 +385,7 @@ class _PaymentScreenState extends State<PaymentScreen> {
     final v = await showDialog<double>(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: const Text('Discount amount'),
+        title: Text(tr('Discount amount')),
         content: TextField(
             controller: c,
             autofocus: true,
@@ -391,10 +393,10 @@ class _PaymentScreenState extends State<PaymentScreen> {
         actions: [
           TextButton(
               onPressed: () => Navigator.pop(ctx, 0.0),
-              child: const Text('Remove')),
+              child: Text(tr('Remove'))),
           FilledButton(
               onPressed: () => Navigator.pop(ctx, double.tryParse(c.text) ?? 0),
-              child: const Text('Apply')),
+              child: Text(tr('Apply'))),
         ],
       ),
     );
@@ -458,13 +460,13 @@ class _PaymentScreenState extends State<PaymentScreen> {
                       _row('Service charge', m.format(_summary!.serviceCharge)),
                     InkWell(
                       onTap: _paid.isEmpty ? _editDiscount : null,
-                      child: _row('Discount',
-                          _discount > 0 ? '-${m.format(_discount)}' : 'Add',
+                      child: _row(tr('Discount'),
+                          _discount > 0 ? '-${m.format(_discount)}' : tr('Add'),
                           accent: true),
                     ),
                     const Divider(),
                   ],
-                  _row('Total', m.format(_total), big: true),
+                  _row(tr('Total'), m.format(_total), big: true),
                   if (data.currency == '\$')
                     _row('Total in riel',
                         m.khr((_total * data.usdToKhr / 100).round() * 100)),
@@ -480,7 +482,7 @@ class _PaymentScreenState extends State<PaymentScreen> {
             const SizedBox(height: 12),
             _loyaltyCard(m),
             const SizedBox(height: 16),
-            const Text('Payment method',
+            Text(tr('Payment method'),
                 style: TextStyle(fontWeight: FontWeight.w700)),
             const SizedBox(height: 8),
             Wrap(spacing: 8, runSpacing: 8, children: [
@@ -504,8 +506,8 @@ class _PaymentScreenState extends State<PaymentScreen> {
                 ),
             ]),
             if (types.isEmpty)
-              const Text(
-                  'No payment methods are active. Add one in Settings → Payment types.'),
+              Text(tr(
+                  'No payment methods are active. Add one in Settings → Payment types.')),
             const SizedBox(height: 16),
             if (_type?.isCash == true) ...[
               TextField(
@@ -515,7 +517,7 @@ class _PaymentScreenState extends State<PaymentScreen> {
                     const TextInputType.numberWithOptions(decimal: true),
                 decoration: InputDecoration(
                   labelText: 'Cash received (${data.currency})',
-                  helperText: 'Leave empty for exact cash',
+                  helperText: tr('Leave empty for exact cash'),
                   border: const OutlineInputBorder(),
                 ),
               ),
@@ -571,7 +573,8 @@ class _PaymentScreenState extends State<PaymentScreen> {
                 decoration: InputDecoration(
                     labelText: 'Amount (${data.currency})',
                     border: const OutlineInputBorder(),
-                    helperText: 'Lower it to split the bill across methods'),
+                    helperText:
+                        tr('Lower it to split the bill across methods')),
               ),
               const SizedBox(height: 12),
               if (_type!.isGiftCard) ...[
@@ -581,9 +584,9 @@ class _PaymentScreenState extends State<PaymentScreen> {
                       controller: _reference,
                       onSubmitted: (_) => _checkGift(),
                       onChanged: (_) => setState(() => _gift = null),
-                      decoration: const InputDecoration(
+                      decoration: InputDecoration(
                           prefixIcon: AppIcon(Icons.qr_code_scanner),
-                          labelText: 'Gift card number',
+                          labelText: tr('Gift card number'),
                           border: OutlineInputBorder()),
                     ),
                   ),
@@ -592,7 +595,7 @@ class _PaymentScreenState extends State<PaymentScreen> {
                     height: 56,
                     child: FilledButton.tonal(
                         onPressed: _giftBusy ? null : _checkGift,
-                        child: const Text('Check')),
+                        child: Text(tr('Check'))),
                   ),
                 ]),
                 if (_gift != null)
@@ -611,8 +614,8 @@ class _PaymentScreenState extends State<PaymentScreen> {
               ] else
                 TextField(
                   controller: _reference,
-                  decoration: const InputDecoration(
-                      labelText: 'Reference / approval code (optional)',
+                  decoration: InputDecoration(
+                      labelText: tr('Reference / approval code (optional)'),
                       border: OutlineInputBorder()),
                 ),
             ],
@@ -672,7 +675,7 @@ class _PaymentScreenState extends State<PaymentScreen> {
                   style: TextStyle(color: Colors.grey.shade700, fontSize: 12)),
               Wrap(spacing: 6, children: [
                 ChoiceChip(
-                    label: const Text('None'),
+                    label: Text(tr('None')),
                     selected: _redeem == 0,
                     onSelected: (_) => _setRedeem(0)),
                 if (_maxRedeem >= (_loyalty?.minRedeem ?? 0) &&

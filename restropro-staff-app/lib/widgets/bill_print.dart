@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../l10n/l10n.dart';
 import 'package:provider/provider.dart';
 
 import '../core/api.dart';
@@ -19,10 +20,10 @@ Future<void> printBill(
   final printer = data.defaultPrinter;
   if (printer == null) {
     return showMessage(context,
-        'No receipt printer is set up. Add one in Bong POS → Settings → Printers.',
+        tr('No receipt printer is set up. Add one in Bong POS → Settings → Printers.'),
         error: true);
   }
-  if (ids.isEmpty) return showMessage(context, 'Nothing unpaid to print');
+  if (ids.isEmpty) return showMessage(context, tr('Nothing unpaid to print'));
   try {
     final s = await api.paymentSummary(ids);
     final bill = ReceiptData(

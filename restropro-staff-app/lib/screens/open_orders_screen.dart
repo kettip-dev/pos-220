@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../l10n/l10n.dart';
 import '../widgets/app_icon.dart';
 import 'package:provider/provider.dart';
 
@@ -27,11 +28,11 @@ enum _Tab { all, dineIn, takeaway, unpaid, paid }
 
 extension on _Tab {
   String get label => switch (this) {
-        _Tab.all => 'All',
-        _Tab.dineIn => 'Dine-in',
-        _Tab.takeaway => 'Takeaway',
-        _Tab.unpaid => 'Unpaid',
-        _Tab.paid => 'Paid',
+        _Tab.all => tr('All'),
+        _Tab.dineIn => tr('Dine-in'),
+        _Tab.takeaway => tr('Takeaway'),
+        _Tab.unpaid => tr('Unpaid'),
+        _Tab.paid => tr('Paid'),
       };
 }
 
@@ -103,15 +104,15 @@ class _OpenOrdersScreenState extends State<OpenOrdersScreen>
       context: context,
       builder: (ctx) => AlertDialog(
         title: Text('Complete ${g.label}?'),
-        content: const Text(
-            'The order is paid. Completing it closes it and frees the table.'),
+        content: Text(tr(
+            'The order is paid. Completing it closes it and frees the table.')),
         actions: [
           TextButton(
               onPressed: () => Navigator.pop(ctx, false),
-              child: const Text('Back')),
+              child: Text(tr('Back'))),
           FilledButton(
               onPressed: () => Navigator.pop(ctx, true),
-              child: const Text('Complete')),
+              child: Text(tr('Complete'))),
         ],
       ),
     );
@@ -223,8 +224,8 @@ class _OpenOrdersScreenState extends State<OpenOrdersScreen>
       height: 44,
       child: TextField(
         onChanged: (v) => setState(() => _q = v.trim()),
-        decoration: const InputDecoration(
-          hintText: 'Search token, table, customer',
+        decoration: InputDecoration(
+          hintText: tr('Search token, table, customer'),
           prefixIcon: AppIcon(Icons.search, size: 20, color: _slate500),
           contentPadding: EdgeInsets.zero,
           filled: true,
@@ -245,16 +246,18 @@ class _OpenOrdersScreenState extends State<OpenOrdersScreen>
     // Thin stats strip instead of four big KPI cards.
     final longest = all.where((g) => g.started != null).firstOrNull;
     final stats = Wrap(spacing: 18, runSpacing: 4, children: [
-      _Stat('Active', '${all.length}', _slate900,
+      _Stat(tr('Active'), '${all.length}', _slate900,
           onTap: () => setState(() => _tab = _Tab.all)),
-      _Stat('Unpaid', money.format(unpaid.fold(0.0, (s, g) => s + g.amount)),
+      _Stat(
+          tr('Unpaid'),
+          money.format(unpaid.fold(0.0, (s, g) => s + g.amount)),
           const Color(0xFFB45309),
           onTap: () => setState(() => _tab = _Tab.unpaid)),
-      _Stat(
-          'Paid', money.format(paid.fold(0.0, (s, g) => s + g.amount)), _green,
+      _Stat(tr('Paid'), money.format(paid.fold(0.0, (s, g) => s + g.amount)),
+          _green,
           onTap: () => setState(() => _tab = _Tab.paid)),
       _Stat(
-          'Longest wait',
+          tr('Longest wait'),
           longest == null
               ? '–'
               : '${_elapsed(longest.started)} · ${longest.label}',
@@ -302,8 +305,8 @@ class _OpenOrdersScreenState extends State<OpenOrdersScreen>
           onAddItems: g.isDineIn && canAdd ? () => _addItems(g) : null,
         );
 
-    final empty = const EmptyView(
-        icon: Icons.receipt_long_outlined, text: 'No orders here');
+    final empty = EmptyView(
+        icon: Icons.receipt_long_outlined, text: tr('No orders here'));
 
     if (!wide) {
       return Column(children: [
@@ -368,9 +371,9 @@ class _OpenOrdersScreenState extends State<OpenOrdersScreen>
           ),
           Expanded(
             child: selected == null
-                ? const EmptyView(
+                ? EmptyView(
                     icon: Icons.receipt_long_outlined,
-                    text: 'Pick an order to see it')
+                    text: tr('Pick an order to see it'))
                 : detailFor(selected),
           ),
         ]),
@@ -391,9 +394,9 @@ Color _ageColor(DateTime? d) {
 String _typeLabel(OrderGroup g) {
   if (g.isDineIn) return g.label;
   return switch (g.orders.first.deliveryType) {
-    'delivery' => 'Delivery',
-    'roomservice' => 'Room Service',
-    _ => 'Take Away',
+    'delivery' => tr('Delivery'),
+    'roomservice' => tr('Room Service'),
+    _ => tr('Take Away'),
   };
 }
 
@@ -546,8 +549,8 @@ class _OrderRow extends StatelessWidget {
                       const SizedBox(width: 6),
                       Text(
                           allReady
-                              ? 'All ready'
-                              : '${g.readyCount}/${items.length} ready',
+                              ? tr('All ready')
+                              : '${g.readyCount}/${items.length} ${tr('ready')}',
                           style: TextStyle(
                               fontSize: 11,
                               fontWeight: FontWeight.w700,
@@ -572,7 +575,7 @@ class _OrderRow extends StatelessWidget {
                           color: _ageColor(g.started))),
                 const SizedBox(width: 8),
                 Tooltip(
-                  message: g.isUnpaid ? 'Unpaid' : 'Paid',
+                  message: g.isUnpaid ? tr('Unpaid') : tr('Paid'),
                   child: Container(
                     width: 8,
                     height: 8,
@@ -664,7 +667,7 @@ class _OrderDetail extends StatelessWidget {
               color: unpaid ? _orange : _green, shape: BoxShape.circle),
         ),
         const SizedBox(width: 6),
-        Text(unpaid ? 'Unpaid' : 'Paid',
+        Text(unpaid ? tr('Unpaid') : tr('Paid'),
             style: TextStyle(
                 fontWeight: FontWeight.w800, color: unpaid ? _orange : _green)),
       ]),
@@ -683,7 +686,10 @@ class _OrderDetail extends StatelessWidget {
           ),
         ),
         const SizedBox(width: 10),
-        Text(allReady ? 'All ready · serve' : '$ready/${items.length} ready',
+        Text(
+            allReady
+                ? tr('All ready')
+                : '$ready/${items.length} ${tr('ready')}',
             style: TextStyle(
                 fontSize: 12,
                 fontWeight: FontWeight.w800,
@@ -740,7 +746,7 @@ class _OrderDetail extends StatelessWidget {
         height: 52,
         child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
           Tooltip(
-            message: 'Print bill',
+            message: tr('Print bill'),
             child: TextButton(
                 style: iconBtn,
                 onPressed: onPrint,
@@ -752,7 +758,7 @@ class _OrderDetail extends StatelessWidget {
                 style: iconBtn,
                 onPressed: onAddItems,
                 icon: const AppIcon(Icons.add, size: 22),
-                label: const Text('Add items',
+                label: Text(tr('Add items'),
                     style: TextStyle(fontWeight: FontWeight.w700))),
           ],
           const SizedBox(width: 8),
@@ -765,7 +771,7 @@ class _OrderDetail extends StatelessWidget {
                       style: FilledButton.styleFrom(
                           backgroundColor: const Color(0xFF2E9B1E),
                           shape: const RoundedRectangleBorder()),
-                      child: Text('Pay ${money.format(g.amount)}',
+                      child: Text('${tr('Pay')} ${money.format(g.amount)}',
                           style: const TextStyle(
                               fontSize: 16, fontWeight: FontWeight.w800)),
                     )
@@ -775,7 +781,7 @@ class _OrderDetail extends StatelessWidget {
                           backgroundColor: const Color(0xFFEAF5E8),
                           foregroundColor: const Color(0xFF15803D),
                           shape: const RoundedRectangleBorder()),
-                      child: const Text('Complete',
+                      child: Text(tr('Complete'),
                           style: TextStyle(
                               fontSize: 16, fontWeight: FontWeight.w800)),
                     ),
@@ -807,7 +813,7 @@ class _OrderDetail extends StatelessWidget {
       Padding(
         padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
         child: Row(children: [
-          const Text('Total',
+          Text(tr('Total'),
               style: TextStyle(
                   fontSize: 15, fontWeight: FontWeight.w700, color: _slate500)),
           const Spacer(),

@@ -1,4 +1,5 @@
 import '../core/money.dart';
+import '../l10n/l10n.dart';
 
 class MenuCategory {
   MenuCategory({required this.id, required this.title});
@@ -159,7 +160,7 @@ class StoreTable {
   final int? seats;
   factory StoreTable.fromJson(Map<String, dynamic> j) => StoreTable(
         id: toInt(j['id']),
-        title: (j['table_title'] ?? j['title'] ?? 'Table').toString(),
+        title: (j['table_title'] ?? j['title'] ?? tr('Table')).toString(),
         floor: j['floor']?.toString(),
         seats:
             j['seating_capacity'] == null ? null : toInt(j['seating_capacity']),

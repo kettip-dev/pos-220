@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../l10n/l10n.dart';
 import 'app_icon.dart';
 
 void showMessage(BuildContext context, String message, {bool error = false}) {
@@ -26,8 +27,7 @@ class ErrorView extends StatelessWidget {
           const SizedBox(height: 12),
           Text(message, textAlign: TextAlign.center),
           const SizedBox(height: 16),
-          FilledButton.tonal(
-              onPressed: onRetry, child: const Text('Try again')),
+          FilledButton.tonal(onPressed: onRetry, child: Text(tr('Try again'))),
         ]),
       ),
     );

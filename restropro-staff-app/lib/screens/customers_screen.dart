@@ -1,4 +1,5 @@
 import 'dart:async';
+import '../l10n/l10n.dart';
 
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
@@ -77,32 +78,33 @@ class _CustomersScreenState extends State<CustomersScreen> {
     final ok = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: const Text('New customer'),
+        title: Text(tr('New customer')),
         content: Column(mainAxisSize: MainAxisSize.min, children: [
           TextField(
               controller: phone,
               autofocus: true,
               keyboardType: TextInputType.phone,
-              decoration: const InputDecoration(labelText: 'Phone')),
+              decoration: InputDecoration(labelText: tr('Phone'))),
           const SizedBox(height: 8),
           TextField(
               controller: name,
               textCapitalization: TextCapitalization.words,
-              decoration: const InputDecoration(labelText: 'Name')),
+              decoration: InputDecoration(labelText: tr('Name'))),
         ]),
         actions: [
           TextButton(
               onPressed: () => Navigator.pop(ctx, false),
-              child: const Text('Cancel')),
+              child: Text(tr('Cancel'))),
           FilledButton(
               onPressed: () => Navigator.pop(ctx, true),
-              child: const Text('Save')),
+              child: Text(tr('Save'))),
         ],
       ),
     );
     if (ok != true || !mounted) return;
     if (name.text.trim().isEmpty || phone.text.trim().isEmpty) {
-      return showMessage(context, 'Enter a name and phone number', error: true);
+      return showMessage(context, tr('Enter a name and phone number'),
+          error: true);
     }
     try {
       final c = await context
@@ -131,8 +133,8 @@ class _CustomersScreenState extends State<CustomersScreen> {
             child: TextField(
               controller: _q,
               onChanged: _search,
-              decoration: const InputDecoration(
-                hintText: 'Search name or phone',
+              decoration: InputDecoration(
+                hintText: tr('Search name or phone'),
                 hintStyle: TextStyle(color: _slate400),
                 prefixIcon: AppIcon(Icons.search, size: 20, color: _slate500),
                 filled: true,
@@ -147,7 +149,7 @@ class _CustomersScreenState extends State<CustomersScreen> {
         ),
         const SizedBox(width: 8),
         Tooltip(
-          message: 'New customer',
+          message: tr('New customer'),
           child: Material(
             color: _green,
             borderRadius: BorderRadius.circular(8),
@@ -172,8 +174,8 @@ class _CustomersScreenState extends State<CustomersScreen> {
       if (_list.isEmpty) {
         return _loading
             ? const Center(child: CircularProgressIndicator())
-            : const EmptyView(
-                icon: Icons.person_outline, text: 'No customers found');
+            : EmptyView(
+                icon: Icons.person_outline, text: tr('No customers found'));
       }
       return RefreshIndicator(
         onRefresh: _load,
@@ -223,8 +225,7 @@ class _CustomersScreenState extends State<CustomersScreen> {
       SizedBox(width: width >= 1200 ? 440 : 380, child: list),
       Expanded(
         child: selected == null
-            ? const EmptyView(
-                icon: Icons.person_outline, text: 'Pick a customer')
+            ? EmptyView(icon: Icons.person_outline, text: tr('Pick a customer'))
             : _Profile(
                 key: ValueKey(selected.phone),
                 customer: selected,
@@ -318,28 +319,31 @@ class _ProfileState extends State<_Profile> {
             ),
           ]),
           const SizedBox(height: 20),
-          _info(Icons.phone, 'Phone', c.phone),
-          if ((c.email ?? '').isNotEmpty) _info(Icons.mail, 'Email', c.email!),
-          if (c.groupLabel != null) _info(Icons.groups, 'Group', c.groupLabel!),
-          _info(Icons.star, 'Points', '${c.points}'),
+          _info(Icons.phone, tr('Phone'), c.phone),
+          if ((c.email ?? '').isNotEmpty)
+            _info(Icons.mail, tr('Email'), c.email!),
+          if (c.groupLabel != null)
+            _info(Icons.groups, tr('Group'), c.groupLabel!),
+          _info(Icons.star, tr('Points'), '${c.points}'),
           if ((c.allergies ?? '').isNotEmpty)
-            _info(Icons.warning_amber, 'Allergies', c.allergies!,
+            _info(Icons.warning_amber, tr('Allergies'), c.allergies!,
                 color: const Color(0xFFB45309)),
-          if ((c.notes ?? '').isNotEmpty) _info(Icons.notes, 'Notes', c.notes!),
+          if ((c.notes ?? '').isNotEmpty)
+            _info(Icons.notes, tr('Notes'), c.notes!),
           const SizedBox(height: 20),
-          const Text('Recent orders',
+          Text(tr('Recent orders'),
               style: TextStyle(
                   fontSize: 16, fontWeight: FontWeight.w800, color: _slate900)),
           const SizedBox(height: 8),
           if (_noAccess)
-            const Text('Order history needs the Customers permission.',
+            Text(tr('Order history needs the Customers permission.'),
                 style: TextStyle(color: _slate400))
           else if (_invoices == null)
             const Padding(
                 padding: EdgeInsets.all(12),
                 child: Center(child: CircularProgressIndicator()))
           else if (_invoices!.isEmpty)
-            const Text('No orders yet', style: TextStyle(color: _slate400))
+            Text(tr('No orders yet'), style: TextStyle(color: _slate400))
           else
             for (final inv in _invoices!)
               Container(
@@ -374,7 +378,7 @@ class _ProfileState extends State<_Profile> {
                 backgroundColor: _green, shape: const RoundedRectangleBorder()),
             onPressed: widget.onStartOrder,
             icon: const AppIcon(Icons.add_shopping_cart, size: 22),
-            label: const Text('Start order',
+            label: Text(tr('Start order'),
                 style: TextStyle(fontSize: 17, fontWeight: FontWeight.w800)),
           ),
         ),

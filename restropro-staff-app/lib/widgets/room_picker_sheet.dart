@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../l10n/l10n.dart';
 import 'app_icon.dart';
 import 'package:provider/provider.dart';
 
@@ -108,12 +109,12 @@ class _RoomPickerState extends State<_RoomPicker> {
         Row(children: [
           const AppIcon(Icons.bed, color: _violet),
           const SizedBox(width: 8),
-          const Expanded(
-            child: Text('Room Service · pick the room',
+          Expanded(
+            child: Text(tr('Room Service · pick the room'),
                 style: TextStyle(fontSize: 18, fontWeight: FontWeight.w900)),
           ),
           IconButton(
-              tooltip: 'Refresh',
+              tooltip: tr('Refresh'),
               onPressed: _loading ? null : _load,
               icon: const AppIcon(Icons.refresh)),
         ]),
@@ -126,12 +127,12 @@ class _RoomPickerState extends State<_RoomPicker> {
           onSubmitted: (_) => exact ? null : _checkTyped(),
           decoration: InputDecoration(
             prefixIcon: const AppIcon(Icons.search),
-            hintText: 'Room number or guest name',
+            hintText: tr('Room number or guest name'),
             border: const OutlineInputBorder(),
             suffixIcon: q.isNotEmpty && !exact
                 ? TextButton(
                     onPressed: _checking ? null : _checkTyped,
-                    child: const Text('Check room'))
+                    child: Text(tr('Check room')))
                 : null,
           ),
         ),
@@ -152,7 +153,7 @@ class _RoomPickerState extends State<_RoomPicker> {
                           style: const TextStyle(color: Color(0xFFE11D48))))
                   : shown.isEmpty
                       ? Center(
-                          child: Text('No checked-in rooms found',
+                          child: Text(tr('No checked-in rooms found'),
                               style: TextStyle(color: Colors.grey.shade600)))
                       : GridView.builder(
                           gridDelegate:
@@ -193,8 +194,9 @@ class _RoomPickerState extends State<_RoomPicker> {
                                                 fontWeight: FontWeight.w900)),
                                         const Spacer(),
                                         if (!r.canPostCharges)
-                                          const Tooltip(
-                                            message: 'Cannot charge to room',
+                                          Tooltip(
+                                            message:
+                                                tr('Cannot charge to room'),
                                             child: AppIcon(
                                                 Icons.warning_amber_rounded,
                                                 size: 18,
@@ -237,9 +239,9 @@ class _RoomPickerState extends State<_RoomPicker> {
           Expanded(
             child: TextField(
               controller: _note,
-              decoration: const InputDecoration(
+              decoration: InputDecoration(
                   isDense: true,
-                  hintText: 'Delivery note (e.g. knock softly)',
+                  hintText: tr('Delivery note (e.g. knock softly)'),
                   border: OutlineInputBorder()),
             ),
           ),

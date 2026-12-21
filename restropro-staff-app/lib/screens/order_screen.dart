@@ -1,4 +1,5 @@
 import 'dart:async';
+import '../l10n/l10n.dart';
 
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
@@ -247,7 +248,7 @@ class _OrderScreenState extends State<OrderScreen> {
               mainAxisAlignment: MainAxisAlignment.center,
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                const Text('OFTEN WITH',
+                Text(tr('OFTEN WITH'),
                     style: TextStyle(
                         fontSize: 10,
                         fontWeight: FontWeight.w800,
@@ -262,7 +263,7 @@ class _OrderScreenState extends State<OrderScreen> {
         ),
         Expanded(
           child: picks.isEmpty
-              ? Text('No suggestions yet',
+              ? Text(tr('No suggestions yet'),
                   style: TextStyle(fontSize: 12, color: Colors.grey.shade500))
               : ListView(scrollDirection: Axis.horizontal, children: [
                   for (final it in picks)
@@ -334,17 +335,17 @@ class _OrderScreenState extends State<OrderScreen> {
                 mainAxisSize: MainAxisSize.min,
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  const Text('86 board',
+                  Text(tr('86 board'),
                       style:
                           TextStyle(fontSize: 18, fontWeight: FontWeight.w900)),
-                  Text('Sold-out items. Long-press any menu item to 86 it.',
+                  Text(tr('Sold-out items. Long-press any menu item to 86 it.'),
                       style:
                           TextStyle(fontSize: 12, color: Colors.grey.shade600)),
                   const SizedBox(height: 10),
                   if (out.isEmpty)
-                    const Padding(
+                    Padding(
                       padding: EdgeInsets.symmetric(vertical: 24),
-                      child: Center(child: Text('Nothing is sold out')),
+                      child: Center(child: Text(tr('Nothing is sold out'))),
                     ),
                   Flexible(
                     child: ListView(shrinkWrap: true, children: [
@@ -356,7 +357,7 @@ class _OrderScreenState extends State<OrderScreen> {
                           title: Text(it.title),
                           trailing: OutlinedButton(
                               onPressed: () => _toggleSoldOut(it),
-                              child: const Text('Back in stock')),
+                              child: Text(tr('Back in stock'))),
                         ),
                     ]),
                   ),
@@ -381,10 +382,10 @@ class _OrderScreenState extends State<OrderScreen> {
         actions: [
           TextButton(
               onPressed: () => Navigator.pop(ctx, false),
-              child: const Text('Back')),
+              child: Text(tr('Back'))),
           FilledButton(
               onPressed: () => Navigator.pop(ctx, true),
-              child: Text(makeSoldOut ? 'Sold out' : 'Available')),
+              child: Text(makeSoldOut ? 'Sold out' : tr('Available'))),
         ],
       ),
     );
@@ -409,7 +410,7 @@ class _OrderScreenState extends State<OrderScreen> {
   Future<void> _recall() async {
     final held = await HeldOrders.list();
     if (!mounted) return;
-    if (held.isEmpty) return showMessage(context, 'No held orders');
+    if (held.isEmpty) return showMessage(context, tr('No held orders'));
     final money = context.read<PosData>().money;
     final pick = await showModalBottomSheet<HeldOrder>(
       context: context,
@@ -419,8 +420,8 @@ class _OrderScreenState extends State<OrderScreen> {
         builder: (ctx, setS) => FractionallySizedBox(
           heightFactor: 0.7,
           child: Column(children: [
-            const ListTile(
-                title: Text('Held orders',
+            ListTile(
+                title: Text(tr('Held orders'),
                     style:
                         TextStyle(fontWeight: FontWeight.w800, fontSize: 18))),
             Expanded(
@@ -451,16 +452,15 @@ class _OrderScreenState extends State<OrderScreen> {
       final replace = await showDialog<bool>(
         context: context,
         builder: (ctx) => AlertDialog(
-          title: const Text('Replace current order?'),
-          content:
-              const Text('The items on the current ticket will be cleared.'),
+          title: Text(tr('Replace current order?')),
+          content: Text(tr('The items on the current ticket will be cleared.')),
           actions: [
             TextButton(
                 onPressed: () => Navigator.pop(ctx, false),
-                child: const Text('Back')),
+                child: Text(tr('Back'))),
             FilledButton(
                 onPressed: () => Navigator.pop(ctx, true),
-                child: const Text('Replace')),
+                child: Text(tr('Replace'))),
           ],
         ),
       );
@@ -506,7 +506,7 @@ class _OrderScreenState extends State<OrderScreen> {
       if (data.favoriteIds.isNotEmpty)
         (
           _favorites,
-          'Favorites',
+          tr('Favorites'),
           data.items.where((i) => data.favoriteIds.contains(i.id)).length,
           const Color(0xFFF59E0B)
         ),
@@ -571,7 +571,7 @@ class _OrderScreenState extends State<OrderScreen> {
     if (!grouped) {
       grid = items.isEmpty
           ? Center(
-              child: Text('No items',
+              child: Text(tr('No items'),
                   style: TextStyle(color: Colors.grey.shade600)))
           : GridView.builder(
               padding: EdgeInsets.fromLTRB(0, 4, 0, bottomPad),
@@ -634,7 +634,7 @@ class _OrderScreenState extends State<OrderScreen> {
                 onChanged: (v) => setState(() => _query = v.trim()),
                 style: const TextStyle(fontSize: 15),
                 decoration: InputDecoration(
-                  hintText: 'Search menu',
+                  hintText: tr('Search menu'),
                   hintStyle: const TextStyle(color: Color(0xFF94A3B8)),
                   prefixIcon: const AppIcon(Icons.search,
                       size: 20, color: Color(0xFF64748B)),
@@ -666,7 +666,7 @@ class _OrderScreenState extends State<OrderScreen> {
               const SizedBox(width: 8),
               _SquareButton(
                   icon: Icons.card_giftcard,
-                  tooltip: 'Gift cards',
+                  tooltip: tr('Gift cards'),
                   color: const Color(0xFFDB2777),
                   onTap: () =>
                       showGiftCardSheet(context, customer: _cart.customer)),
@@ -674,7 +674,7 @@ class _OrderScreenState extends State<OrderScreen> {
             const SizedBox(width: 8),
             _SquareButton(
                 icon: Icons.post_add,
-                tooltip: 'Open item',
+                tooltip: tr('Open item'),
                 color: const Color(0xFF0284C7),
                 onTap: () async {
                   final line = await showOpenItemSheet(context);
@@ -684,7 +684,7 @@ class _OrderScreenState extends State<OrderScreen> {
               const SizedBox(width: 8),
               _SquareButton(
                   icon: Icons.block,
-                  tooltip: '86 board (sold out)',
+                  tooltip: tr('86 board (sold out)'),
                   color: const Color(0xFFE11D48),
                   onTap: _soldOutBoard),
             ],
@@ -693,13 +693,13 @@ class _OrderScreenState extends State<OrderScreen> {
             if (wide) _barDivider else const SizedBox(width: 8),
             _SquareButton(
                 icon: Icons.history,
-                tooltip: 'Held orders',
+                tooltip: tr('Held orders'),
                 flat: wide,
                 onTap: _recall),
           ],
           if (wide) ...[
             PopupMenuButton<String>(
-              tooltip: 'More tools',
+              tooltip: tr('More tools'),
               position: PopupMenuPosition.under,
               onSelected: (v) async {
                 switch (v) {
@@ -724,25 +724,25 @@ class _OrderScreenState extends State<OrderScreen> {
                         title: Text(
                             layout.showImages ? 'Text tiles' : 'Photo tiles'))),
                 if (cashier)
-                  const PopupMenuItem(
+                  PopupMenuItem(
                       value: 'gift',
                       child: ListTile(
                           leading: AppIcon(Icons.card_giftcard,
                               color: Color(0xFFDB2777)),
-                          title: Text('Gift cards'))),
-                const PopupMenuItem(
+                          title: Text(tr('Gift cards')))),
+                PopupMenuItem(
                     value: 'open',
                     child: ListTile(
                         leading:
                             AppIcon(Icons.post_add, color: Color(0xFF0284C7)),
-                        title: Text('Open item'))),
+                        title: Text(tr('Open item')))),
                 if (cashier)
-                  const PopupMenuItem(
+                  PopupMenuItem(
                       value: '86',
                       child: ListTile(
                           leading:
                               AppIcon(Icons.block, color: Color(0xFFE11D48)),
-                          title: Text('86 board (sold out)'))),
+                          title: Text(tr('86 board (sold out)')))),
               ],
               child: const SizedBox(
                 width: 48,
@@ -1009,7 +1009,7 @@ class _ItemTile extends StatelessWidget {
                       color: const Color(0xE6DC2626),
                       borderRadius: BorderRadius.circular(8),
                       border: Border.all(color: Colors.white, width: 2)),
-                  child: const Text('SOLD OUT',
+                  child: Text(tr('SOLD OUT'),
                       style: TextStyle(
                           color: Colors.white,
                           fontWeight: FontWeight.w900,
@@ -1069,7 +1069,7 @@ class _OrderSetup extends StatelessWidget {
 
   Future<void> _pickTable(BuildContext context) async {
     final picked = await pickLiveTable(context,
-        title: 'Pick a table', selectedId: cart.table?.id);
+        title: tr('Pick a table'), selectedId: cart.table?.id);
     if (picked == null) return;
     cart.setTable(StoreTable(
         id: picked.id,
@@ -1207,7 +1207,7 @@ class _OrderSetup extends StatelessWidget {
                   if (order && cart.dining == DiningType.dinein) ...[
                     picker(
                       icon: Icons.chair_outlined,
-                      label: 'Table',
+                      label: tr('Table'),
                       value: cart.table?.title ?? 'Select Table',
                       onTap: lockTable ? null : () => _pickTable(context),
                     ),
@@ -1222,7 +1222,7 @@ class _OrderSetup extends StatelessWidget {
                         const AppIcon(Icons.people_alt_outlined,
                             size: 20, color: Color(0xFF64748B)),
                         IconButton(
-                          tooltip: 'Fewer guests',
+                          tooltip: tr('Fewer guests'),
                           visualDensity: VisualDensity.compact,
                           onPressed: cart.guests <= 0
                               ? null
@@ -1233,7 +1233,7 @@ class _OrderSetup extends StatelessWidget {
                             style: const TextStyle(
                                 fontSize: 16, fontWeight: FontWeight.w800)),
                         IconButton(
-                          tooltip: 'More guests',
+                          tooltip: tr('More guests'),
                           visualDensity: VisualDensity.compact,
                           onPressed: () => cart.setGuests(cart.guests + 1),
                           icon: const AppIcon(Icons.add_circle_outline),
@@ -1250,7 +1250,7 @@ class _OrderSetup extends StatelessWidget {
                   if (order && cart.dining == DiningType.roomservice) ...[
                     picker(
                       icon: Icons.bed,
-                      label: 'Room',
+                      label: tr('Room'),
                       value: cart.room == null
                           ? 'Pick a room'
                           : '${cart.room!.roomNumber} · ${cart.room!.guestName ?? 'Guest'}',
@@ -1269,7 +1269,7 @@ class _OrderSetup extends StatelessWidget {
                   if (customer)
                     picker(
                       icon: Icons.person_outline,
-                      label: 'Customer',
+                      label: tr('Customer'),
                       value: c == null
                           ? 'WALK-IN CUSTOMER'
                           : (c.name.isEmpty ? c.phone : c.name),
@@ -1332,7 +1332,7 @@ class _CartBar extends StatelessWidget {
           style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(58)),
           onPressed: () => Navigator.of(context).push(MaterialPageRoute(
             builder: (_) => Scaffold(
-              appBar: AppBar(title: const Text('Current order')),
+              appBar: AppBar(title: Text(tr('Current order'))),
               body: CartPanel(
                   cart: cart,
                   closeOnDone: closeOnDone,
@@ -1347,7 +1347,7 @@ class _CartBar extends StatelessWidget {
                 child: Text('${cart.count}',
                     style: const TextStyle(color: Colors.white, fontSize: 13))),
             const SizedBox(width: 12),
-            const Text('View order'),
+            Text(tr('View order')),
             const Spacer(),
             Text(data.money.format(t.total)),
           ]),

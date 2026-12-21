@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../l10n/l10n.dart';
 import '../widgets/app_icon.dart';
 import 'package:provider/provider.dart';
 
@@ -49,9 +50,9 @@ class _PickupScreenState extends State<PickupScreen>
     return RefreshIndicator(
       onRefresh: refresh,
       child: orders.isEmpty
-          ? const EmptyView(
+          ? EmptyView(
               icon: Icons.room_service_outlined,
-              text: 'Nothing waiting in the kitchen')
+              text: tr('Nothing waiting in the kitchen'))
           : ListView.builder(
               padding: const EdgeInsets.all(12),
               itemCount: orders.length,
@@ -69,7 +70,7 @@ class _PickupScreenState extends State<PickupScreen>
                           Row(children: [
                             Expanded(
                               child: Text(
-                                '${o.tableTitle ?? (o.deliveryType == 'takeaway' ? 'Takeaway' : o.deliveryType)} · #${o.tokenNo}',
+                                '${o.tableTitle ?? (o.deliveryType == 'takeaway' ? tr('Takeaway') : o.deliveryType)} · #${o.tokenNo}',
                                 style: const TextStyle(
                                     fontWeight: FontWeight.w800, fontSize: 16),
                               ),
@@ -93,7 +94,7 @@ class _PickupScreenState extends State<PickupScreen>
                                   : null,
                               trailing: l.status == 'completed'
                                   ? IconButton.filled(
-                                      tooltip: 'Mark served',
+                                      tooltip: tr('Mark served'),
                                       onPressed: () => _run(
                                           () => api.serveItem(l.id),
                                           '${l.title} served'),

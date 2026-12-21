@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../l10n/l10n.dart';
 import '../widgets/app_icon.dart';
 import 'package:provider/provider.dart';
 
@@ -82,17 +83,17 @@ class _RegisterScreenState extends State<RegisterScreen> {
             const SizedBox(height: 12),
             TextField(
                 controller: reason,
-                decoration: const InputDecoration(
-                    labelText: 'Reason', border: OutlineInputBorder())),
+                decoration: InputDecoration(
+                    labelText: tr('Reason'), border: OutlineInputBorder())),
           ],
         ]),
         actions: [
           TextButton(
-              onPressed: () => Navigator.pop(ctx), child: const Text('Cancel')),
+              onPressed: () => Navigator.pop(ctx), child: Text(tr('Cancel'))),
           FilledButton(
               onPressed: () =>
                   Navigator.pop(ctx, double.tryParse(c.text) ?? -1),
-              child: const Text('OK')),
+              child: Text(tr('OK'))),
         ],
       ),
     );
@@ -131,19 +132,19 @@ class _RegisterScreenState extends State<RegisterScreen> {
     final reason = TextEditingController();
     final amount = await _askAmount(
         type == 'PAY_IN'
-            ? 'Cash in'
-            : (type == 'PAY_OUT' ? 'Cash out' : 'Cash drop'),
+            ? tr('Cash in')
+            : (type == 'PAY_OUT' ? tr('Cash out') : tr('Cash drop')),
         withReason: true,
         reason: reason);
     if (amount == null || amount <= 0 || !mounted) return;
     if (reason.text.trim().isEmpty && type != 'DROP') {
-      return showMessage(context, 'A reason is required', error: true);
+      return showMessage(context, tr('A reason is required'), error: true);
     }
     try {
       await context.read<StaffApi>().cashMovement(sid, type, amount,
           reason.text.trim().isEmpty ? 'Cash drop' : reason.text.trim());
       await _load();
-      if (mounted) showMessage(context, 'Recorded');
+      if (mounted) showMessage(context, tr('Recorded'));
     } on ApiException catch (e) {
       if (mounted) showMessage(context, e.message, error: true);
     }
@@ -152,7 +153,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
   Future<void> _close() async {
     final sid = _sessionId;
     if (sid == null) return;
-    final counted = await _askAmount('Close register',
+    final counted = await _askAmount(tr('Close register'),
         hint: 'Count the cash in the drawer');
     if (counted == null || counted < 0 || !mounted) return;
     final api = context.read<StaffApi>();
@@ -182,8 +183,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
                 ]),
             actions: [
               FilledButton(
-                  onPressed: () => Navigator.pop(ctx),
-                  child: const Text('Done'))
+                  onPressed: () => Navigator.pop(ctx), child: Text(tr('Done')))
             ],
           ),
         );
@@ -208,7 +208,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
     final session = context.watch<Session>();
     final st = _status;
     return Scaffold(
-      appBar: AppBar(title: const Text('Register'), actions: [
+      appBar: AppBar(title: Text(tr('Register')), actions: [
         IconButton(onPressed: _load, icon: const AppIcon(Icons.refresh))
       ]),
       body: _error != null && st == null
@@ -221,18 +221,18 @@ class _RegisterScreenState extends State<RegisterScreen> {
                     if (st.enforce)
                       Card(
                         color: Colors.amber.shade50,
-                        child: const ListTile(
+                        child: ListTile(
                           leading: AppIcon(Icons.info_outline),
-                          title: Text(
-                              'This store needs an open register before taking payments.'),
+                          title: Text(tr(
+                              'This store needs an open register before taking payments.')),
                         ),
                       ),
                     if (_sessionId != null && _summary != null)
                       ..._openView(m)
                     else ...[
-                      const Padding(
+                      Padding(
                         padding: EdgeInsets.symmetric(vertical: 8),
-                        child: Text('Choose the register for this device',
+                        child: Text(tr('Choose the register for this device'),
                             style: TextStyle(fontWeight: FontWeight.w700)),
                       ),
                       for (final r in st.registers)
@@ -254,13 +254,13 @@ class _RegisterScreenState extends State<RegisterScreen> {
                           ),
                         ),
                       if (st.registers.isEmpty)
-                        const Text(
-                            'No registers set up. Add one in Bong POS → Settings → Register.'),
+                        Text(tr(
+                            'No registers set up. Add one in Bong POS → Settings → Register.')),
                       if (session.registerId != null)
                         TextButton(
                             onPressed: () => session.setRegister(null),
-                            child: const Text(
-                                'Unlink this device from its register')),
+                            child: Text(
+                                tr('Unlink this device from its register'))),
                     ],
                   ]),
                 ),
@@ -295,7 +295,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
             Row(children: [
               const AppIcon(Icons.lock_open, color: Colors.green),
               const SizedBox(width: 8),
-              Text('${s['register_name'] ?? 'Register'} is open',
+              Text('${s['register_name'] ?? tr('Register')} is open',
                   style: const TextStyle(
                       fontWeight: FontWeight.w800, fontSize: 18)),
             ]),
@@ -318,13 +318,13 @@ class _RegisterScreenState extends State<RegisterScreen> {
           padding: const EdgeInsets.all(16),
           child:
               Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            const Text('Cash drawer',
+            Text(tr('Cash drawer'),
                 style: TextStyle(fontWeight: FontWeight.w800)),
             row('Opening float',
                 m.format(toDouble(cash['opening_float_primary']))),
             row('Cash sales', m.format(toDouble(cash['cash_sales_primary']))),
-            row('Cash in', m.format(toDouble(cash['pay_in_primary']))),
-            row('Cash out', m.format(toDouble(cash['pay_out_primary']))),
+            row(tr('Cash in'), m.format(toDouble(cash['pay_in_primary']))),
+            row(tr('Cash out'), m.format(toDouble(cash['pay_out_primary']))),
             if (cash['expected_primary'] != null)
               row('Expected in drawer',
                   m.format(toDouble(cash['expected_primary'])),
@@ -338,7 +338,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
             padding: const EdgeInsets.all(16),
             child:
                 Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              const Text('By payment method',
+              Text(tr('By payment method'),
                   style: TextStyle(fontWeight: FontWeight.w800)),
               for (final p in payments)
                 row('${p['title']} (${toInt(p['count'])})',
@@ -351,15 +351,15 @@ class _RegisterScreenState extends State<RegisterScreen> {
         FilledButton.tonalIcon(
             onPressed: () => _movement('PAY_IN'),
             icon: const AppIcon(Icons.add),
-            label: const Text('Cash in')),
+            label: Text(tr('Cash in'))),
         FilledButton.tonalIcon(
             onPressed: () => _movement('PAY_OUT'),
             icon: const AppIcon(Icons.remove),
-            label: const Text('Cash out')),
+            label: Text(tr('Cash out'))),
         FilledButton.tonalIcon(
             onPressed: () => _movement('DROP'),
             icon: const AppIcon(Icons.savings_outlined),
-            label: const Text('Cash drop')),
+            label: Text(tr('Cash drop'))),
       ]),
       const SizedBox(height: 16),
       FilledButton.icon(
@@ -368,7 +368,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
             minimumSize: const Size.fromHeight(54)),
         onPressed: _close,
         icon: const AppIcon(Icons.lock_outline),
-        label: const Text('Close register'),
+        label: Text(tr('Close register')),
       ),
       SizedBox(height: MediaQuery.paddingOf(context).bottom),
     ];
@@ -381,7 +381,7 @@ Future<String?> askManagerPin(BuildContext context, String message) {
   return showDialog<String>(
     context: context,
     builder: (ctx) => AlertDialog(
-      title: const Text('Manager approval'),
+      title: Text(tr('Manager approval')),
       content: Column(mainAxisSize: MainAxisSize.min, children: [
         Text(message),
         const SizedBox(height: 12),
@@ -390,16 +390,16 @@ Future<String?> askManagerPin(BuildContext context, String message) {
           autofocus: true,
           obscureText: true,
           keyboardType: TextInputType.number,
-          decoration: const InputDecoration(
-              labelText: 'Manager PIN', border: OutlineInputBorder()),
+          decoration: InputDecoration(
+              labelText: tr('Manager PIN'), border: OutlineInputBorder()),
         ),
       ]),
       actions: [
         TextButton(
-            onPressed: () => Navigator.pop(ctx), child: const Text('Cancel')),
+            onPressed: () => Navigator.pop(ctx), child: Text(tr('Cancel'))),
         FilledButton(
             onPressed: () => Navigator.pop(ctx, c.text.trim()),
-            child: const Text('Approve')),
+            child: Text(tr('Approve'))),
       ],
     ),
   );

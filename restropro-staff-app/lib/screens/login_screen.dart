@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../l10n/l10n.dart';
 import '../widgets/app_icon.dart';
 import 'package:provider/provider.dart';
 
@@ -61,7 +62,7 @@ class _LoginScreenState extends State<LoginScreen> {
     await showDialog(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: const Text('Server address'),
+        title: Text(tr('Server address')),
         content: TextField(
           controller: _server,
           keyboardType: TextInputType.url,
@@ -74,7 +75,7 @@ class _LoginScreenState extends State<LoginScreen> {
         ),
         actions: [
           FilledButton(
-              onPressed: () => Navigator.pop(ctx), child: const Text('Done'))
+              onPressed: () => Navigator.pop(ctx), child: Text(tr('Done')))
         ],
       ),
     );
@@ -108,17 +109,32 @@ class _LoginScreenState extends State<LoginScreen> {
                             .headlineSmall
                             ?.copyWith(fontWeight: FontWeight.w800)),
                     const SizedBox(height: 4),
-                    Text('Sign in with your Bong POS staff account',
+                    Text(tr('Sign in with your Bong POS staff account'),
                         textAlign: TextAlign.center,
                         style: TextStyle(color: Colors.grey.shade600)),
-                    const SizedBox(height: 28),
+                    const SizedBox(height: 12),
+                    Center(
+                      child: SegmentedButton<String>(
+                        showSelectedIcon: false,
+                        segments: const [
+                          ButtonSegment(value: 'en', label: Text('English')),
+                          ButtonSegment(value: 'km', label: Text('ខ្មែរ')),
+                        ],
+                        selected: {AppLang.code},
+                        onSelectionChanged: (v) async {
+                          await AppLang.set(v.first);
+                          if (mounted) setState(() {});
+                        },
+                      ),
+                    ),
+                    const SizedBox(height: 20),
                     TextField(
                       controller: _user,
                       keyboardType: TextInputType.emailAddress,
                       autofillHints: const [AutofillHints.username],
                       textInputAction: TextInputAction.next,
-                      decoration: const InputDecoration(
-                          labelText: 'Username / email',
+                      decoration: InputDecoration(
+                          labelText: tr('Username / email'),
                           border: OutlineInputBorder(),
                           prefixIcon: AppIcon(Icons.person_outline)),
                     ),
@@ -129,7 +145,7 @@ class _LoginScreenState extends State<LoginScreen> {
                       autofillHints: const [AutofillHints.password],
                       onSubmitted: (_) => _submit(),
                       decoration: InputDecoration(
-                        labelText: 'Password',
+                        labelText: tr('Password'),
                         border: const OutlineInputBorder(),
                         prefixIcon: const AppIcon(Icons.lock_outline),
                         suffixIcon: IconButton(
@@ -147,8 +163,8 @@ class _LoginScreenState extends State<LoginScreen> {
                         controller: _pin,
                         obscureText: true,
                         keyboardType: TextInputType.number,
-                        decoration: const InputDecoration(
-                          labelText: 'Manager PIN (shift override)',
+                        decoration: InputDecoration(
+                          labelText: tr('Manager PIN (shift override)'),
                           border: OutlineInputBorder(),
                           prefixIcon: AppIcon(Icons.verified_user_outlined),
                         ),
@@ -168,7 +184,7 @@ class _LoginScreenState extends State<LoginScreen> {
                               width: 22,
                               child:
                                   CircularProgressIndicator(strokeWidth: 2.5))
-                          : const Text('Sign in'),
+                          : Text(tr('Sign in')),
                     ),
                     const SizedBox(height: 12),
                     TextButton.icon(

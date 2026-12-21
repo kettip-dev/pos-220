@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../l10n/l10n.dart';
 import '../widgets/app_icon.dart';
 
 import 'open_orders_screen.dart';
@@ -41,8 +42,8 @@ class _OrdersTabState extends State<OrdersTab> {
     }
 
     return Row(mainAxisSize: MainAxisSize.min, children: [
-      btn(0, Icons.receipt_long, 'Open orders'),
-      btn(1, Icons.qr_code_2, 'QR orders'),
+      btn(0, Icons.receipt_long, tr('Open orders')),
+      btn(1, Icons.qr_code_2, tr('QR orders')),
     ]);
   }
 

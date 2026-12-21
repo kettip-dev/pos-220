@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../l10n/l10n.dart';
 import '../widgets/app_icon.dart';
 import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
@@ -33,7 +34,7 @@ class _ReceiptScreenState extends State<ReceiptScreen> {
     if (printer == null) {
       if (!auto) {
         showMessage(context,
-            'No receipt printer is set up. Add one in Bong POS → Settings → Printers.',
+            tr('No receipt printer is set up. Add one in Bong POS → Settings → Printers.'),
             error: true);
       }
       return;
@@ -66,7 +67,7 @@ class _ReceiptScreenState extends State<ReceiptScreen> {
       canPop: true,
       child: Scaffold(
         appBar:
-            AppBar(title: const Text('Paid'), automaticallyImplyLeading: false),
+            AppBar(title: Text(tr('Paid')), automaticallyImplyLeading: false),
         body: ListView(padding: const EdgeInsets.all(16), children: [
           Center(
             child: Column(children: [
@@ -75,7 +76,7 @@ class _ReceiptScreenState extends State<ReceiptScreen> {
                   backgroundColor: Color(0xFFDCFCE7),
                   child: AppIcon(Icons.check, color: Colors.green, size: 36)),
               const SizedBox(height: 8),
-              Text('Payment complete',
+              Text(tr('Payment complete'),
                   style: Theme.of(context)
                       .textTheme
                       .titleLarge
@@ -143,14 +144,14 @@ class _ReceiptScreenState extends State<ReceiptScreen> {
                           if (r.serviceCharge > 0)
                             _lr('Service charge', m.format(r.serviceCharge)),
                           if (r.discount > 0)
-                            _lr('Discount', '-${m.format(r.discount)}'),
+                            _lr(tr('Discount'), '-${m.format(r.discount)}'),
                           _lr('TOTAL', m.format(r.total), bold: true),
                           for (final p in r.payments)
                             _lr(p.title, m.format(p.amount)),
                           if (r.changeDue > 0)
                             _lr('Change', m.format(r.changeDue)),
                           const Divider(),
-                          const Text('Thank you!', textAlign: TextAlign.center),
+                          Text(tr('Thank you!'), textAlign: TextAlign.center),
                         ]),
                   ),
                 ),
@@ -173,14 +174,14 @@ class _ReceiptScreenState extends State<ReceiptScreen> {
                           height: 18,
                           child: CircularProgressIndicator(strokeWidth: 2))
                       : const AppIcon(Icons.print_outlined),
-                  label: const Text('Print receipt'),
+                  label: Text(tr('Print receipt')),
                 ),
               ),
               const SizedBox(width: 12),
               Expanded(
                 child: FilledButton(
                     onPressed: () => Navigator.pop(context),
-                    child: const Text('Done')),
+                    child: Text(tr('Done'))),
               ),
             ]),
           ),

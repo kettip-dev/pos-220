@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../l10n/l10n.dart';
 import '../widgets/app_icon.dart';
 import 'package:provider/provider.dart';
 
@@ -14,27 +15,27 @@ class PosLayoutScreen extends StatelessWidget {
     final primary = Theme.of(context).colorScheme.primary;
     return Scaffold(
       appBar: AppBar(
-        title: const Text('POS Layout'),
+        title: Text(tr('POS Layout')),
         actions: [
-          TextButton(onPressed: l.reset, child: const Text('Reset')),
+          TextButton(onPressed: l.reset, child: Text(tr('Reset'))),
         ],
       ),
       body: ListView(
         padding: EdgeInsets.fromLTRB(
             16, 8, 16, 24 + MediaQuery.paddingOf(context).bottom),
         children: [
-          const Text(
-              'Set up how the POS screen looks on this device. Each tablet keeps its own layout.',
+          Text(
+              tr('Set up how the POS screen looks on this device. Each tablet keeps its own layout.'),
               style: TextStyle(color: Color(0xFF64748B))),
           const SizedBox(height: 14),
           _Section(
-            title: 'Menu item tiles',
-            subtitle:
-                'Bigger tiles are faster to hit. Text-only tiles fit more items and are quickest to scan once staff know the menu.',
+            title: tr('Menu item tiles'),
+            subtitle: tr(
+                'Bigger tiles are faster to hit. Text-only tiles fit more items and are quickest to scan once staff know the menu.'),
             children: [
-              const Padding(
+              Padding(
                 padding: EdgeInsets.only(bottom: 8),
-                child: Text('TILE SIZE',
+                child: Text(tr('TILE SIZE'),
                     style: TextStyle(
                         fontSize: 12,
                         letterSpacing: 1,
@@ -86,24 +87,24 @@ class PosLayoutScreen extends StatelessWidget {
               const SizedBox(height: 8),
               _Toggle(
                 icon: Icons.image_outlined,
-                title: 'Show item photos',
-                subtitle:
-                    'Off: plain tiles coloured by category, more items per screen.',
+                title: tr('Show item photos'),
+                subtitle: tr(
+                    'Off: plain tiles coloured by category, more items per screen.'),
                 value: l.showImages,
                 onChanged: (v) => l.update(showImages: v),
               ),
               _Toggle(
                 icon: Icons.attach_money,
-                title: 'Show price',
-                subtitle:
-                    'Hide it if staff know prices and you want cleaner tiles.',
+                title: tr('Show price'),
+                subtitle: tr(
+                    'Hide it if staff know prices and you want cleaner tiles.'),
                 value: l.showPrice,
                 onChanged: (v) => l.update(showPrice: v),
               ),
               _Toggle(
                 icon: Icons.sell_outlined,
-                title: 'Show category name',
-                subtitle: 'Shown under the item name in All.',
+                title: tr('Show category name'),
+                subtitle: tr('Shown under the item name in All.'),
                 value: l.showCategory,
                 onChanged: (v) => l.update(showCategory: v),
                 last: true,
@@ -112,9 +113,9 @@ class PosLayoutScreen extends StatelessWidget {
           ),
           const SizedBox(height: 14),
           _Section(
-            title: 'Order ticket position',
-            subtitle:
-                'Where the order ticket sits next to the menu on a wide screen.',
+            title: tr('Order ticket position'),
+            subtitle: tr(
+                'Where the order ticket sits next to the menu on a wide screen.'),
             children: [
               Row(children: [
                 for (final left in [false, true])
@@ -172,14 +173,14 @@ class PosLayoutScreen extends StatelessWidget {
           ),
           const SizedBox(height: 14),
           _Section(
-            title: 'Order ticket',
-            subtitle: 'Extra tools on the ticket for full-service dining.',
+            title: tr('Order ticket'),
+            subtitle: tr('Extra tools on the ticket for full-service dining.'),
             children: [
               _Toggle(
                 icon: Icons.layers_outlined,
-                title: 'Courses (hold & fire)',
-                subtitle:
-                    'Dine-in course bar C1-C4. Later courses wait until you fire them from Orders.',
+                title: tr('Courses (hold & fire)'),
+                subtitle: tr(
+                    'Dine-in course bar C1-C4. Later courses wait until you fire them from Orders.'),
                 value: l.useCourses,
                 onChanged: (v) => l.update(useCourses: v),
                 last: true,

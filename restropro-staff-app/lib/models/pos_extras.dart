@@ -1,4 +1,5 @@
 import '../core/money.dart';
+import '../l10n/l10n.dart';
 import 'orders.dart';
 
 class Customer {
@@ -171,7 +172,7 @@ class RegisterInfo {
   final String? openedBy;
   factory RegisterInfo.fromJson(Map<String, dynamic> j) => RegisterInfo(
         id: toInt(j['id']),
-        name: (j['name'] ?? 'Register').toString(),
+        name: (j['name'] ?? tr('Register')).toString(),
         openSessionId:
             j['open_session_id'] == null ? null : toInt(j['open_session_id']),
         openedBy: j['opened_by']?.toString(),
