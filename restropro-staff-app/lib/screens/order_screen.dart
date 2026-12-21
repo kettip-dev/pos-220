@@ -39,7 +39,61 @@ class OrderScreen extends StatefulWidget {
 
 class _OrderScreenState extends State<OrderScreen> {
   late final Cart _cart;
+
+  /// Favorites filter, or null for the grouped menu (every category in
+  /// one scroll, the rail follows the section at the top).
   int? _category;
+  int? _active; // category whose section is at the top of the menu
+  final Map<int, GlobalKey> _secKeys = {};
+  final _menuView = GlobalKey();
+  bool _jumping = false;
+
+  /// Rail tap: Favorites filters; a category scrolls to its section.
+  Future<void> _selectCat(int? id) async {
+    if (id == _favorites) return setState(() => _category = _favorites);
+    final wasFiltered = _category != null;
+    setState(() {
+      _category = null;
+      _active = id;
+    });
+    if (id == null) return;
+    if (wasFiltered) await WidgetsBinding.instance.endOfFrame;
+    final ctx = _secKeys[id]?.currentContext;
+    if (ctx == null || !ctx.mounted) return;
+    _jumping = true;
+    await Scrollable.ensureVisible(ctx,
+        duration: const Duration(milliseconds: 300), curve: Curves.easeOut);
+    _jumping = false;
+  }
+
+  /// Scroll-spy: the last section header at or above the top of the menu.
+  bool _spy(ScrollNotification n) {
+    if (_jumping || n.depth != 0) return false;
+    final view = _menuView.currentContext?.findRenderObject() as RenderBox?;
+    if (view == null || !view.attached) return false;
+    final top = view.localToGlobal(Offset.zero).dy;
+    int? best;
+    for (final e in _secKeys.entries) {
+      final box = e.value.currentContext?.findRenderObject() as RenderBox?;
+      if (box == null || !box.attached || !box.hasSize) continue;
+      final y = box.localToGlobal(Offset.zero).dy - top;
+      if (y <= 12) {
+        if (best == null ||
+            y >
+                (_secKeys[best]!.currentContext!.findRenderObject()
+                            as RenderBox)
+                        .localToGlobal(Offset.zero)
+                        .dy -
+                    top) {
+          best = e.key;
+        }
+      }
+    }
+    best ??= _secKeys.keys.firstOrNull;
+    if (best != _active) setState(() => _active = best);
+    return false;
+  }
+
   static const _favorites = -1;
   String _query = '';
 
@@ -437,8 +491,6 @@ class _OrderScreenState extends State<OrderScreen> {
     var items = data.items;
     if (_category == _favorites) {
       items = items.where((i) => data.favoriteIds.contains(i.id)).toList();
-    } else if (_category != null) {
-      items = items.where((i) => i.categoryId == _category).toList();
     }
     if (_query.isNotEmpty) {
       final q = _query.toLowerCase();
@@ -451,7 +503,6 @@ class _OrderScreenState extends State<OrderScreen> {
         data.categories[i].id: categoryTone(i)
     };
     final cats = <(int?, String, int, Color)>[
-      (null, 'All', data.items.length, const Color(0xFF0D233A)),
       if (data.favoriteIds.isNotEmpty)
         (
           _favorites,
@@ -479,10 +530,94 @@ class _OrderScreenState extends State<OrderScreen> {
               count: c.$3,
               color: c.$4,
               star: c.$1 == _favorites,
-              selected: _category == c.$1,
-              onTap: () => setState(() => _category = c.$1)),
+              selected: (_category ?? _active) == c.$1,
+              onTap: () => _selectCat(c.$1)),
       ]),
     );
+    Widget tile(MenuItem it, {bool showCat = false}) => _ItemTile(
+        item: it,
+        photo: layout.showImages,
+        showPrice: layout.showPrice,
+        nameSize: layout.nameSize,
+        category: layout.showCategory && showCat
+            ? data.categories
+                .where((c) => c.id == it.categoryId)
+                .firstOrNull
+                ?.title
+            : null,
+        tone: tones[it.categoryId] ?? const Color(0xFF0D233A),
+        inCart: _cart.lines
+            .where((l) => l.item.id == it.id)
+            .fold(0, (s, l) => s + l.quantity),
+        onTap: () => _tapItem(it),
+        onLongPress: () => _itemMenu(it));
+    final gridDelegate = SliverGridDelegateWithMaxCrossAxisExtent(
+      maxCrossAxisExtent: layout.tileMaxWidth,
+      mainAxisExtent: layout.tileHeight,
+      crossAxisSpacing: 0,
+      mainAxisSpacing: 0,
+    );
+    final bottomPad = (wide ? 0.0 : 96.0) + safeBottom;
+    final grouped = _category == null && _query.isEmpty;
+    final sections = [
+      for (final c in data.categories)
+        (c, data.items.where((i) => i.categoryId == c.id).toList())
+    ].where((e) => e.$2.isNotEmpty).toList();
+    _secKeys.removeWhere((k, _) => !sections.any((e) => e.$1.id == k));
+    if (grouped && _active == null && sections.isNotEmpty) {
+      _active = sections.first.$1.id;
+    }
+    final Widget grid;
+    if (!grouped) {
+      grid = items.isEmpty
+          ? Center(
+              child: Text('No items',
+                  style: TextStyle(color: Colors.grey.shade600)))
+          : GridView.builder(
+              padding: EdgeInsets.fromLTRB(0, 4, 0, bottomPad),
+              gridDelegate: gridDelegate,
+              itemCount: items.length,
+              itemBuilder: (_, i) => tile(items[i], showCat: true));
+    } else {
+      grid = NotificationListener<ScrollNotification>(
+        onNotification: _spy,
+        child: CustomScrollView(key: _menuView, slivers: [
+          for (final (c, list) in sections) ...[
+            SliverToBoxAdapter(
+              child: Container(
+                key: _secKeys.putIfAbsent(c.id, () => GlobalKey()),
+                padding: const EdgeInsets.fromLTRB(14, 14, 14, 8),
+                child: Row(children: [
+                  Container(width: 4, height: 16, color: tones[c.id]),
+                  const SizedBox(width: 8),
+                  Text(c.title,
+                      style: const TextStyle(
+                          fontSize: 16,
+                          fontWeight: FontWeight.w800,
+                          color: Color(0xFF0F172A))),
+                  const SizedBox(width: 8),
+                  Text('${list.length}',
+                      style: const TextStyle(
+                          fontSize: 13,
+                          fontWeight: FontWeight.w700,
+                          color: Color(0xFF94A3B8))),
+                ]),
+              ),
+            ),
+            SliverGrid(
+              gridDelegate: gridDelegate,
+              delegate: SliverChildBuilderDelegate((_, i) => tile(list[i]),
+                  childCount: list.length),
+            ),
+          ],
+          SliverToBoxAdapter(
+              child: SizedBox(
+                  // Room so the last category can scroll to the top.
+                  height: bottomPad + 240)),
+        ]),
+      );
+    }
+
     final menu = Column(children: [
       if (!wide) _OrderSetup(cart: _cart, lockTable: pushed),
       Padding(
@@ -619,40 +754,7 @@ class _OrderScreenState extends State<OrderScreen> {
           ],
         ]),
       ),
-      Expanded(
-        child: items.isEmpty
-            ? Center(
-                child: Text('No items',
-                    style: TextStyle(color: Colors.grey.shade600)))
-            : GridView.builder(
-                padding:
-                    EdgeInsets.fromLTRB(0, 4, 0, (wide ? 0 : 96) + safeBottom),
-                gridDelegate: SliverGridDelegateWithMaxCrossAxisExtent(
-                  maxCrossAxisExtent: layout.tileMaxWidth,
-                  mainAxisExtent: layout.tileHeight,
-                  crossAxisSpacing: 0,
-                  mainAxisSpacing: 0,
-                ),
-                itemCount: items.length,
-                itemBuilder: (_, i) => _ItemTile(
-                    item: items[i],
-                    photo: layout.showImages,
-                    showPrice: layout.showPrice,
-                    nameSize: layout.nameSize,
-                    category: layout.showCategory && _category == null
-                        ? data.categories
-                            .where((c) => c.id == items[i].categoryId)
-                            .firstOrNull
-                            ?.title
-                        : null,
-                    tone: tones[items[i].categoryId] ?? const Color(0xFF0D233A),
-                    inCart: _cart.lines
-                        .where((l) => l.item.id == items[i].id)
-                        .fold(0, (s, l) => s + l.quantity),
-                    onTap: () => _tapItem(items[i]),
-                    onLongPress: () => _itemMenu(items[i])),
-              ),
-      ),
+      Expanded(child: grid),
       if (wide) _oftenWith(data),
     ]);
 
@@ -678,7 +780,7 @@ class _OrderScreenState extends State<OrderScreen> {
             Row(children: [
               _ThumbRail(
                 cats: cats,
-                selected: _category,
+                selected: _category ?? _active,
                 favoritesId: _favorites,
                 imageFor: (id) {
                   final pool = id == null
@@ -691,7 +793,7 @@ class _OrderScreenState extends State<OrderScreen> {
                       pool.where((i) => (i.image ?? '').isNotEmpty).firstOrNull;
                   return it == null ? null : data.imageUrl(it.image);
                 },
-                onTap: (id) => setState(() => _category = id),
+                onTap: _selectCat,
               ),
               Expanded(child: menu),
             ]),
