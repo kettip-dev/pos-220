@@ -482,10 +482,10 @@ class _OrderScreenState extends State<OrderScreen> {
                   prefixIcon: const AppIcon(Icons.search),
                   contentPadding: EdgeInsets.zero,
                   filled: true,
-                  fillColor: Colors.white,
+                  fillColor: const Color(0xFFF1F5F9),
                   enabledBorder: OutlineInputBorder(
                       borderRadius: BorderRadius.circular(14),
-                      borderSide: const BorderSide(color: Color(0xFFE2E8F0))),
+                      borderSide: BorderSide.none),
                   focusedBorder: OutlineInputBorder(
                       borderRadius: BorderRadius.circular(14),
                       borderSide: BorderSide(
@@ -587,9 +587,8 @@ class _OrderScreenState extends State<OrderScreen> {
                 width: 48,
                 height: 48,
                 decoration: BoxDecoration(
-                    color: Colors.white,
-                    borderRadius: BorderRadius.circular(14),
-                    border: Border.all(color: const Color(0xFFE2E8F0))),
+                    color: const Color(0xFFF1F5F9),
+                    borderRadius: BorderRadius.circular(14)),
                 child:
                     const AppIcon(Icons.more_horiz, color: Color(0xFF475569)),
               ),
@@ -914,10 +913,8 @@ class _SquareButton extends StatelessWidget {
     return Tooltip(
       message: tooltip,
       child: Material(
-        color: Colors.white,
-        shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(14),
-            side: const BorderSide(color: Color(0xFFE2E8F0))),
+        color: const Color(0xFFF1F5F9),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
         child: InkWell(
           borderRadius: BorderRadius.circular(14),
           onTap: onTap,
@@ -962,8 +959,7 @@ class _OrderSetup extends StatelessWidget {
           padding: const EdgeInsets.all(3),
           decoration: BoxDecoration(
               color: const Color(0xFFF1F5F9),
-              borderRadius: BorderRadius.circular(14),
-              border: Border.all(color: const Color(0xFFE2E8F0))),
+              borderRadius: BorderRadius.circular(14)),
           child: Row(mainAxisSize: MainAxisSize.min, children: [
             for (final d in DiningType.values.where((d) =>
                 d != DiningType.roomservice ||
@@ -1071,9 +1067,8 @@ class _OrderSetup extends StatelessWidget {
 
         Widget boxOf({bool order = true, bool customer = true}) => Container(
               decoration: BoxDecoration(
-                  color: Colors.white,
-                  borderRadius: BorderRadius.circular(14),
-                  border: Border.all(color: const Color(0xFFE2E8F0))),
+                  color: const Color(0xFFF1F5F9),
+                  borderRadius: BorderRadius.circular(14)),
               child: IntrinsicHeight(
                 child: Row(children: [
                   if (order && cart.dining == DiningType.dinein) ...[
