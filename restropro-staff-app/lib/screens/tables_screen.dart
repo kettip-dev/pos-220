@@ -323,35 +323,33 @@ class _TablesScreenState extends State<TablesScreen>
     return Column(children: [
       top,
       Expanded(
-        child: RefreshIndicator(
-          onRefresh: refresh,
-          child: shown.isEmpty
-              ? EmptyView(
-                  icon: Icons.filter_alt_off_outlined,
-                  text: tr('No tables match these filters'))
-              : _floorPlan
-                  ? Padding(
-                      padding: EdgeInsets.zero,
-                      // A floor plan is drawn per zone (each zone has its own layout).
-                      child: FloorPlanView(
-                        key: ValueKey(_zone ?? zones.first),
-                        tables: shown
-                            .where((t) => t.floor == (_zone ?? zones.first))
-                            .toList(),
-                        layout: context
-                            .read<StaffApi>()
-                            .floorLayouts[_zone ?? zones.first],
+        child: shown.isEmpty
+            ? EmptyView(
+                icon: Icons.filter_alt_off_outlined,
+                text: tr('No tables match these filters'))
+            : _floorPlan
+                // A floor plan is drawn per zone (each zone has its own
+                // layout). No pull-to-refresh here so drags move the map.
+                ? FloorPlanView(
+                    key: ValueKey(_zone ?? zones.first),
+                    tables: shown
+                        .where((t) => t.floor == (_zone ?? zones.first))
+                        .toList(),
+                    layout: context
+                        .read<StaffApi>()
+                        .floorLayouts[_zone ?? zones.first],
+                    onTap: _open,
+                  )
+                : RefreshIndicator(
+                    onRefresh: refresh,
+                    child: TableGrid(
+                        tables: shown,
                         onTap: _open,
-                      ),
-                    )
-                  : TableGrid(
-                      tables: shown,
-                      onTap: _open,
-                      onPrimary: _primary,
-                      onMore: _open,
-                      cashier: widget.cashier,
-                      bottomPadding: 24),
-        ),
+                        onPrimary: _primary,
+                        onMore: _open,
+                        cashier: widget.cashier,
+                        bottomPadding: 24),
+                  ),
       ),
       bottom,
     ]);

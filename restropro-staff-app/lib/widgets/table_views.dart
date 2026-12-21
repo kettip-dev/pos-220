@@ -494,13 +494,18 @@ class _FloorPlanViewState extends State<FloorPlanView> {
           math.min(box.maxWidth / canvas.width, box.maxHeight / canvas.height));
       final w = canvas.width * scale, h = canvas.height * scale;
       return Stack(children: [
+        const Positioned.fill(child: ColoredBox(color: Color(0xFFFAFBFC))),
         Positioned.fill(
+          // Drag to move, pinch to zoom.
           child: InteractiveViewer(
             transformationController: _zoom,
-            minScale: 0.6,
-            maxScale: 3,
+            minScale: 0.5,
+            maxScale: 4,
+            // Free panning in every direction, even at 100%.
+            boundaryMargin: const EdgeInsets.all(600),
+            panEnabled: true,
+            scaleEnabled: true,
             child: Container(
-              color: const Color(0xFFFAFBFC),
               alignment: Alignment.center,
               child: SizedBox(
                 width: w,
