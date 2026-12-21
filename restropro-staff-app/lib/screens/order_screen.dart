@@ -619,14 +619,12 @@ class _OrderScreenState extends State<OrderScreen> {
     }
 
     final menu = Column(children: [
-      if (!wide) _OrderSetup(cart: _cart, lockTable: pushed),
+      if (!wide) _OrderSetup(cart: _cart, lockTable: pushed, part: 2),
       Padding(
         padding: EdgeInsets.fromLTRB(12, wide ? 10 : 8, 12, wide ? 10 : 4),
-        child: _bar(wide, [
-          if (wide) ...[
-            _OrderSetup(cart: _cart, lockTable: pushed, part: 1),
-            _barDivider,
-          ],
+        child: _bar(true, [
+          _OrderSetup(cart: _cart, lockTable: pushed, part: 1),
+          _barDivider,
           Expanded(
             child: SizedBox(
               height: 44,
@@ -639,7 +637,7 @@ class _OrderScreenState extends State<OrderScreen> {
                   prefixIcon: const AppIcon(Icons.search,
                       size: 20, color: Color(0xFF64748B)),
                   contentPadding: EdgeInsets.zero,
-                  filled: !wide,
+                  filled: false,
                   fillColor: const Color(0xFFF1F5F9),
                   border: OutlineInputBorder(
                       borderRadius: BorderRadius.all(Radius.circular(8)),
@@ -654,50 +652,15 @@ class _OrderScreenState extends State<OrderScreen> {
               ),
             ),
           ),
-          if (!wide) ...[
-            const SizedBox(width: 8),
-            _SquareButton(
-              icon:
-                  layout.showImages ? Icons.text_fields : Icons.image_outlined,
-              tooltip: layout.showImages ? 'Text tiles' : 'Photo tiles',
-              onTap: () => layout.update(showImages: !layout.showImages),
-            ),
-            if (cashier) ...[
-              const SizedBox(width: 8),
-              _SquareButton(
-                  icon: Icons.card_giftcard,
-                  tooltip: tr('Gift cards'),
-                  color: const Color(0xFFDB2777),
-                  onTap: () =>
-                      showGiftCardSheet(context, customer: _cart.customer)),
-            ],
-            const SizedBox(width: 8),
-            _SquareButton(
-                icon: Icons.post_add,
-                tooltip: tr('Open item'),
-                color: const Color(0xFF0284C7),
-                onTap: () async {
-                  final line = await showOpenItemSheet(context);
-                  if (line != null) _cart.add(line);
-                }),
-            if (cashier) ...[
-              const SizedBox(width: 8),
-              _SquareButton(
-                  icon: Icons.block,
-                  tooltip: tr('86 board (sold out)'),
-                  color: const Color(0xFFE11D48),
-                  onTap: _soldOutBoard),
-            ],
-          ],
           if (!pushed) ...[
-            if (wide) _barDivider else const SizedBox(width: 8),
+            _barDivider,
             _SquareButton(
                 icon: Icons.history,
                 tooltip: tr('Held orders'),
-                flat: wide,
+                flat: true,
                 onTap: _recall),
           ],
-          if (wide) ...[
+          ...[
             PopupMenuButton<String>(
               tooltip: tr('More tools'),
               position: PopupMenuPosition.under,
@@ -806,7 +769,41 @@ class _OrderScreenState extends State<OrderScreen> {
 
     if (!pushed) return body;
     return Scaffold(
-      appBar: AppBar(title: Text('${widget.table!.title} · New order')),
+      appBar: AppBar(
+        titleSpacing: 0,
+        title: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Text(widget.table!.title,
+              style: const TextStyle(fontWeight: FontWeight.w800)),
+          Text(tr('New order'),
+              style: const TextStyle(fontSize: 12, color: Color(0xFF64748B))),
+        ]),
+        actions: [
+          // Guests live here so the table box can go.
+          ListenableBuilder(
+            listenable: _cart,
+            builder: (context, _) => Row(children: [
+              const AppIcon(Icons.people_alt_outlined,
+                  size: 22, color: Color(0xFF64748B)),
+              IconButton(
+                tooltip: tr('Fewer guests'),
+                onPressed: _cart.guests <= 0
+                    ? null
+                    : () => _cart.setGuests(_cart.guests - 1),
+                icon: const AppIcon(Icons.remove_circle_outline),
+              ),
+              Text('${_cart.guests}',
+                  style: const TextStyle(
+                      fontSize: 18, fontWeight: FontWeight.w800)),
+              IconButton(
+                tooltip: tr('More guests'),
+                onPressed: () => _cart.setGuests(_cart.guests + 1),
+                icon: const AppIcon(Icons.add_circle_outline),
+              ),
+              const SizedBox(width: 8),
+            ]),
+          ),
+        ],
+      ),
       body: body,
     );
   }
@@ -1028,13 +1025,12 @@ class _SquareButton extends StatelessWidget {
       {required this.icon,
       required this.tooltip,
       required this.onTap,
-      this.flat = false,
-      this.color = const Color(0xFF64748B)});
+      this.flat = false});
 
   /// Inside the tablet toolbar bar: no fill of its own.
   final bool flat;
   final IconData icon;
-  final Color color;
+  static const color = Color(0xFF64748B);
   final String tooltip;
   final VoidCallback onTap;
   @override
@@ -1294,7 +1290,8 @@ class _OrderSetup extends StatelessWidget {
         if (part == 1) return tabs;
         if (part == 2) {
           // Narrow ticket column: order details on one line, customer below.
-          final hasOrder = cart.dining == DiningType.dinein ||
+          // A fixed table (opened from Tables) is in the app bar already.
+          final hasOrder = (cart.dining == DiningType.dinein && !lockTable) ||
               cart.dining == DiningType.roomservice;
           if (!hasOrder) return const SizedBox.shrink();
           return Padding(

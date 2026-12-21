@@ -1,6 +1,7 @@
 // Khmer wording; most entries reuse the web POS translations
 // (restropro-saas-frontend-main/public/locales/km).
 const Map<String, String> km = {
+  'New order': 'ការកម្ម៉ង់ថ្មី',
   '+ New Order': '+ ការកុម្ម៉ង់ថ្មី',
   '86 board': 'បញ្ជីអស់ស្តុក',
   '86 board (sold out)': 'បញ្ជីអស់ស្តុក',
