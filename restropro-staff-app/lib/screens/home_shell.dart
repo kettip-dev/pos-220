@@ -97,6 +97,7 @@ class _HomeShellState extends State<HomeShell> {
                 label: 'Requests'),
           ];
 
+    final wide = MediaQuery.sizeOf(context).width >= 900;
     return Scaffold(
       appBar: AppBar(
         title: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -108,12 +109,58 @@ class _HomeShellState extends State<HomeShell> {
         ]),
         actions: [_menu(session)],
       ),
-      body: IndexedStack(index: _tab, children: pages),
-      bottomNavigationBar: NavigationBar(
-        selectedIndex: _tab,
-        onDestinationSelected: (i) => setState(() => _tab = i),
-        destinations: destinations,
-      ),
+      // Tablet: navigation on a slim left rail like the web POS, so the
+      // menu and ticket get the full height. Phone: bottom bar.
+      body: wide
+          ? SafeArea(
+              top: false,
+              child: Row(children: [
+                Container(
+                  decoration: const BoxDecoration(
+                      border:
+                          Border(right: BorderSide(color: Color(0xFFE3E5E8)))),
+                  child: NavigationRail(
+                    backgroundColor: Colors.white,
+                    selectedIndex: _tab,
+                    onDestinationSelected: (i) => setState(() => _tab = i),
+                    labelType: NavigationRailLabelType.all,
+                    minWidth: 76,
+                    groupAlignment: -1,
+                    indicatorColor: const Color(0xFFDCF2D8),
+                    selectedIconTheme:
+                        const IconThemeData(color: Color(0xFF2E7D25), size: 26),
+                    unselectedIconTheme:
+                        const IconThemeData(color: Color(0xFF64748B), size: 24),
+                    selectedLabelTextStyle: const TextStyle(
+                        fontSize: 12,
+                        fontWeight: FontWeight.w800,
+                        color: Color(0xFF2E7D25)),
+                    unselectedLabelTextStyle: const TextStyle(
+                        fontSize: 12,
+                        fontWeight: FontWeight.w600,
+                        color: Color(0xFF64748B)),
+                    destinations: [
+                      for (final d in destinations)
+                        NavigationRailDestination(
+                          icon: d.icon,
+                          selectedIcon: d.selectedIcon,
+                          label: Text(d.label),
+                          padding: const EdgeInsets.symmetric(vertical: 6),
+                        ),
+                    ],
+                  ),
+                ),
+                Expanded(child: IndexedStack(index: _tab, children: pages)),
+              ]),
+            )
+          : IndexedStack(index: _tab, children: pages),
+      bottomNavigationBar: wide
+          ? null
+          : NavigationBar(
+              selectedIndex: _tab,
+              onDestinationSelected: (i) => setState(() => _tab = i),
+              destinations: destinations,
+            ),
     );
   }
 
