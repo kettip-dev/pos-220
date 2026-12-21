@@ -13,32 +13,49 @@ class OrdersTab extends StatefulWidget {
 
 class _OrdersTabState extends State<OrdersTab> {
   int _seg = 0;
+
+  Widget _switch() {
+    Widget btn(int v, IconData icon, String tip) {
+      final on = _seg == v;
+      return Tooltip(
+        message: tip,
+        child: Semantics(
+          button: true,
+          selected: on,
+          label: tip,
+          child: InkWell(
+            onTap: () => setState(() => _seg = v),
+            child: Container(
+              width: 48,
+              height: 44,
+              alignment: Alignment.center,
+              color: on ? const Color(0xFFDCF2D8) : const Color(0xFFF1F5F9),
+              child: AppIcon(icon,
+                  size: 24,
+                  color:
+                      on ? const Color(0xFF2E7D32) : const Color(0xFF64748B)),
+            ),
+          ),
+        ),
+      );
+    }
+
+    return Row(mainAxisSize: MainAxisSize.min, children: [
+      btn(0, Icons.receipt_long, 'Open orders'),
+      btn(1, Icons.qr_code_2, 'QR orders'),
+    ]);
+  }
+
   @override
   Widget build(BuildContext context) {
-    return Column(children: [
-      Padding(
-        padding: const EdgeInsets.fromLTRB(12, 10, 12, 4),
-        child: SegmentedButton<int>(
-          segments: const [
-            ButtonSegment(
-                value: 0,
-                icon: AppIcon(Icons.receipt_long),
-                label: Text('Open orders')),
-            ButtonSegment(
-                value: 1,
-                icon: AppIcon(Icons.qr_code_2),
-                label: Text('QR orders')),
-          ],
-          selected: {_seg},
-          onSelectionChanged: (s) => setState(() => _seg = s.first),
-        ),
-      ),
-      Expanded(
-        child: IndexedStack(index: _seg, children: const [
-          OpenOrdersScreen(),
-          QrOrdersScreen(),
-        ]),
-      ),
+    return IndexedStack(index: _seg, children: [
+      OpenOrdersScreen(leading: _switch()),
+      Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Padding(
+            padding: const EdgeInsets.fromLTRB(12, 10, 12, 4),
+            child: _switch()),
+        const Expanded(child: QrOrdersScreen()),
+      ]),
     ]);
   }
 }

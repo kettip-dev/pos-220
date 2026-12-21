@@ -9,6 +9,8 @@ class Customer {
       this.points = 0,
       this.tier,
       this.groupName,
+      this.groupDiscountType,
+      this.groupDiscountValue = 0,
       this.notes,
       this.allergies});
   final String phone;
@@ -17,7 +19,26 @@ class Customer {
   final int points;
   final String? tier;
   final String? groupName;
+
+  /// Customer-group discount: 'percentage' or 'fixed' (web Customers page).
+  final String? groupDiscountType;
+  final double groupDiscountValue;
   final String? notes;
+
+  String get displayName => name.isEmpty ? phone : name;
+
+  /// e.g. "Staff 10% off", or just the group name.
+  String? get groupLabel {
+    if (groupName == null || groupName!.isEmpty) return null;
+    if (groupDiscountValue <= 0) return groupName;
+    final v = groupDiscountValue == groupDiscountValue.roundToDouble()
+        ? groupDiscountValue.toStringAsFixed(0)
+        : groupDiscountValue.toStringAsFixed(2);
+    return groupDiscountType == 'fixed'
+        ? '$groupName $v off'
+        : '$groupName $v% off';
+  }
+
   final String? allergies;
 
   factory Customer.fromJson(Map<String, dynamic> j) => Customer(
@@ -27,6 +48,8 @@ class Customer {
         points: toInt(j['points_balance']),
         tier: j['membership_tier']?.toString(),
         groupName: j['customer_group_name']?.toString(),
+        groupDiscountType: j['group_discount_type']?.toString(),
+        groupDiscountValue: toDouble(j['group_discount_value'] ?? 0),
         notes: j['notes']?.toString(),
         allergies: j['allergies']?.toString(),
       );
@@ -38,6 +61,8 @@ class Customer {
         'points_balance': points,
         'membership_tier': tier,
         'customer_group_name': groupName,
+        'group_discount_type': groupDiscountType,
+        'group_discount_value': groupDiscountValue,
       };
 }
 

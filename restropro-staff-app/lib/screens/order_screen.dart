@@ -26,8 +26,12 @@ import 'item_options_sheet.dart';
 /// Menu + ticket. Used as the cashier's "New sale" tab, and pushed for a
 /// table when a waiter or cashier takes / adds to a table's order.
 class OrderScreen extends StatefulWidget {
-  const OrderScreen({super.key, this.table});
+  const OrderScreen({super.key, this.table, this.cart});
   final StoreTable? table;
+
+  /// The New sale tab passes the shell's cart so the rail's customer
+  /// button can attach a customer to it. Owned by the caller.
+  final Cart? cart;
 
   @override
   State<OrderScreen> createState() => _OrderScreenState();
@@ -42,7 +46,7 @@ class _OrderScreenState extends State<OrderScreen> {
   @override
   void initState() {
     super.initState();
-    _cart = Cart()..addListener(_onCart);
+    _cart = (widget.cart ?? Cart())..addListener(_onCart);
     if (widget.table != null) {
       _cart.setTable(widget.table);
     } else {
@@ -73,7 +77,7 @@ class _OrderScreenState extends State<OrderScreen> {
   void dispose() {
     _promoTimer?.cancel();
     _cart.removeListener(_onCart);
-    _cart.dispose();
+    if (widget.cart == null) _cart.dispose();
     super.dispose();
   }
 
@@ -1155,21 +1159,18 @@ class _OrderSetup extends StatelessWidget {
                 ]),
               ),
             );
-        final box = boxOf();
+        final box = boxOf(customer: false);
+        final hasOrderBox = cart.dining == DiningType.dinein ||
+            cart.dining == DiningType.roomservice;
         if (part == 1) return tabs;
         if (part == 2) {
           // Narrow ticket column: order details on one line, customer below.
           final hasOrder = cart.dining == DiningType.dinein ||
               cart.dining == DiningType.roomservice;
+          if (!hasOrder) return const SizedBox.shrink();
           return Padding(
-            padding: const EdgeInsets.fromLTRB(10, 10, 10, 6),
-            child: Column(children: [
-              if (hasOrder) ...[
-                boxOf(customer: false),
-                const SizedBox(height: 6),
-              ],
-              boxOf(order: false),
-            ]),
+            padding: const EdgeInsets.fromLTRB(10, 10, 10, 2),
+            child: boxOf(customer: false),
           );
         }
         return Padding(
@@ -1177,7 +1178,7 @@ class _OrderSetup extends StatelessWidget {
           child: Row(children: [
             tabs,
             const SizedBox(width: 8),
-            Expanded(child: box),
+            if (hasOrderBox) Expanded(child: box) else const Spacer(),
           ]),
         );
       },

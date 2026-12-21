@@ -267,6 +267,54 @@ class _CartPanelState extends State<CartPanel> {
     if (c != null) cart.setCustomer(c);
   }
 
+  /// The ticket's customer as one line of text; tap to change.
+  Widget _customerLine() {
+    final c = cart.customer;
+    const grey = Color(0xFF64748B);
+    return InkWell(
+      onTap: _attachCustomer,
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(14, 8, 6, 8),
+        child: Row(children: [
+          AppIcon(Icons.person,
+              size: 18, color: c == null ? grey : const Color(0xFF2E7D25)),
+          const SizedBox(width: 8),
+          Expanded(
+            child: Text.rich(
+              TextSpan(children: [
+                TextSpan(
+                    text: c == null ? 'Walk-in customer' : c.displayName,
+                    style: TextStyle(
+                        fontWeight: FontWeight.w700,
+                        color: c == null ? grey : const Color(0xFF0F172A))),
+                if (c != null)
+                  TextSpan(
+                      text: [
+                        '',
+                        if (c.points > 0) '${c.points} pts',
+                        if (c.groupLabel != null) c.groupLabel!,
+                        if (c.allergies?.isNotEmpty == true) '⚠ ${c.allergies}',
+                      ].join(' · '),
+                      style: const TextStyle(color: grey)),
+              ]),
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: const TextStyle(fontSize: 14),
+            ),
+          ),
+          if (c != null)
+            IconButton(
+              tooltip: 'Back to walk-in',
+              visualDensity: VisualDensity.compact,
+              onPressed: () => cart.setCustomer(null),
+              icon: const AppIcon(Icons.close,
+                  size: 16, color: Color(0xFF94A3B8)),
+            ),
+        ]),
+      ),
+    );
+  }
+
   Future<void> _editNote(CartLine line) async {
     final c = TextEditingController(text: line.notes);
     final v = await showDialog<String>(
@@ -301,6 +349,7 @@ class _CartPanelState extends State<CartPanel> {
         final t = cart.totals(data.serviceChargePct);
         return Column(children: [
           if (widget.header != null) widget.header!,
+          if (!widget.showSetup) _customerLine(),
           if (widget.showSetup) ...[
             Padding(
               padding: const EdgeInsets.fromLTRB(12, 12, 12, 4),

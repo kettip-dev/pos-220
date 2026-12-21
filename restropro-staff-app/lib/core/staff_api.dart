@@ -420,6 +420,20 @@ class StaffApi {
     }
   }
 
+  /// First page of the store's customers (newest first), like the web
+  /// Customers page. [filter] matches name prefix or phone.
+  Future<List<Customer>> listCustomers({String? filter}) async {
+    final r = await api.get('/customers', query: {
+      'page': '1',
+      'perPage': '100',
+      if (filter != null && filter.isNotEmpty) 'filter': filter,
+    });
+    final list = r is Map ? r['customers'] : r;
+    return ((list as List?) ?? [])
+        .map((e) => Customer.fromJson(Map<String, dynamic>.from(e)))
+        .toList();
+  }
+
   Future<Customer> addCustomer(String phone, String name) async {
     final r = await api.post('/customers/add', {'phone': phone, 'name': name});
     final saved =

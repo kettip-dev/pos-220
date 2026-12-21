@@ -10,13 +10,17 @@ import '../models/pos_extras.dart';
 import 'common.dart';
 
 /// Search customers by phone or name, or add a new one (POSCustomerDrawer).
+/// Opens straight onto the customer list, like the web Customers page.
 Future<Customer?> pickCustomer(BuildContext context) =>
     showModalBottomSheet<Customer>(
       context: context,
       isScrollControlled: true,
       useSafeArea: true,
+      backgroundColor: Colors.white,
+      shape: const RoundedRectangleBorder(),
+      constraints: const BoxConstraints(maxWidth: 760),
       builder: (_) => const FractionallySizedBox(
-          heightFactor: 0.85, child: _CustomerSheet()),
+          heightFactor: 0.9, child: _CustomerSheet()),
     );
 
 class _CustomerSheet extends StatefulWidget {
@@ -34,23 +38,35 @@ class _CustomerSheetState extends State<_CustomerSheet> {
   final _name = TextEditingController();
   final _phone = TextEditingController();
 
+  @override
+  void initState() {
+    super.initState();
+    _load('');
+  }
+
   void _search(String v) {
     _debounce?.cancel();
-    _debounce = Timer(const Duration(milliseconds: 350), () async {
-      if (v.trim().length < 2) {
-        setState(() => _results = []);
-        return;
-      }
+    _debounce = Timer(const Duration(milliseconds: 350), () => _load(v));
+  }
+
+  Future<void> _load(String v) async {
+    {
       setState(() => _loading = true);
       try {
-        final r = await context.read<StaffApi>().searchCustomers(v.trim());
+        final api = context.read<StaffApi>();
+        var r = await api.listCustomers(filter: v.trim());
+        // The list matches a name prefix; fall back to the POS search for
+        // anything inside a name or a partial phone.
+        if (r.isEmpty && v.trim().length >= 2) {
+          r = await api.searchCustomers(v.trim());
+        }
         if (mounted) setState(() => _results = r);
       } on ApiException catch (e) {
         if (mounted) showMessage(context, e.message, error: true);
       } finally {
         if (mounted) setState(() => _loading = false);
       }
-    });
+    }
   }
 
   Future<void> _add() async {
@@ -82,7 +98,7 @@ class _CustomerSheetState extends State<_CustomerSheet> {
       padding: EdgeInsets.only(bottom: MediaQuery.viewInsetsOf(context).bottom),
       child: Column(children: [
         ListTile(
-          title: Text(_adding ? 'New customer' : 'Customer',
+          title: Text(_adding ? 'New customer' : 'Customers',
               style:
                   const TextStyle(fontWeight: FontWeight.w800, fontSize: 18)),
           trailing: TextButton.icon(
@@ -122,46 +138,113 @@ class _CustomerSheetState extends State<_CustomerSheet> {
           )
         else ...[
           Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 16),
+            padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
             child: TextField(
               controller: _q,
-              autofocus: true,
               onChanged: _search,
               decoration: const InputDecoration(
-                  hintText: 'Phone or name',
-                  prefixIcon: AppIcon(Icons.search),
-                  border: OutlineInputBorder()),
+                  hintText: 'Search name or phone',
+                  prefixIcon: AppIcon(Icons.search, size: 20),
+                  filled: true,
+                  fillColor: Color(0xFFF1F5F9),
+                  contentPadding: EdgeInsets.zero,
+                  border: OutlineInputBorder(
+                      borderRadius: BorderRadius.all(Radius.circular(8)),
+                      borderSide: BorderSide.none)),
             ),
           ),
+          const Divider(height: 1),
           Expanded(
             child: _results.isEmpty
                 ? Center(
-                    child: Text(
-                        _q.text.length < 2
-                            ? 'Type at least 2 characters'
-                            : 'No customers found',
+                    child: Text(_loading ? '' : 'No customers found',
                         style: TextStyle(color: Colors.grey.shade600)))
-                : ListView(children: [
-                    for (final c in _results)
-                      ListTile(
-                        leading: CircleAvatar(
-                            child: Text(c.name.isNotEmpty
-                                ? c.name[0].toUpperCase()
-                                : '?')),
-                        title: Text(c.name.isEmpty ? c.phone : c.name),
-                        subtitle: Text([
-                          c.phone,
-                          if (c.groupName != null) c.groupName!,
-                          if (c.tier != null) c.tier!
-                        ].join(' · ')),
-                        trailing: Pill('${c.points} pts',
-                            color: Colors.amber.shade800),
-                        onTap: () => Navigator.pop(context, c),
-                      ),
-                  ]),
+                : ListView.separated(
+                    itemCount: _results.length,
+                    separatorBuilder: (_, __) =>
+                        const Divider(height: 1, indent: 72),
+                    itemBuilder: (_, i) => _CustomerRow(
+                        customer: _results[i],
+                        onTap: () => Navigator.pop(context, _results[i])),
+                  ),
           ),
         ],
       ]),
+    );
+  }
+}
+
+/// One row like the web Customers table: name, tier, points, phone, group.
+class _CustomerRow extends StatelessWidget {
+  const _CustomerRow({required this.customer, required this.onTap});
+  final Customer customer;
+  final VoidCallback onTap;
+
+  static Widget _badge(String t, Color fg, Color bg) => Container(
+        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+        color: bg,
+        child: Text(t,
+            style: TextStyle(
+                fontSize: 11, fontWeight: FontWeight.w800, color: fg)),
+      );
+
+  @override
+  Widget build(BuildContext context) {
+    final c = customer;
+    final group = c.groupLabel;
+    return InkWell(
+      onTap: onTap,
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+        child: Row(children: [
+          CircleAvatar(
+            radius: 20,
+            backgroundColor: const Color(0xFFEAF5E8),
+            child: Text(
+                c.displayName.isEmpty ? '?' : c.displayName[0].toUpperCase(),
+                style: const TextStyle(
+                    color: Color(0xFF2E7D25), fontWeight: FontWeight.w800)),
+          ),
+          const SizedBox(width: 16),
+          Expanded(
+            child:
+                Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Wrap(
+                  spacing: 6,
+                  runSpacing: 4,
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  children: [
+                    Text(c.displayName,
+                        style: const TextStyle(
+                            fontSize: 16, fontWeight: FontWeight.w700)),
+                    if ((c.tier ?? '').isNotEmpty)
+                      _badge(c.tier!.toUpperCase(), const Color(0xFFB45309),
+                          const Color(0xFFFFF7ED)),
+                    if (c.points > 0)
+                      _badge('${c.points} pts', const Color(0xFF15803D),
+                          const Color(0xFFEAF5E8)),
+                  ]),
+              const SizedBox(height: 2),
+              Text(
+                  [
+                    if (c.name.isNotEmpty && c.name != c.phone) c.phone,
+                    if ((c.email ?? '').isNotEmpty) c.email!,
+                  ].join(' · '),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style:
+                      const TextStyle(fontSize: 13, color: Color(0xFF64748B))),
+            ]),
+          ),
+          if (group != null) ...[
+            const SizedBox(width: 8),
+            _badge(group, Colors.white, const Color(0xFF0EA5E9)),
+          ],
+          const SizedBox(width: 8),
+          const AppIcon(Icons.chevron_right,
+              size: 20, color: Color(0xFF94A3B8)),
+        ]),
+      ),
     );
   }
 }
