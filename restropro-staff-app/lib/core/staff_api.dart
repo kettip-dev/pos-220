@@ -1,3 +1,4 @@
+import 'dart:ui' show Offset;
 import 'package:uuid/uuid.dart';
 
 import '../models/cart.dart';
@@ -312,6 +313,22 @@ class StaffApi {
   // ── Tables (same data as the web Tables page) ──
   /// Live tables. Uses /settings/store-tables/live-status (POS scope) and adds
   /// waiter counts from /waiter/floor; falls back to /waiter/floor alone.
+  /// Edit Layout: save new table positions for one zone. Floor settings
+  /// (walls, cashier, image) are left untouched.
+  Future<void> saveTableLayout(String floor, Map<int, Offset> moved) =>
+      api.post('/settings/store-tables/layout', {
+        'floor': floor,
+        'tables': [
+          for (final e in moved.entries)
+            {
+              'id': e.key,
+              'pos_x': e.value.dx.round(),
+              'pos_y': e.value.dy.round(),
+            }
+        ],
+        'floorSettings': null,
+      });
+
   /// Per-zone floor settings (cashier counter) from the last live-status.
   Map<String, FloorLayout> floorLayouts = {};
 

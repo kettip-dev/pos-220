@@ -1,6 +1,10 @@
 // Khmer wording; most entries reuse the web POS translations
 // (restropro-saas-frontend-main/public/locales/km).
 const Map<String, String> km = {
+  'Drag tables to move them, then tap Save. Drag empty space to move the map.':
+      'អូសតុដើម្បីផ្លាស់ទី រួចចុច រក្សាទុក។ អូសកន្លែងទំនេរដើម្បីរំកិលផែនទី។',
+  'Edit layout': 'កែប្លង់',
+  'Layout saved': 'បានរក្សាទុកប្លង់',
   'Guests': 'ភ្ញៀវ',
   'Live': 'ផ្ទាល់',
   'Food ready': 'ម្ហូបរួចរាល់',

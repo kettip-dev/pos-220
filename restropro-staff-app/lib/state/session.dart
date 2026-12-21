@@ -33,6 +33,9 @@ class Session extends ChangeNotifier {
   /// Placing orders goes through /pos/create-order, which needs the POS scope.
   bool get canTakeOrders => isAdmin || scopes.contains('POS');
 
+  /// Managers (store settings access) may edit the floor layout.
+  bool get canEditLayout => isAdmin || scopes.contains('SETTINGS');
+
   String get serverUrl => api.baseUrl;
 
   Future<void> restore() async {

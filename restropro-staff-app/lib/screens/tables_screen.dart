@@ -3,6 +3,7 @@ import '../l10n/l10n.dart';
 import '../widgets/app_icon.dart';
 import 'package:provider/provider.dart';
 
+import '../core/api.dart';
 import '../core/staff_api.dart';
 import '../models/live_table.dart';
 import '../models/menu.dart';
@@ -52,6 +53,34 @@ class _TablesScreenState extends State<TablesScreen>
   TableFilter _filter = TableFilter.all;
   bool _floorPlan = true; // like the web, the map opens first
   bool _mineOnly = false;
+  bool _editing = false; // Edit Layout (managers)
+  final Map<int, Offset> _moved = {};
+  bool _saving = false;
+
+  Future<void> _saveLayout(String floor) async {
+    if (_moved.isEmpty) return setState(() => _editing = false);
+    setState(() => _saving = true);
+    try {
+      // Snap to the web editor's 10 px grid.
+      final snapped = {
+        for (final e in _moved.entries)
+          e.key: Offset((e.value.dx / 10).round() * 10.0,
+              (e.value.dy / 10).round() * 10.0)
+      };
+      await context.read<StaffApi>().saveTableLayout(floor, snapped);
+      await refresh(silent: true);
+      if (!mounted) return;
+      setState(() {
+        _moved.clear();
+        _editing = false;
+      });
+      showMessage(context, tr('Layout saved'));
+    } on ApiException catch (e) {
+      if (mounted) showMessage(context, e.message, error: true);
+    } finally {
+      if (mounted) setState(() => _saving = false);
+    }
+  }
 
   @override
   Future<List<LiveTable>> fetch() => context.read<StaffApi>().liveTables();
@@ -265,6 +294,47 @@ class _TablesScreenState extends State<TablesScreen>
               fontWeight: FontWeight.w700,
               color: Color(0xFF059669))),
     ]);
+    final canEdit = context.read<Session>().canEditLayout && _floorPlan;
+    final editControls = _editing
+        ? Row(mainAxisSize: MainAxisSize.min, children: [
+            TextButton(
+                onPressed: _saving
+                    ? null
+                    : () => setState(() {
+                          _moved.clear();
+                          _editing = false;
+                        }),
+                child: Text(tr('Cancel'))),
+            const SizedBox(width: 6),
+            FilledButton.icon(
+              style: FilledButton.styleFrom(
+                  backgroundColor: const Color(0xFF2E9B1E),
+                  shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(10))),
+              onPressed:
+                  _saving ? null : () => _saveLayout(_zone ?? zones.first),
+              icon: const AppIcon(Icons.check, size: 18, color: Colors.white),
+              label: Text(_moved.isEmpty
+                  ? tr('Done')
+                  : '${tr('Save')} (${_moved.length})'),
+            ),
+          ])
+        : Tooltip(
+            message: tr('Edit layout'),
+            child: Material(
+              color: const Color(0xFFF1F5F9),
+              borderRadius: BorderRadius.circular(10),
+              child: InkWell(
+                borderRadius: BorderRadius.circular(10),
+                onTap: () => setState(() => _editing = true),
+                child: const SizedBox(
+                    width: 40,
+                    height: 36,
+                    child: AppIcon(Icons.edit,
+                        size: 18, color: Color(0xFF475569))),
+              ),
+            ),
+          );
     final dineChip = chip(Icons.chair, '$busy ${tr('Dine-in')}',
         const Color(0xFF0369A1), const Color(0xFFE0F2FE));
 
@@ -279,11 +349,17 @@ class _TablesScreenState extends State<TablesScreen>
               const SizedBox(width: 10),
               if (zones.length > 1) Flexible(child: zoneBar),
               const Spacer(),
-              dineChip,
-              const SizedBox(width: 12),
-              live,
-              const SizedBox(width: 12),
-              SizedBox(width: 240, child: search),
+              if (!_editing) ...[
+                dineChip,
+                const SizedBox(width: 12),
+                live,
+                const SizedBox(width: 12),
+                SizedBox(width: 240, child: search),
+              ],
+              if (canEdit) ...[
+                const SizedBox(width: 8),
+                editControls,
+              ],
             ])
           : Column(children: [
               Row(children: [
@@ -295,9 +371,13 @@ class _TablesScreenState extends State<TablesScreen>
               Row(children: [
                 if (zones.length > 1) Flexible(child: zoneBar),
                 const SizedBox(width: 8),
-                dineChip,
-                const SizedBox(width: 8),
-                live,
+                if (!_editing) ...[
+                  dineChip,
+                  const SizedBox(width: 8),
+                  live,
+                ],
+                const Spacer(),
+                if (canEdit) editControls,
               ]),
             ]),
     );
@@ -339,6 +419,9 @@ class _TablesScreenState extends State<TablesScreen>
                         .read<StaffApi>()
                         .floorLayouts[_zone ?? zones.first],
                     onTap: _open,
+                    editing: _editing,
+                    moved: _moved,
+                    onMove: (t, pos) => setState(() => _moved[t.id] = pos),
                   )
                 : RefreshIndicator(
                     onRefresh: refresh,
@@ -351,7 +434,19 @@ class _TablesScreenState extends State<TablesScreen>
                         bottomPadding: 24),
                   ),
       ),
-      bottom,
+      if (_editing)
+        Container(
+          width: double.infinity,
+          color: const Color(0xFFEAF5E8),
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+          child: Text(
+              tr(
+                  'Drag tables to move them, then tap Save. Drag empty space to move the map.'),
+              style: const TextStyle(
+                  fontWeight: FontWeight.w700, color: Color(0xFF2E7D25))),
+        )
+      else
+        bottom,
     ]);
   }
 }

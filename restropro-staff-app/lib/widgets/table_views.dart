@@ -391,9 +391,21 @@ class TableGrid extends StatelessWidget {
 /// amount below. Scaled to fit, pinch to zoom.
 class FloorPlanView extends StatefulWidget {
   const FloorPlanView(
-      {super.key, required this.tables, required this.onTap, this.layout});
+      {super.key,
+      required this.tables,
+      required this.onTap,
+      this.layout,
+      this.editing = false,
+      this.moved = const {},
+      this.onMove});
   final List<LiveTable> tables;
   final ValueChanged<LiveTable> onTap;
+
+  /// Edit Layout: tables can be dragged; [moved] holds new positions in the
+  /// web editor's coordinates, [onMove] reports a drag.
+  final bool editing;
+  final Map<int, Offset> moved;
+  final void Function(LiveTable table, Offset pos)? onMove;
 
   /// Zone settings from the web editor (the CASHIER counter).
   final FloorLayout? layout;
@@ -414,6 +426,7 @@ class FloorPlanView extends StatefulWidget {
 class _FloorPlanViewState extends State<FloorPlanView> {
   final _zoom = TransformationController();
   Size _viewport = Size.zero;
+  double _fit = 1;
 
   @override
   void initState() {
@@ -471,6 +484,7 @@ class _FloorPlanViewState extends State<FloorPlanView> {
     final positions = <int, Offset>{
       for (final t in placed) t.id: Offset(t.posX! - minX, t.posY! - minY)
     };
+    final origin = Offset(minX, minY);
     maxX -= minX;
     maxY -= minY;
     // Lay unplaced tables out in rows under the plan so nothing is hidden.
@@ -487,11 +501,17 @@ class _FloorPlanViewState extends State<FloorPlanView> {
       x += s.width + 60;
     }
     final canvas = Size(maxX + pad * 2, maxY + pad * 2);
+    // Dragged tables, drawn where they were dropped (bounds stay put so the
+    // plan doesn't jump while editing).
+    for (final e in widget.moved.entries) {
+      if (positions.containsKey(e.key)) positions[e.key] = e.value - origin;
+    }
 
     return LayoutBuilder(builder: (context, box) {
       _viewport = box.biggest;
       final scale = math.min(1.8,
           math.min(box.maxWidth / canvas.width, box.maxHeight / canvas.height));
+      _fit = scale;
       final w = canvas.width * scale, h = canvas.height * scale;
       return Stack(children: [
         const Positioned.fill(child: ColoredBox(color: Color(0xFFFAFBFC))),
@@ -528,8 +548,31 @@ class _FloorPlanViewState extends State<FloorPlanView> {
                         Positioned(
                           left: positions[t.id]!.dx + pad,
                           top: positions[t.id]!.dy + pad,
-                          child: FloorTableNode(
-                              table: t, onTap: () => widget.onTap(t)),
+                          child: widget.editing
+                              ? GestureDetector(
+                                  behavior: HitTestBehavior.opaque,
+                                  onPanUpdate: (d) => widget.onMove?.call(
+                                      t,
+                                      positions[t.id]! +
+                                          origin +
+                                          d.delta / (_fit * _scale)),
+                                  child: DecoratedBox(
+                                    position: DecorationPosition.foreground,
+                                    decoration: BoxDecoration(
+                                      borderRadius: BorderRadius.circular(16),
+                                      border: Border.all(
+                                          color: widget.moved.containsKey(t.id)
+                                              ? const Color(0xFF44A13D)
+                                              : const Color(0x6694A3B8),
+                                          width: 2),
+                                    ),
+                                    child: IgnorePointer(
+                                        child: FloorTableNode(
+                                            table: t, onTap: () {})),
+                                  ),
+                                )
+                              : FloorTableNode(
+                                  table: t, onTap: () => widget.onTap(t)),
                         ),
                     ]),
                   ),
