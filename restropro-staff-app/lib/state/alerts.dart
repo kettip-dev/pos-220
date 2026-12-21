@@ -6,6 +6,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:vibration/vibration.dart';
 
 import '../core/staff_api.dart';
+import 'background_alerts.dart';
 
 /// Something new that staff should notice: a guest request or a QR order.
 class StaffAlert {
@@ -25,6 +26,7 @@ class AlertWatcher {
     required this.watchQr,
     required this.onAlert,
     required this.onCounts,
+    required this.isForeground,
   });
 
   final StaffApi api;
@@ -32,6 +34,10 @@ class AlertWatcher {
   final bool watchQr;
   final void Function(StaffAlert alert) onAlert;
   final void Function(int openRequests, int pendingQr) onCounts;
+
+  /// False while the app is in the background or the screen is off; then
+  /// alerts go out as system notifications instead of the in-app banner.
+  final bool Function() isForeground;
 
   static bool sound = true;
   static bool vibrate = true;
@@ -109,7 +115,7 @@ class AlertWatcher {
 
   Future<void> _poll() async {
     _ticks++;
-    var fresh = false;
+    final fresh = <StaffAlert>[];
     if (watchRequests) {
       try {
         final list = await api.requests();
@@ -118,9 +124,8 @@ class AlertWatcher {
         final ids = open.map((r) => r.id).toSet();
         if (_seenRequests != null) {
           for (final r in open.where((r) => !_seenRequests!.contains(r.id))) {
-            fresh = true;
             _alerted.add(r.id);
-            onAlert(
+            fresh.add(
                 StaffAlert('request', r.tableTitle ?? 'Table', r.reasonLabel));
           }
         }
@@ -136,8 +141,7 @@ class AlertWatcher {
         final ids = list.map((o) => o.id).toSet();
         if (_seenQr != null) {
           for (final o in list.where((o) => !_seenQr!.contains(o.id))) {
-            fresh = true;
-            onAlert(StaffAlert('qr', o.tableTitle ?? 'QR order #${o.id}',
+            fresh.add(StaffAlert('qr', o.tableTitle ?? 'QR order #${o.id}',
                 'New QR order · ${o.items.length} items'));
           }
         }
@@ -145,11 +149,28 @@ class AlertWatcher {
       } catch (_) {}
     }
     onCounts(_open, _qr);
-    if (fresh) {
-      await ring();
+    final front = isForeground();
+    if (fresh.isNotEmpty) {
+      if (front) {
+        for (final a in fresh) {
+          onAlert(a);
+        }
+        await ring();
+      } else {
+        for (final a in fresh) {
+          await BackgroundAlerts.notify(a.title, a.subtitle,
+              sound: sound, vibrate: vibrate);
+        }
+      }
     } else if (repeat && _waiting && _ticks % 4 == 0) {
       // Remind every ~30 s while a new request is still waiting for someone.
-      await ring();
+      if (front) {
+        await ring();
+      } else {
+        await BackgroundAlerts.notify(
+            'Guest request waiting', '$_open request(s) not handled yet',
+            sound: sound, vibrate: vibrate);
+      }
     }
   }
 }

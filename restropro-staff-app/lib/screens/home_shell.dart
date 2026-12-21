@@ -5,6 +5,7 @@ import 'package:provider/provider.dart';
 
 import '../core/staff_api.dart';
 import '../state/alerts.dart';
+import '../state/background_alerts.dart';
 import '../state/cart.dart';
 import '../state/pos_data.dart';
 import '../state/session.dart';
@@ -24,7 +25,14 @@ class HomeShell extends StatefulWidget {
   State<HomeShell> createState() => _HomeShellState();
 }
 
-class _HomeShellState extends State<HomeShell> {
+class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
+  bool _onScreen = true;
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    _onScreen = state == AppLifecycleState.resumed;
+  }
+
   int _tab = 0;
 
   /// The New sale ticket, owned here so the rail can attach a customer.
@@ -49,7 +57,10 @@ class _HomeShellState extends State<HomeShell> {
         }
       },
       onAlert: _showAlert,
+      isForeground: () => _onScreen,
     )..start();
+    WidgetsBinding.instance.addObserver(this);
+    BackgroundAlerts.start();
   }
 
   void _showAlert(StaffAlert a) {
@@ -150,7 +161,9 @@ class _HomeShellState extends State<HomeShell> {
 
   @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
     _alerts?.dispose();
+    BackgroundAlerts.stop();
     _sale.dispose();
     super.dispose();
   }
