@@ -130,8 +130,8 @@ class _HomeShellState extends State<HomeShell> {
                     backgroundColor: Colors.white,
                     selectedIndex: _tab,
                     onDestinationSelected: (i) => setState(() => _tab = i),
-                    labelType: NavigationRailLabelType.all,
-                    minWidth: 76,
+                    labelType: NavigationRailLabelType.none,
+                    minWidth: 72,
                     groupAlignment: -1,
                     leading: Tooltip(
                       message: '${data.storeName} · $who',
@@ -162,9 +162,9 @@ class _HomeShellState extends State<HomeShell> {
                     ),
                     indicatorColor: const Color(0xFFDCF2D8),
                     selectedIconTheme:
-                        const IconThemeData(color: Color(0xFF2E7D25), size: 26),
+                        const IconThemeData(color: Color(0xFF2E7D25), size: 34),
                     unselectedIconTheme:
-                        const IconThemeData(color: Color(0xFF64748B), size: 24),
+                        const IconThemeData(color: Color(0xFF64748B), size: 32),
                     selectedLabelTextStyle: const TextStyle(
                         fontSize: 12,
                         fontWeight: FontWeight.w800,
@@ -176,10 +176,12 @@ class _HomeShellState extends State<HomeShell> {
                     destinations: [
                       for (final d in destinations)
                         NavigationRailDestination(
-                          icon: d.icon,
-                          selectedIcon: d.selectedIcon,
+                          // Icon only; the name shows on long-press.
+                          icon: Tooltip(message: d.label, child: d.icon),
+                          selectedIcon:
+                              Tooltip(message: d.label, child: d.selectedIcon),
                           label: Text(d.label),
-                          padding: const EdgeInsets.symmetric(vertical: 6),
+                          padding: const EdgeInsets.symmetric(vertical: 10),
                         ),
                     ],
                   ),
