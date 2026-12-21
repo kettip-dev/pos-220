@@ -35,10 +35,36 @@ class StaffApp extends StatelessWidget {
         debugShowCheckedModeBanner: false,
         theme: ThemeData(
           useMaterial3: true,
-          colorScheme: ColorScheme.fromSeed(seedColor: brand, primary: brand),
-          scaffoldBackgroundColor: const Color(0xFFF6F7F9),
-          appBarTheme:
-              const AppBarTheme(centerTitle: false, scrolledUnderElevation: 0),
+          // Plain white surfaces everywhere; thin grey lines separate areas.
+          colorScheme: ColorScheme.fromSeed(
+            seedColor: brand,
+            primary: brand,
+            surface: Colors.white,
+          ).copyWith(
+            surfaceContainerLowest: Colors.white,
+            surfaceContainerLow: Colors.white,
+            surfaceContainer: Colors.white,
+            surfaceContainerHigh: Colors.white,
+            surfaceContainerHighest: const Color(0xFFF1F5F9),
+            surfaceTint: Colors.transparent,
+          ),
+          scaffoldBackgroundColor: Colors.white,
+          dividerColor: const Color(0xFFE5E7EB),
+          appBarTheme: const AppBarTheme(
+              centerTitle: false,
+              scrolledUnderElevation: 0,
+              backgroundColor: Colors.white,
+              surfaceTintColor: Colors.transparent,
+              shape: Border(bottom: BorderSide(color: Color(0xFFE5E7EB)))),
+          navigationBarTheme: const NavigationBarThemeData(
+              backgroundColor: Colors.white,
+              surfaceTintColor: Colors.transparent),
+          bottomSheetTheme: const BottomSheetThemeData(
+              backgroundColor: Colors.white,
+              surfaceTintColor: Colors.transparent),
+          dialogTheme: const DialogThemeData(
+              backgroundColor: Colors.white,
+              surfaceTintColor: Colors.transparent),
           filledButtonTheme: FilledButtonThemeData(
             style: FilledButton.styleFrom(
               minimumSize: const Size(48, 52),
@@ -51,8 +77,9 @@ class StaffApp extends StatelessWidget {
           cardTheme: CardThemeData(
             elevation: 0,
             color: Colors.white,
-            shape:
-                RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+            shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(16),
+                side: const BorderSide(color: Color(0xFFE5E7EB))),
           ),
         ),
         home: const _Root(),

@@ -98,22 +98,29 @@ class _HomeShellState extends State<HomeShell> {
           ];
 
     final wide = MediaQuery.sizeOf(context).width >= 900;
+    final who =
+        session.name?.isNotEmpty == true ? session.name! : session.username;
     return Scaffold(
-      appBar: AppBar(
-        title: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Text(titles[_tab],
-              style: const TextStyle(fontWeight: FontWeight.w700)),
-          Text(
-              '${data.storeName} · ${session.name?.isNotEmpty == true ? session.name : session.username}',
-              style: TextStyle(fontSize: 12, color: Colors.grey.shade600)),
-        ]),
-        actions: [_menu(session)],
-      ),
+      // Tablet: no top header, the rail carries store, user and the menu.
+      appBar: wide
+          ? null
+          : AppBar(
+              title: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(titles[_tab],
+                        style: const TextStyle(fontWeight: FontWeight.w700)),
+                    Text(
+                        '${data.storeName} · ${session.name?.isNotEmpty == true ? session.name : session.username}',
+                        style: TextStyle(
+                            fontSize: 12, color: Colors.grey.shade600)),
+                  ]),
+              actions: [_menu(session)],
+            ),
       // Tablet: navigation on a slim left rail like the web POS, so the
       // menu and ticket get the full height. Phone: bottom bar.
       body: wide
           ? SafeArea(
-              top: false,
               child: Row(children: [
                 Container(
                   decoration: const BoxDecoration(
@@ -126,6 +133,33 @@ class _HomeShellState extends State<HomeShell> {
                     labelType: NavigationRailLabelType.all,
                     minWidth: 76,
                     groupAlignment: -1,
+                    leading: Tooltip(
+                      message: '${data.storeName} · $who',
+                      child: Padding(
+                        padding: const EdgeInsets.only(top: 12, bottom: 8),
+                        child: CircleAvatar(
+                          radius: 20,
+                          backgroundColor: const Color(0xFF44A13D),
+                          child: Text(
+                              data.storeName.isEmpty
+                                  ? 'P'
+                                  : data.storeName.characters.first
+                                      .toUpperCase(),
+                              style: const TextStyle(
+                                  color: Colors.white,
+                                  fontWeight: FontWeight.w900)),
+                        ),
+                      ),
+                    ),
+                    trailing: Expanded(
+                      child: Align(
+                        alignment: Alignment.bottomCenter,
+                        child: Padding(
+                          padding: const EdgeInsets.only(bottom: 8),
+                          child: _menu(session),
+                        ),
+                      ),
+                    ),
                     indicatorColor: const Color(0xFFDCF2D8),
                     selectedIconTheme:
                         const IconThemeData(color: Color(0xFF2E7D25), size: 26),

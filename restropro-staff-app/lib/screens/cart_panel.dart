@@ -344,7 +344,7 @@ class _CartPanelState extends State<CartPanel> {
           Container(
             padding: const EdgeInsets.fromLTRB(14, 10, 8, 10),
             decoration: const BoxDecoration(
-                color: Color(0xFFF4F5F8),
+                color: Color(0xFFFFFFFF),
                 border: Border(bottom: BorderSide(color: Color(0xFFE3E5E8)))),
             child: Row(children: [
               const AppIcon(Icons.receipt_long,
@@ -451,7 +451,7 @@ class _CartPanelState extends State<CartPanel> {
           Container(
             padding: const EdgeInsets.fromLTRB(14, 10, 14, 12),
             decoration: const BoxDecoration(
-                color: Color(0xFFF8F9FB),
+                color: Color(0xFFFFFFFF),
                 border: Border(top: BorderSide(color: Color(0xFFE3E5E8)))),
             child: SafeArea(
               top: false,

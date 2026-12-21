@@ -466,7 +466,7 @@ class _OrderScreenState extends State<OrderScreen> {
     final rail = Container(
       width: 172,
       decoration: const BoxDecoration(
-          color: Color(0xFFF7F8FA),
+          color: Color(0xFFFFFFFF),
           border: Border(right: BorderSide(color: Color(0xFFE3E5E8)))),
       child: ListView(padding: EdgeInsets.zero, children: [
         for (final c in cats)
@@ -553,13 +553,13 @@ class _OrderScreenState extends State<OrderScreen> {
                 child: Text('No items',
                     style: TextStyle(color: Colors.grey.shade600)))
             : GridView.builder(
-                padding: EdgeInsets.fromLTRB(
-                    12, 4, 12, (wide ? 12 : 96) + safeBottom),
+                padding:
+                    EdgeInsets.fromLTRB(0, 4, 0, (wide ? 0 : 96) + safeBottom),
                 gridDelegate: SliverGridDelegateWithMaxCrossAxisExtent(
                   maxCrossAxisExtent: layout.tileMaxWidth,
                   mainAxisExtent: layout.tileHeight,
-                  crossAxisSpacing: 10,
-                  mainAxisSpacing: 10,
+                  crossAxisSpacing: 0,
+                  mainAxisSpacing: 0,
                 ),
                 itemCount: items.length,
                 itemBuilder: (_, i) => _ItemTile(
@@ -658,11 +658,14 @@ class _ItemTile extends StatelessWidget {
         .withLightness(
             (HSLColor.fromColor(tone).lightness - 0.12).clamp(0.0, 1.0))
         .toColor();
+    // Flat, square, edge-to-edge tiles (a hairline keeps same-colour
+    // neighbours apart).
     return Material(
-      borderRadius: BorderRadius.circular(16),
+      shape: const Border(
+          right: BorderSide(color: Color(0x33FFFFFF)),
+          bottom: BorderSide(color: Color(0x33FFFFFF))),
       clipBehavior: Clip.antiAlias,
       color: tone,
-      elevation: 1,
       child: InkWell(
         onTap: onTap,
         onLongPress: onLongPress,
@@ -701,7 +704,13 @@ class _ItemTile extends StatelessWidget {
                 mainAxisSize: MainAxisSize.min,
                 children: [
                   Text(item.title,
-                      maxLines: nameSize <= 14 ? 2 : 3,
+                      // Leave the top row free for the options icon/badges.
+                      maxLines: nameSize <= 14 ||
+                              item.hasOptions ||
+                              item.lowStockLeft != null ||
+                              inCart > 0
+                          ? 2
+                          : 3,
                       overflow: TextOverflow.ellipsis,
                       style: TextStyle(
                           color: Colors.white,
@@ -923,76 +932,67 @@ class _OrderSetup extends StatelessWidget {
       listenable: cart,
       builder: (context, _) {
         final c = cart.customer;
+        // Order type: icon-only buttons; the name is the tooltip and the
+        // screen-reader label.
         final tabs = Container(
-          padding: const EdgeInsets.all(4),
+          padding: const EdgeInsets.all(3),
           decoration: BoxDecoration(
               color: const Color(0xFFF1F5F9),
-              borderRadius: BorderRadius.circular(16),
+              borderRadius: BorderRadius.circular(14),
               border: Border.all(color: const Color(0xFFE2E8F0))),
-          child: Row(children: [
+          child: Row(mainAxisSize: MainAxisSize.min, children: [
             for (final d in DiningType.values.where((d) =>
                 d != DiningType.roomservice ||
                 context.watch<PosData>().roomServiceEnabled))
-              Expanded(
-                child: InkWell(
-                  borderRadius: BorderRadius.circular(12),
-                  onTap: lockTable
-                      ? null
-                      : () async {
-                          if (d != DiningType.roomservice) {
-                            return cart.setDining(d);
-                          }
-                          final r = await pickRoom(context, current: cart.room);
-                          if (r != null) cart.setRoom(r);
-                        },
-                  child: Container(
-                    height: 44,
-                    decoration: BoxDecoration(
-                      color: cart.dining == d
-                          ? const Color(0xFF0F172A)
-                          : Colors.transparent,
-                      borderRadius: BorderRadius.circular(12),
+              Tooltip(
+                message: d.label,
+                child: Semantics(
+                  button: true,
+                  selected: cart.dining == d,
+                  label: d.label,
+                  excludeSemantics: true,
+                  child: InkWell(
+                    borderRadius: BorderRadius.circular(11),
+                    onTap: lockTable
+                        ? null
+                        : () async {
+                            if (d != DiningType.roomservice) {
+                              return cart.setDining(d);
+                            }
+                            final r =
+                                await pickRoom(context, current: cart.room);
+                            if (r != null) cart.setRoom(r);
+                          },
+                    child: Container(
+                      width: 52,
+                      height: 50,
+                      alignment: Alignment.center,
+                      decoration: BoxDecoration(
+                        color: cart.dining == d
+                            ? const Color(0xFF0F172A)
+                            : Colors.transparent,
+                        borderRadius: BorderRadius.circular(11),
+                      ),
+                      child: AppIcon(
+                          switch (d) {
+                            DiningType.dinein => Icons.restaurant,
+                            DiningType.takeaway => Icons.shopping_bag,
+                            DiningType.delivery => Icons.delivery_dining,
+                            DiningType.roomservice => Icons.bed,
+                          },
+                          size: 24,
+                          color: cart.dining == d
+                              ? Colors.white
+                              : switch (d) {
+                                  DiningType.dinein => const Color(0xFF64748B),
+                                  DiningType.takeaway =>
+                                    const Color(0xFF0EA5E9),
+                                  DiningType.delivery =>
+                                    const Color(0xFFF97316),
+                                  DiningType.roomservice =>
+                                    const Color(0xFF7C3AED),
+                                }),
                     ),
-                    child: Row(
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        children: [
-                          AppIcon(
-                              switch (d) {
-                                DiningType.dinein => Icons.restaurant,
-                                DiningType.takeaway => Icons.shopping_bag,
-                                DiningType.delivery => Icons.delivery_dining,
-                                DiningType.roomservice => Icons.bed,
-                              },
-                              size: 18,
-                              color: cart.dining == d
-                                  ? Colors.white
-                                  : switch (d) {
-                                      DiningType.dinein =>
-                                        const Color(0xFF64748B),
-                                      DiningType.takeaway =>
-                                        const Color(0xFF38BDF8),
-                                      DiningType.delivery =>
-                                        const Color(0xFFF97316),
-                                      DiningType.roomservice =>
-                                        const Color(0xFF7C3AED),
-                                    }),
-                          const SizedBox(width: 6),
-                          Flexible(
-                            child: Text(
-                                switch (d) {
-                                  DiningType.dinein => 'Dine-In',
-                                  DiningType.takeaway => 'Take Away',
-                                  DiningType.delivery => 'Delivery',
-                                  DiningType.roomservice => 'Room Service',
-                                },
-                                overflow: TextOverflow.ellipsis,
-                                style: TextStyle(
-                                    fontWeight: FontWeight.w700,
-                                    color: cart.dining == d
-                                        ? Colors.white
-                                        : const Color(0xFF334155))),
-                          ),
-                        ]),
                   ),
                 ),
               ),
@@ -1047,10 +1047,11 @@ class _OrderSetup extends StatelessWidget {
 
         return Padding(
           padding: const EdgeInsets.fromLTRB(12, 10, 12, 0),
-          child: Column(children: [
+          child: Row(children: [
             tabs,
-            const SizedBox(height: 8),
-            Container(
+            const SizedBox(width: 8),
+            Expanded(
+                child: Container(
               decoration: BoxDecoration(
                   color: Colors.white,
                   borderRadius: BorderRadius.circular(14),
@@ -1137,7 +1138,7 @@ class _OrderSetup extends StatelessWidget {
                   ),
                 ]),
               ),
-            ),
+            )),
           ]),
         );
       },
