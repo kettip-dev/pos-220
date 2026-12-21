@@ -1,6 +1,20 @@
 // Khmer wording; most entries reuse the web POS translations
 // (restropro-saas-frontend-main/public/locales/km).
 const Map<String, String> km = {
+  'On the way': 'កំពុងមក',
+  'New': 'ថ្មី',
+  'Ready to serve': 'រួចរាល់សម្រាប់បម្រើ',
+  'Ready': 'រួចរាល់',
+  'In kitchen': 'នៅក្នុងផ្ទះបាយ',
+  'Served': 'បានបម្រើ',
+  'served': 'បានបម្រើ',
+  'Serve ready': 'បម្រើដែលរួចរាល់',
+  'Cooking': 'កំពុងចម្អិន',
+  'Nothing to serve': 'គ្មានអ្វីត្រូវបម្រើទេ',
+  'Orders show up here while the kitchen works on them. Ready ones go on top.':
+      'ការកម្ម៉ង់បង្ហាញនៅទីនេះ ពេលផ្ទះបាយកំពុងរៀបចំ។ ដែលរួចរាល់នៅខាងលើ។',
+  'now': 'ឥឡូវ',
+  'Live · tap to refresh': 'ផ្ទាល់ · ចុចដើម្បីធ្វើឱ្យស្រស់',
   'View': 'មើល',
   'Alerts': 'ការជូនដំណឹង',
   'Sound': 'សំឡេង',

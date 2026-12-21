@@ -127,6 +127,16 @@ class LiveTable {
     return '${m ~/ 60}h ${m % 60}m';
   }
 
+  /// Compact age for the floor map: "40m", "6h", "2d".
+  String? get elapsedShort {
+    if (orderDate == null || !isOccupied) return null;
+    final m = DateTime.now().difference(orderDate!).inMinutes;
+    if (m < 1) return 'now';
+    if (m < 60) return '${m}m';
+    if (m < 24 * 60) return '${m ~/ 60}h';
+    return '${m ~/ (24 * 60)}d';
+  }
+
   factory LiveTable.fromJson(Map<String, dynamic> j) {
     List<int> ids(dynamic v) => v == null
         ? []

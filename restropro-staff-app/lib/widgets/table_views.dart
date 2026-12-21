@@ -709,74 +709,67 @@ class FloorTableNode extends StatelessWidget {
               ),
             ),
           ),
-          // Timer pill above.
-          if (busy && table.elapsed != null)
+          // Short timer pill above, centred.
+          if (busy && table.elapsedShort != null)
             Positioned(
-              top: -13,
-              left: -20,
-              right: -20,
+              top: -9,
+              left: 0,
+              right: 0,
               child: Center(
                 child: Container(
                   padding:
-                      const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
+                      const EdgeInsets.symmetric(horizontal: 6, vertical: 1),
                   decoration: BoxDecoration(
-                    color: Color.alphaBlend(
-                        st.color.withValues(alpha: 0.10), Colors.white),
+                    color: st.color,
                     borderRadius: BorderRadius.circular(20),
-                    border: Border.all(color: st.color.withValues(alpha: 0.35)),
+                    border: Border.all(color: Colors.white, width: 1.5),
                   ),
-                  child: Row(mainAxisSize: MainAxisSize.min, children: [
-                    AppIcon(Icons.schedule, size: 11, color: st.color),
-                    const SizedBox(width: 3),
-                    Text(table.elapsed!,
-                        style: TextStyle(
-                            fontSize: 10.5,
-                            fontWeight: FontWeight.w800,
-                            color: st.color)),
-                  ]),
+                  child: Text(table.elapsedShort!,
+                      style: const TextStyle(
+                          fontSize: 10,
+                          fontWeight: FontWeight.w800,
+                          color: Colors.white)),
                 ),
               ),
             ),
-          // QR badge.
-          if (table.pendingQr > 0)
-            Positioned(
-              bottom: -8,
-              right: -10,
-              child: _corner('QR ${table.pendingQr}', Colors.amber.shade700),
-            ),
+          // Guest requests: red count on the right edge, clear of the timer.
           if (table.openRequests > 0)
             Positioned(
-              top: -10,
-              right: -12,
-              child: _corner('🔔${table.openRequests}', Colors.red),
+              right: -9,
+              top: size.height / 2 - 9,
+              child: _dot('${table.openRequests}', const Color(0xFFDC2626)),
             ),
-          // Amount pill below.
+          // Pending QR orders: amber count on the left edge.
+          if (table.pendingQr > 0)
+            Positioned(
+              left: -9,
+              top: size.height / 2 - 9,
+              child: _dot('${table.pendingQr}', const Color(0xFFD97706)),
+            ),
+          // Amount on one line below, never wider than the table area.
           if (busy && amount > 0)
             Positioned(
-              bottom: -30,
-              left: -30,
-              right: -30,
+              bottom: -28,
+              left: -12,
+              right: -12,
               child: Center(
                 child: Container(
                   padding:
-                      const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                      const EdgeInsets.symmetric(horizontal: 7, vertical: 1),
                   decoration: BoxDecoration(
                     color: Colors.white,
                     borderRadius: BorderRadius.circular(20),
-                    border: Border.all(color: _slate200),
+                    boxShadow: const [
+                      BoxShadow(color: Color(0x14000000), blurRadius: 3)
+                    ],
                   ),
-                  child: Text(
-                      [
-                        if ((table.customerName ?? '').isNotEmpty)
-                          table.customerName!,
-                        if (table.itemsReady > 0)
-                          '${table.itemsReady} ${tr('ready')}',
-                        money.format(amount),
-                      ].join(' · '),
+                  child: Text(money.format(amount),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
                       style: const TextStyle(
                           fontSize: 11,
-                          fontWeight: FontWeight.w900,
-                          color: Color(0xFF0284C7))),
+                          fontWeight: FontWeight.w800,
+                          color: Color(0xFF0F172A))),
                 ),
               ),
             ),
@@ -785,15 +778,21 @@ class FloorTableNode extends StatelessWidget {
     );
   }
 
-  static Widget _corner(String t, Color c) => Container(
-        padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1),
+  static Widget _dot(String t, Color c) => Container(
+        constraints: const BoxConstraints(minWidth: 18),
+        height: 18,
+        padding: const EdgeInsets.symmetric(horizontal: 4),
+        alignment: Alignment.center,
         decoration: BoxDecoration(
             color: c,
-            borderRadius: BorderRadius.circular(10),
+            borderRadius: BorderRadius.circular(9),
             border: Border.all(color: Colors.white, width: 1.5)),
         child: Text(t,
             style: const TextStyle(
-                color: Colors.white, fontSize: 9, fontWeight: FontWeight.w900)),
+                color: Colors.white,
+                fontSize: 10,
+                fontWeight: FontWeight.w900,
+                height: 1)),
       );
 
   static Widget _chair(double w, double h) => Container(

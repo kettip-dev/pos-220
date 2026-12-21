@@ -156,13 +156,14 @@ class _TablesScreenState extends State<TablesScreen>
       child: SingleChildScrollView(
         scrollDirection: Axis.horizontal,
         child: Row(children: [
-          _TabPill(
-              label: tr('All zones'),
-              count: all.length,
-              selected: _zone == null,
-              selectedColor: Colors.white,
-              selectedText: const Color(0xFF0F172A),
-              onTap: _floorPlan ? null : () => setState(() => _zone = null)),
+          if (!_floorPlan)
+            _TabPill(
+                label: tr('All zones'),
+                count: all.length,
+                selected: _zone == null,
+                selectedColor: Colors.white,
+                selectedText: const Color(0xFF0F172A),
+                onTap: _floorPlan ? null : () => setState(() => _zone = null)),
           for (final z in zones)
             _TabPill(
                 label: z,
@@ -327,11 +328,22 @@ class _TablesScreenState extends State<TablesScreen>
               child: InkWell(
                 borderRadius: BorderRadius.circular(10),
                 onTap: () => setState(() => _editing = true),
-                child: const SizedBox(
-                    width: 40,
-                    height: 36,
-                    child: AppIcon(Icons.edit,
-                        size: 18, color: Color(0xFF475569))),
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 10),
+                  child: SizedBox(
+                    height: 40,
+                    child: Row(mainAxisSize: MainAxisSize.min, children: [
+                      const AppIcon(Icons.edit,
+                          size: 18, color: Color(0xFF475569)),
+                      const SizedBox(width: 6),
+                      Text(tr('Edit layout'),
+                          style: const TextStyle(
+                              fontSize: 13,
+                              fontWeight: FontWeight.w700,
+                              color: Color(0xFF475569))),
+                    ]),
+                  ),
+                ),
               ),
             ),
           );
@@ -368,18 +380,18 @@ class _TablesScreenState extends State<TablesScreen>
                 viewToggle,
                 ...ShellMenu.of(context),
               ]),
-              const SizedBox(height: 8),
-              Row(children: [
-                if (zones.length > 1) Flexible(child: zoneBar),
-                const SizedBox(width: 8),
-                if (!_editing) ...[
-                  dineChip,
-                  const SizedBox(width: 8),
-                  live,
-                ],
-                const Spacer(),
-                if (canEdit) editControls,
-              ]),
+              if (zones.length > 1 || canEdit) ...[
+                const SizedBox(height: 8),
+                Row(children: [
+                  // Zones get the whole row and scroll; nothing is clipped.
+                  Expanded(
+                    child: zones.length > 1
+                        ? Align(alignment: Alignment.centerLeft, child: zoneBar)
+                        : const SizedBox.shrink(),
+                  ),
+                  if (canEdit) ...[const SizedBox(width: 8), editControls],
+                ]),
+              ],
             ]),
     );
     final bottom = Container(
@@ -394,10 +406,15 @@ class _TablesScreenState extends State<TablesScreen>
               const Color(0xFF334155), const Color(0xFFF1F5F9)),
         ),
         IconButton(
-            tooltip: tr('Refresh'),
+            tooltip: tr('Live · tap to refresh'),
             onPressed: refresh,
-            icon: const AppIcon(Icons.refresh,
-                size: 22, color: Color(0xFF64748B))),
+            icon: Badge(
+              isLabelVisible: !wide,
+              smallSize: 8,
+              backgroundColor: const Color(0xFF10B981),
+              child: const AppIcon(Icons.refresh,
+                  size: 22, color: Color(0xFF64748B)),
+            )),
       ]),
     );
 
