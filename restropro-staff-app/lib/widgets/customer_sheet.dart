@@ -163,7 +163,7 @@ class _CustomerSheetState extends State<_CustomerSheet> {
                     itemCount: _results.length,
                     separatorBuilder: (_, __) =>
                         const Divider(height: 1, indent: 72),
-                    itemBuilder: (_, i) => _CustomerRow(
+                    itemBuilder: (_, i) => CustomerRow(
                         customer: _results[i],
                         onTap: () => Navigator.pop(context, _results[i])),
                   ),
@@ -175,10 +175,17 @@ class _CustomerSheetState extends State<_CustomerSheet> {
 }
 
 /// One row like the web Customers table: name, tier, points, phone, group.
-class _CustomerRow extends StatelessWidget {
-  const _CustomerRow({required this.customer, required this.onTap});
+class CustomerRow extends StatelessWidget {
+  const CustomerRow(
+      {super.key,
+      required this.customer,
+      required this.onTap,
+      this.selected = false,
+      this.chevron = true});
   final Customer customer;
   final VoidCallback onTap;
+  final bool selected;
+  final bool chevron;
 
   static Widget _badge(String t, Color fg, Color bg) => Container(
         padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
@@ -192,58 +199,66 @@ class _CustomerRow extends StatelessWidget {
   Widget build(BuildContext context) {
     final c = customer;
     final group = c.groupLabel;
-    return InkWell(
-      onTap: onTap,
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
-        child: Row(children: [
-          CircleAvatar(
-            radius: 20,
-            backgroundColor: const Color(0xFFEAF5E8),
-            child: Text(
-                c.displayName.isEmpty ? '?' : c.displayName[0].toUpperCase(),
-                style: const TextStyle(
-                    color: Color(0xFF2E7D25), fontWeight: FontWeight.w800)),
-          ),
-          const SizedBox(width: 16),
-          Expanded(
-            child:
-                Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Wrap(
-                  spacing: 6,
-                  runSpacing: 4,
-                  crossAxisAlignment: WrapCrossAlignment.center,
+    return Material(
+      color: selected ? const Color(0xFFDCF2D8) : Colors.white,
+      child: InkWell(
+        onTap: onTap,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+          child: Row(children: [
+            CircleAvatar(
+              radius: 20,
+              backgroundColor: const Color(0xFFEAF5E8),
+              child: Text(
+                  c.displayName.isEmpty ? '?' : c.displayName[0].toUpperCase(),
+                  style: const TextStyle(
+                      color: Color(0xFF2E7D25), fontWeight: FontWeight.w800)),
+            ),
+            const SizedBox(width: 16),
+            Expanded(
+              child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(c.displayName,
+                    Wrap(
+                        spacing: 6,
+                        runSpacing: 4,
+                        crossAxisAlignment: WrapCrossAlignment.center,
+                        children: [
+                          Text(c.displayName,
+                              style: const TextStyle(
+                                  fontSize: 16, fontWeight: FontWeight.w700)),
+                          if ((c.tier ?? '').isNotEmpty)
+                            _badge(
+                                c.tier!.toUpperCase(),
+                                const Color(0xFFB45309),
+                                const Color(0xFFFFF7ED)),
+                          if (c.points > 0)
+                            _badge('${c.points} pts', const Color(0xFF15803D),
+                                const Color(0xFFEAF5E8)),
+                        ]),
+                    const SizedBox(height: 2),
+                    Text(
+                        [
+                          if (c.name.isNotEmpty && c.name != c.phone) c.phone,
+                          if ((c.email ?? '').isNotEmpty) c.email!,
+                        ].join(' · '),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
                         style: const TextStyle(
-                            fontSize: 16, fontWeight: FontWeight.w700)),
-                    if ((c.tier ?? '').isNotEmpty)
-                      _badge(c.tier!.toUpperCase(), const Color(0xFFB45309),
-                          const Color(0xFFFFF7ED)),
-                    if (c.points > 0)
-                      _badge('${c.points} pts', const Color(0xFF15803D),
-                          const Color(0xFFEAF5E8)),
+                            fontSize: 13, color: Color(0xFF64748B))),
                   ]),
-              const SizedBox(height: 2),
-              Text(
-                  [
-                    if (c.name.isNotEmpty && c.name != c.phone) c.phone,
-                    if ((c.email ?? '').isNotEmpty) c.email!,
-                  ].join(' · '),
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style:
-                      const TextStyle(fontSize: 13, color: Color(0xFF64748B))),
-            ]),
-          ),
-          if (group != null) ...[
-            const SizedBox(width: 8),
-            _badge(group, Colors.white, const Color(0xFF0EA5E9)),
-          ],
-          const SizedBox(width: 8),
-          const AppIcon(Icons.chevron_right,
-              size: 20, color: Color(0xFF94A3B8)),
-        ]),
+            ),
+            if (group != null) ...[
+              const SizedBox(width: 8),
+              _badge(group, Colors.white, const Color(0xFF0EA5E9)),
+            ],
+            if (chevron) ...[
+              const SizedBox(width: 8),
+              const AppIcon(Icons.chevron_right,
+                  size: 20, color: Color(0xFF94A3B8)),
+            ],
+          ]),
+        ),
       ),
     );
   }

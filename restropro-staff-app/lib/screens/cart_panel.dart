@@ -267,52 +267,56 @@ class _CartPanelState extends State<CartPanel> {
     if (c != null) cart.setCustomer(c);
   }
 
-  /// The ticket's customer as one line of text; tap to change.
-  Widget _customerLine() {
+  /// The ticket's customer as text in the ticket header; tap to change.
+  Widget _customerInline() {
     final c = cart.customer;
     const grey = Color(0xFF64748B);
-    return InkWell(
-      onTap: _attachCustomer,
-      child: Padding(
-        padding: const EdgeInsets.fromLTRB(14, 8, 6, 8),
-        child: Row(children: [
-          AppIcon(Icons.person,
-              size: 18, color: c == null ? grey : const Color(0xFF2E7D25)),
-          const SizedBox(width: 8),
-          Expanded(
-            child: Text.rich(
-              TextSpan(children: [
-                TextSpan(
-                    text: c == null ? 'Walk-in customer' : c.displayName,
-                    style: TextStyle(
-                        fontWeight: FontWeight.w700,
-                        color: c == null ? grey : const Color(0xFF0F172A))),
-                if (c != null)
-                  TextSpan(
-                      text: [
-                        '',
-                        if (c.points > 0) '${c.points} pts',
-                        if (c.groupLabel != null) c.groupLabel!,
-                        if (c.allergies?.isNotEmpty == true) '⚠ ${c.allergies}',
-                      ].join(' · '),
-                      style: const TextStyle(color: grey)),
-              ]),
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: const TextStyle(fontSize: 14),
-            ),
+    return Row(children: [
+      Expanded(
+        child: InkWell(
+          onTap: _attachCustomer,
+          child: SizedBox(
+            height: 48,
+            child: Row(children: [
+              AppIcon(Icons.person,
+                  size: 18, color: c == null ? grey : const Color(0xFF2E7D25)),
+              const SizedBox(width: 6),
+              Expanded(
+                child: Text.rich(
+                  TextSpan(children: [
+                    TextSpan(
+                        text: c == null ? 'Walk-in' : c.displayName,
+                        style: TextStyle(
+                            fontWeight: FontWeight.w700,
+                            color: c == null ? grey : const Color(0xFF0F172A))),
+                    if (c != null)
+                      TextSpan(
+                          text: [
+                            '',
+                            if (c.points > 0) '${c.points} pts',
+                            if (c.groupLabel != null) c.groupLabel!,
+                            if (c.allergies?.isNotEmpty == true)
+                              '⚠ ${c.allergies}',
+                          ].join(' · '),
+                          style: const TextStyle(color: grey)),
+                  ]),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(fontSize: 14),
+                ),
+              ),
+            ]),
           ),
-          if (c != null)
-            IconButton(
-              tooltip: 'Back to walk-in',
-              visualDensity: VisualDensity.compact,
-              onPressed: () => cart.setCustomer(null),
-              icon: const AppIcon(Icons.close,
-                  size: 16, color: Color(0xFF94A3B8)),
-            ),
-        ]),
+        ),
       ),
-    );
+      if (c != null)
+        IconButton(
+          tooltip: 'Back to walk-in',
+          constraints: const BoxConstraints(minWidth: 44, minHeight: 44),
+          onPressed: () => cart.setCustomer(null),
+          icon: const AppIcon(Icons.close, size: 18, color: Color(0xFF94A3B8)),
+        ),
+    ]);
   }
 
   Future<void> _editNote(CartLine line) async {
@@ -349,7 +353,6 @@ class _CartPanelState extends State<CartPanel> {
         final t = cart.totals(data.serviceChargePct);
         return Column(children: [
           if (widget.header != null) widget.header!,
-          if (!widget.showSetup) _customerLine(),
           if (widget.showSetup) ...[
             Padding(
               padding: const EdgeInsets.fromLTRB(12, 12, 12, 4),
@@ -396,29 +399,43 @@ class _CartPanelState extends State<CartPanel> {
             ),
           ],
           Container(
-            padding: const EdgeInsets.fromLTRB(14, 10, 8, 10),
+            height: widget.showSetup ? null : 68,
+            padding: widget.showSetup
+                ? const EdgeInsets.fromLTRB(14, 10, 8, 10)
+                : const EdgeInsets.fromLTRB(14, 0, 4, 0),
             decoration: const BoxDecoration(
                 color: Color(0xFFFFFFFF),
                 border: Border(bottom: BorderSide(color: Color(0xFFE3E5E8)))),
             child: Row(children: [
               const AppIcon(Icons.receipt_long,
-                  size: 20, color: Color(0xFF0D9488)),
-              const SizedBox(width: 8),
-              const Text('ORDER TICKET',
-                  style: TextStyle(
-                      fontWeight: FontWeight.w900,
-                      letterSpacing: 0.5,
-                      color: Color(0xFF334155))),
-              const SizedBox(width: 8),
+                  size: 20, color: Color(0xFF64748B)),
+              const SizedBox(width: 6),
+              Text(widget.showSetup ? 'ORDER TICKET' : 'Ticket',
+                  style: const TextStyle(
+                      fontWeight: FontWeight.w800, color: Color(0xFF334155))),
+              const SizedBox(width: 6),
               CircleAvatar(
                   radius: 11,
-                  backgroundColor: const Color(0xFF0F172A),
+                  backgroundColor: cart.isEmpty
+                      ? const Color(0xFFE2E8F0)
+                      : const Color(0xFF44A13D),
                   child: Text('${cart.count}',
-                      style: const TextStyle(
+                      style: TextStyle(
                           fontSize: 11,
-                          color: Colors.white,
+                          color: cart.isEmpty
+                              ? const Color(0xFF64748B)
+                              : Colors.white,
                           fontWeight: FontWeight.w800))),
-              const Spacer(),
+              if (widget.showSetup)
+                const Spacer()
+              else ...[
+                const SizedBox(width: 8),
+                const SizedBox(
+                    height: 24,
+                    child:
+                        VerticalDivider(width: 16, color: Color(0xFFE2E8F0))),
+                Expanded(child: _customerInline()),
+              ],
               IconButton(
                 tooltip: 'Clear ticket',
                 onPressed: cart.isEmpty ? null : () => _confirmClear(),

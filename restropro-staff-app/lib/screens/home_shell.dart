@@ -6,7 +6,7 @@ import '../state/cart.dart';
 import '../state/pos_data.dart';
 import '../state/session.dart';
 import '../widgets/common.dart';
-import '../widgets/customer_sheet.dart';
+import 'customers_screen.dart';
 import 'more_screen.dart';
 import 'orders_tab.dart';
 import 'order_screen.dart';
@@ -33,14 +33,6 @@ class _HomeShellState extends State<HomeShell> {
     super.dispose();
   }
 
-  Future<void> _pickCustomer() async {
-    setState(() => _tab = 0);
-    final c = await pickCustomer(context);
-    if (c != null) _sale.setCustomer(c);
-  }
-
-  static const _custSlot = 3;
-
   @override
   void initState() {
     super.initState();
@@ -49,32 +41,6 @@ class _HomeShellState extends State<HomeShell> {
   }
 
   bool get _cashier => widget.mode == StaffMode.cashier;
-
-  /// Person icon, or the attached customer's initial in a green circle.
-  Widget _customerIcon({double size = 32}) => ListenableBuilder(
-        listenable: _sale,
-        builder: (context, _) {
-          final c = _sale.customer;
-          return Tooltip(
-            message: c == null ? 'Customer' : 'Customer: ${c.displayName}',
-            child: c == null
-                ? AppIcon(Icons.person,
-                    size: size, color: const Color(0xFF64748B))
-                : CircleAvatar(
-                    radius: size / 2 + 1,
-                    backgroundColor: const Color(0xFF44A13D),
-                    child: Text(
-                        c.displayName.isEmpty
-                            ? '?'
-                            : c.displayName[0].toUpperCase(),
-                        style: const TextStyle(
-                            color: Colors.white,
-                            fontWeight: FontWeight.w900,
-                            fontSize: 16)),
-                  ),
-          );
-        },
-      );
 
   @override
   Widget build(BuildContext context) {
@@ -98,6 +64,11 @@ class _HomeShellState extends State<HomeShell> {
             OrderScreen(cart: _sale),
             TablesScreen(cashier: true),
             const OrdersTab(),
+            CustomersScreen(onStartOrder: (c) {
+              _sale.setCustomer(c);
+              setState(() => _tab = 0);
+              showMessage(context, '${c.displayName} is on the ticket');
+            }),
             const MoreScreen()
           ]
         : <Widget>[
@@ -106,7 +77,7 @@ class _HomeShellState extends State<HomeShell> {
             const RequestsScreen()
           ];
     final titles = _cashier
-        ? ['New sale', 'Tables', 'Orders', 'More']
+        ? ['New sale', 'Tables', 'Orders', 'Customers', 'More']
         : ['Tables', 'Ready to serve', 'Guest requests'];
     final destinations = _cashier
         ? const [
@@ -122,6 +93,10 @@ class _HomeShellState extends State<HomeShell> {
                 icon: AppIcon(Icons.receipt_long_outlined),
                 selectedIcon: AppIcon(Icons.receipt_long),
                 label: 'Orders'),
+            NavigationDestination(
+                icon: AppIcon(Icons.person_outline),
+                selectedIcon: AppIcon(Icons.person),
+                label: 'Customers'),
             NavigationDestination(
                 icon: AppIcon(Icons.more_horiz),
                 selectedIcon: AppIcon(Icons.more_horiz),
@@ -160,12 +135,7 @@ class _HomeShellState extends State<HomeShell> {
                         style: TextStyle(
                             fontSize: 12, color: Colors.grey.shade600)),
                   ]),
-              actions: [
-                if (_cashier)
-                  IconButton(
-                      onPressed: _pickCustomer, icon: _customerIcon(size: 26)),
-                _menu(session)
-              ],
+              actions: [_menu(session)],
             ),
       // Tablet: navigation on a slim left rail like the web POS, so the
       // menu and ticket get the full height. Phone: bottom bar.
@@ -178,18 +148,8 @@ class _HomeShellState extends State<HomeShell> {
                           Border(right: BorderSide(color: Color(0xFFE3E5E8)))),
                   child: NavigationRail(
                     backgroundColor: Colors.white,
-                    // Cashier rail: New sale, Tables, Orders, Customer, More.
-                    // Customer is an action (pick for the ticket), not a page.
-                    selectedIndex:
-                        _cashier && _tab >= _custSlot ? _tab + 1 : _tab,
-                    onDestinationSelected: (i) {
-                      if (_cashier && i == _custSlot) {
-                        _pickCustomer();
-                      } else {
-                        setState(
-                            () => _tab = _cashier && i > _custSlot ? i - 1 : i);
-                      }
-                    },
+                    selectedIndex: _tab,
+                    onDestinationSelected: (i) => setState(() => _tab = i),
                     labelType: NavigationRailLabelType.none,
                     minWidth: 72,
                     groupAlignment: -1,
@@ -234,14 +194,7 @@ class _HomeShellState extends State<HomeShell> {
                         fontWeight: FontWeight.w600,
                         color: Color(0xFF64748B)),
                     destinations: [
-                      for (final d in _cashier
-                          ? [
-                              ...destinations.take(_custSlot),
-                              NavigationDestination(
-                                  icon: _customerIcon(), label: 'Customer'),
-                              ...destinations.skip(_custSlot),
-                            ]
-                          : destinations)
+                      for (final d in destinations)
                         NavigationRailDestination(
                           // Icon only; the name shows on long-press.
                           icon: Tooltip(message: d.label, child: d.icon),

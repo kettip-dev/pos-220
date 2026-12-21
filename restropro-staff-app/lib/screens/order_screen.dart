@@ -81,6 +81,22 @@ class _OrderScreenState extends State<OrderScreen> {
     super.dispose();
   }
 
+  static const _barDivider = SizedBox(
+      height: 24, child: VerticalDivider(width: 1, color: Color(0xFFDDE3EA)));
+
+  /// Tablet: one light-grey bar holding order types, search and tools.
+  /// Phone: the separate pieces with small gaps.
+  Widget _bar(bool wide, List<Widget> children) => wide
+      ? Container(
+          height: 48,
+          clipBehavior: Clip.antiAlias,
+          decoration: BoxDecoration(
+              color: const Color(0xFFF1F5F9),
+              borderRadius: BorderRadius.circular(8)),
+          child: Row(children: children),
+        )
+      : Row(children: children);
+
   Future<void> _tapItem(MenuItem item) async {
     if (item.isSoldOut) return;
     if (item.hasOptions) {
@@ -471,30 +487,34 @@ class _OrderScreenState extends State<OrderScreen> {
       if (!wide) _OrderSetup(cart: _cart, lockTable: pushed),
       Padding(
         padding: EdgeInsets.fromLTRB(12, wide ? 10 : 8, 12, wide ? 10 : 4),
-        child: Row(children: [
+        child: _bar(wide, [
           if (wide) ...[
             _OrderSetup(cart: _cart, lockTable: pushed, part: 1),
-            const SizedBox(width: 8),
+            _barDivider,
           ],
           Expanded(
             child: SizedBox(
-              height: 48,
+              height: 44,
               child: TextField(
                 onChanged: (v) => setState(() => _query = v.trim()),
+                style: const TextStyle(fontSize: 15),
                 decoration: InputDecoration(
-                  hintText: 'Search menu items…',
-                  prefixIcon: const AppIcon(Icons.search),
+                  hintText: 'Search menu',
+                  hintStyle: const TextStyle(color: Color(0xFF94A3B8)),
+                  prefixIcon: const AppIcon(Icons.search,
+                      size: 20, color: Color(0xFF64748B)),
                   contentPadding: EdgeInsets.zero,
-                  filled: true,
+                  filled: !wide,
                   fillColor: const Color(0xFFF1F5F9),
+                  border: OutlineInputBorder(
+                      borderRadius: BorderRadius.all(Radius.circular(8)),
+                      borderSide: BorderSide.none),
                   enabledBorder: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(14),
+                      borderRadius: BorderRadius.all(Radius.circular(8)),
                       borderSide: BorderSide.none),
                   focusedBorder: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(14),
-                      borderSide: BorderSide(
-                          color: Theme.of(context).colorScheme.primary,
-                          width: 2)),
+                      borderRadius: BorderRadius.all(Radius.circular(8)),
+                      borderSide: BorderSide.none),
                 ),
               ),
             ),
@@ -535,12 +555,14 @@ class _OrderScreenState extends State<OrderScreen> {
             ],
           ],
           if (!pushed) ...[
-            const SizedBox(width: 8),
+            if (wide) _barDivider else const SizedBox(width: 8),
             _SquareButton(
-                icon: Icons.history, tooltip: 'Held orders', onTap: _recall),
+                icon: Icons.history,
+                tooltip: 'Held orders',
+                flat: wide,
+                onTap: _recall),
           ],
           if (wide) ...[
-            const SizedBox(width: 8),
             PopupMenuButton<String>(
               tooltip: 'More tools',
               position: PopupMenuPosition.under,
@@ -587,14 +609,11 @@ class _OrderScreenState extends State<OrderScreen> {
                               AppIcon(Icons.block, color: Color(0xFFE11D48)),
                           title: Text('86 board (sold out)'))),
               ],
-              child: Container(
+              child: const SizedBox(
                 width: 48,
                 height: 48,
-                decoration: BoxDecoration(
-                    color: const Color(0xFFF1F5F9),
-                    borderRadius: BorderRadius.circular(14)),
-                child:
-                    const AppIcon(Icons.more_horiz, color: Color(0xFF475569)),
+                child: AppIcon(Icons.more_horiz,
+                    size: 22, color: Color(0xFF64748B)),
               ),
             ),
           ],
@@ -907,7 +926,11 @@ class _SquareButton extends StatelessWidget {
       {required this.icon,
       required this.tooltip,
       required this.onTap,
-      this.color = const Color(0xFF475569)});
+      this.flat = false,
+      this.color = const Color(0xFF64748B)});
+
+  /// Inside the tablet toolbar bar: no fill of its own.
+  final bool flat;
   final IconData icon;
   final Color color;
   final String tooltip;
@@ -917,13 +940,15 @@ class _SquareButton extends StatelessWidget {
     return Tooltip(
       message: tooltip,
       child: Material(
-        color: const Color(0xFFF1F5F9),
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+        color: flat ? Colors.transparent : const Color(0xFFF1F5F9),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
         child: InkWell(
-          borderRadius: BorderRadius.circular(14),
+          borderRadius: BorderRadius.circular(8),
           onTap: onTap,
           child: SizedBox(
-              width: 48, height: 48, child: AppIcon(icon, color: color)),
+              width: flat ? 48 : 44,
+              height: flat ? 48 : 44,
+              child: AppIcon(icon, size: 22, color: color)),
         ),
       ),
     );
@@ -960,10 +985,11 @@ class _OrderSetup extends StatelessWidget {
         // Order type: icon-only buttons; the name is the tooltip and the
         // screen-reader label.
         final tabs = Container(
-          padding: const EdgeInsets.all(3),
+          clipBehavior: Clip.antiAlias,
           decoration: BoxDecoration(
-              color: const Color(0xFFF1F5F9),
-              borderRadius: BorderRadius.circular(14)),
+              // In the tablet toolbar the bar itself carries the fill.
+              color: part == 1 ? null : const Color(0xFFF1F5F9),
+              borderRadius: BorderRadius.circular(8)),
           child: Row(mainAxisSize: MainAxisSize.min, children: [
             for (final d in DiningType.values.where((d) =>
                 d != DiningType.roomservice ||
@@ -976,7 +1002,6 @@ class _OrderSetup extends StatelessWidget {
                   label: d.label,
                   excludeSemantics: true,
                   child: InkWell(
-                    borderRadius: BorderRadius.circular(11),
                     onTap: lockTable
                         ? null
                         : () async {
@@ -988,34 +1013,36 @@ class _OrderSetup extends StatelessWidget {
                             if (r != null) cart.setRoom(r);
                           },
                     child: Container(
-                      width: part == 1 ? 46 : 52,
-                      height: part == 1 ? 40 : 50,
+                      constraints:
+                          BoxConstraints(minWidth: part == 1 ? 48 : 52),
+                      height: part == 1 ? 48 : 50,
+                      padding: EdgeInsets.symmetric(
+                          horizontal: part == 1 && cart.dining == d ? 12 : 0),
                       alignment: Alignment.center,
-                      decoration: BoxDecoration(
-                        color: cart.dining == d
-                            ? const Color(0xFF0F172A)
-                            : Colors.transparent,
-                        borderRadius: BorderRadius.circular(11),
-                      ),
-                      child: AppIcon(
-                          switch (d) {
-                            DiningType.dinein => Icons.restaurant,
-                            DiningType.takeaway => Icons.shopping_bag,
-                            DiningType.delivery => Icons.delivery_dining,
-                            DiningType.roomservice => Icons.bed,
-                          },
-                          size: 24,
-                          color: cart.dining == d
-                              ? Colors.white
-                              : switch (d) {
-                                  DiningType.dinein => const Color(0xFF64748B),
-                                  DiningType.takeaway =>
-                                    const Color(0xFF0EA5E9),
-                                  DiningType.delivery =>
-                                    const Color(0xFFF97316),
-                                  DiningType.roomservice =>
-                                    const Color(0xFF7C3AED),
-                                }),
+                      color: cart.dining == d
+                          ? const Color(0xFFDCF2D8)
+                          : Colors.transparent,
+                      child: Row(mainAxisSize: MainAxisSize.min, children: [
+                        AppIcon(
+                            switch (d) {
+                              DiningType.dinein => Icons.restaurant,
+                              DiningType.takeaway => Icons.shopping_bag,
+                              DiningType.delivery => Icons.delivery_dining,
+                              DiningType.roomservice => Icons.bed,
+                            },
+                            size: 24,
+                            color: cart.dining == d
+                                ? const Color(0xFF2E7D25)
+                                : const Color(0xFF64748B)),
+                        if (part == 1 && cart.dining == d) ...[
+                          const SizedBox(width: 6),
+                          Text(d.label,
+                              style: const TextStyle(
+                                  fontSize: 14,
+                                  fontWeight: FontWeight.w800,
+                                  color: Color(0xFF2E7D25))),
+                        ],
+                      ]),
                     ),
                   ),
                 ),

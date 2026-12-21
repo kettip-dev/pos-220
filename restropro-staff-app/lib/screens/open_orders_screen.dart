@@ -286,7 +286,6 @@ class _OpenOrdersScreenState extends State<OpenOrdersScreen>
                 tabs,
               ]),
         Padding(padding: const EdgeInsets.fromLTRB(4, 8, 4, 8), child: stats),
-        const Divider(height: 1),
       ]),
     );
 
@@ -310,31 +309,34 @@ class _OpenOrdersScreenState extends State<OpenOrdersScreen>
       return Column(children: [
         header,
         Expanded(
-          child: RefreshIndicator(
-            onRefresh: refresh,
-            child: shown.isEmpty
-                ? ListView(children: [
-                    SizedBox(height: 300, child: empty),
-                  ])
-                : ListView.separated(
-                    padding: EdgeInsets.only(bottom: 20 + safeBottom),
-                    itemCount: shown.length,
-                    separatorBuilder: (_, __) => const Divider(height: 1),
-                    itemBuilder: (_, i) {
-                      final g = shown[i];
-                      final open = g.key == _sel;
-                      return Column(children: [
-                        _OrderRow(
-                          group: g,
-                          money: money,
-                          selected: open,
-                          onTap: () =>
-                              setState(() => _sel = open ? null : g.key),
-                        ),
-                        if (open) detailFor(g, inline: true),
-                      ]);
-                    },
-                  ),
+          child: ColoredBox(
+            color: const Color(0xFFF1F5F9),
+            child: RefreshIndicator(
+              onRefresh: refresh,
+              child: shown.isEmpty
+                  ? ListView(children: [
+                      SizedBox(height: 300, child: empty),
+                    ])
+                  : ListView.separated(
+                      padding: EdgeInsets.only(bottom: 20 + safeBottom),
+                      itemCount: shown.length,
+                      separatorBuilder: (_, __) => const SizedBox(height: 2),
+                      itemBuilder: (_, i) {
+                        final g = shown[i];
+                        final open = g.key == _sel;
+                        return Column(children: [
+                          _OrderRow(
+                            group: g,
+                            money: money,
+                            selected: open,
+                            onTap: () =>
+                                setState(() => _sel = open ? null : g.key),
+                          ),
+                          if (open) detailFor(g, inline: true),
+                        ]);
+                      },
+                    ),
+            ),
           ),
         ),
       ]);
@@ -344,8 +346,9 @@ class _OpenOrdersScreenState extends State<OpenOrdersScreen>
       header,
       Expanded(
         child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-          SizedBox(
+          Container(
             width: width >= 1200 ? 400 : 340,
+            color: const Color(0xFFF1F5F9),
             child: RefreshIndicator(
               onRefresh: refresh,
               child: shown.isEmpty
@@ -353,7 +356,7 @@ class _OpenOrdersScreenState extends State<OpenOrdersScreen>
                   : ListView.separated(
                       padding: EdgeInsets.only(bottom: 12 + safeBottom),
                       itemCount: shown.length,
-                      separatorBuilder: (_, __) => const Divider(height: 1),
+                      separatorBuilder: (_, __) => const SizedBox(height: 2),
                       itemBuilder: (_, i) => _OrderRow(
                         group: shown[i],
                         money: money,
@@ -363,7 +366,6 @@ class _OpenOrdersScreenState extends State<OpenOrdersScreen>
                     ),
             ),
           ),
-          const VerticalDivider(width: 1),
           Expanded(
             child: selected == null
                 ? const EmptyView(
@@ -494,7 +496,7 @@ class _OrderRow extends StatelessWidget {
       if ((first.customerName ?? '').isNotEmpty) first.customerName!,
     ].join(' · ');
     final bg = selected
-        ? const Color(0xFFEAF5E8)
+        ? const Color(0xFFDCF2D8)
         : allReady
             ? const Color(0xFFF0FDF4)
             : Colors.white;
@@ -504,11 +506,6 @@ class _OrderRow extends StatelessWidget {
         onTap: onTap,
         child: Container(
           padding: const EdgeInsets.fromLTRB(12, 10, 14, 10),
-          decoration: BoxDecoration(
-            border: Border(
-                left: BorderSide(
-                    color: selected ? _green : Colors.transparent, width: 3)),
-          ),
           child: Row(children: [
             Container(
               width: 40,
@@ -721,7 +718,6 @@ class _OrderDetail extends StatelessWidget {
 
     final rows = [
       for (var i = 0; i < items.length; i++) ...[
-        if (i > 0) const Divider(height: 1, indent: 16, endIndent: 16),
         _ItemRow(
             line: items[i],
             money: money,
@@ -739,9 +735,7 @@ class _OrderDetail extends StatelessWidget {
           const WidgetStatePropertyAll(EdgeInsets.symmetric(horizontal: 14)),
     );
     final footer = Container(
-      padding: const EdgeInsets.fromLTRB(12, 10, 12, 12),
-      decoration: const BoxDecoration(
-          border: Border(top: BorderSide(color: Color(0xFFE5E7EB)))),
+      padding: const EdgeInsets.fromLTRB(12, 6, 12, 12),
       child: SizedBox(
         height: 52,
         child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
@@ -806,7 +800,6 @@ class _OrderDetail extends StatelessWidget {
       head,
       progress,
       ...heldBars,
-      const Divider(height: 1),
       Expanded(
         child: ListView(
             padding: const EdgeInsets.symmetric(vertical: 4), children: rows),

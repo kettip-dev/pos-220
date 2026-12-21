@@ -434,6 +434,17 @@ class StaffApi {
         .toList();
   }
 
+  /// A customer's recent invoices (newest first). Needs the Customers
+  /// scope; callers treat a refusal as "no history".
+  Future<List<Map<String, dynamic>>> customerInvoices(String phone) async {
+    final r = await api.get('/customers/${Uri.encodeComponent(phone)}/invoices',
+        query: {'page': '1', 'limit': '10'});
+    final list = r is Map ? r['invoices'] : null;
+    return ((list as List?) ?? [])
+        .map((e) => Map<String, dynamic>.from(e))
+        .toList();
+  }
+
   Future<Customer> addCustomer(String phone, String name) async {
     final r = await api.post('/customers/add', {'phone': phone, 'name': name});
     final saved =
