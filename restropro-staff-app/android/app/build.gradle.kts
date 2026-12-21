@@ -6,7 +6,8 @@ plugins {
 
 android {
     namespace = "app.allkh.pos.restropro_staff_app"
-    compileSdk = flutter.compileSdkVersion
+    // flutter_local_notifications and androidx.core need API 37.
+    compileSdk = 37
     ndkVersion = flutter.ndkVersion
 
     compileOptions {
