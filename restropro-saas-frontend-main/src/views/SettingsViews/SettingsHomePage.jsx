@@ -307,20 +307,20 @@ export default function SettingsHomePage() {
   });
 
   return (
-    <Page className="p-3 md:p-5 max-w-7xl mx-auto space-y-3">
+    <Page className="p-2.5 md:p-4 max-w-[1440px] mx-auto space-y-2.5">
       {/* Settings Card Grid */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-3">
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5">
         {settingsCards.map((card) => (
           <div
             key={card.id}
             onClick={() => navigate(card.path)}
-            className="rounded-2xl border border-gray-200/80 dark:border-gray-800 bg-white dark:bg-[#252525] p-3.5 hover:border-[#59A352] dark:hover:border-[#59A352]/50 transition-all duration-150 group cursor-pointer flex flex-col justify-between min-h-[96px] active:scale-[0.98]"
+            className="rounded-2xl border border-gray-200/80 dark:border-gray-800 bg-white dark:bg-[#252525] p-3 hover:border-[#59A352] dark:hover:border-[#59A352]/50 transition-all duration-150 group cursor-pointer flex flex-col justify-between min-h-[88px] active:scale-[0.98]"
           >
             <div>
               {/* Card Top Header */}
               <div className="flex items-start justify-between gap-2">
                 <div className="flex items-center gap-2.5 min-w-0">
-                  <div className="w-9 h-9 rounded-xl flex items-center justify-center bg-gray-100 dark:bg-[#333] text-[#59A352] group-hover:bg-[#59A352] group-hover:text-white transition-colors shrink-0 [&>svg]:w-[18px] [&>svg]:h-[18px]">
+                  <div className="w-12 h-12 rounded-2xl flex items-center justify-center bg-gray-100 dark:bg-[#333] text-[#59A352] group-hover:bg-[#59A352] group-hover:text-white transition-colors shrink-0 [&>svg]:w-6 [&>svg]:h-6">
                     {card.icon}
                   </div>
                   <div className="min-w-0">
