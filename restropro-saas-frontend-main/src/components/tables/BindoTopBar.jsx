@@ -14,6 +14,8 @@ import {
   IconTrash,
   IconArmchair,
   IconShoppingBag,
+  IconPin,
+  IconPinFilled,
 } from "@tabler/icons-react";
 
 export default function BindoTopBar({
@@ -40,6 +42,8 @@ export default function BindoTopBar({
   drawerMode = "actions", // "actions" | "list"
   viewMode = "canvas", // "canvas" | "grid"
   onToggleViewMode = () => {},
+  defaultViewMode = "canvas", // "canvas" | "grid"
+  onSetDefaultViewMode = null,
 }) {
   const { t } = useTranslation();
 
@@ -74,7 +78,7 @@ export default function BindoTopBar({
           type="button"
           onClick={onToggleViewMode}
           title={viewMode === "grid" ? t("tables.floor_plan_view", "Floor Plan View") : t("tables.grid_view", "Grid View")}
-          className={`flex items-center gap-1.5 px-3 py-1.5 rounded-xl border text-xs font-bold transition cursor-pointer shrink-0 ${
+          className={`flex items-center gap-1.5 min-h-[38px] px-3 py-1.5 rounded-xl border text-xs font-bold transition active:scale-95 cursor-pointer shrink-0 ${
             viewMode === "grid"
               ? "border-[#0ea5e9] bg-[#0ea5e9]/10 text-[#0ea5e9]"
               : "border-slate-200 dark:border-zinc-700 bg-slate-100 dark:bg-zinc-800 text-slate-600 dark:text-slate-300 hover:border-[#0ea5e9] hover:text-[#0ea5e9]"
@@ -85,6 +89,41 @@ export default function BindoTopBar({
             {viewMode === "grid" ? t("tables.floor_plan", "Floor Plan") : t("tables.grid", "Grid View")}
           </span>
         </button>
+
+        {/* Set Default View Button (Floor Plan or Grid View) */}
+        {onSetDefaultViewMode && (
+          <button
+            type="button"
+            onClick={() => onSetDefaultViewMode(viewMode)}
+            title={
+              viewMode === defaultViewMode
+                ? t(
+                    "tables.default_view_active",
+                    viewMode === "grid"
+                      ? "Grid View is your default"
+                      : "Floor Plan is your default"
+                  )
+                : t(
+                    "tables.set_as_default_view",
+                    viewMode === "grid"
+                      ? "Set Grid View as default"
+                      : "Set Floor Plan as default"
+                  )
+            }
+            className={`flex items-center gap-1 min-h-[38px] px-2.5 py-1.5 rounded-xl border text-[11px] font-bold transition active:scale-95 cursor-pointer shrink-0 ${
+              viewMode === defaultViewMode
+                ? "border-[#0ea5e9]/40 bg-sky-50 dark:bg-sky-950/40 text-[#0284c7] dark:text-sky-300"
+                : "border-slate-200 dark:border-zinc-700 bg-white dark:bg-zinc-800 text-slate-500 dark:text-slate-400 hover:border-[#0ea5e9] hover:text-[#0ea5e9]"
+            }`}
+          >
+            {viewMode === defaultViewMode ? <IconPinFilled size={14} /> : <IconPin size={14} />}
+            <span className="hidden md:inline">
+              {viewMode === defaultViewMode
+                ? t("tables.default", "Default")
+                : t("tables.set_default", "Set Default")}
+            </span>
+          </button>
+        )}
 
         {/* Zone Pills (e.g. Zone 0) — shown in both canvas and grid modes */}
         <div className="flex items-center gap-1 bg-slate-100/90 dark:bg-zinc-800/90 p-1 rounded-xl">

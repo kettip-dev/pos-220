@@ -307,41 +307,40 @@ export default function SettingsHomePage() {
   });
 
   return (
-    <Page className="p-4 md:p-8 max-w-7xl mx-auto space-y-6">
+    <Page className="p-2.5 md:p-4 max-w-[1440px] mx-auto space-y-2.5">
       {/* Settings Card Grid */}
-      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5">
         {settingsCards.map((card) => (
           <div
             key={card.id}
             onClick={() => navigate(card.path)}
-            className="rounded-3xl border border-gray-200/80 dark:border-gray-800 bg-white dark:bg-[#252525] p-6 hover:border-[#59A352] dark:hover:border-[#59A352]/50 transition-all duration-200 group cursor-pointer flex flex-col justify-between min-h-[155px]"
+            className="rounded-2xl border border-gray-200/80 dark:border-gray-800 bg-white dark:bg-[#252525] p-3 hover:border-[#59A352] dark:hover:border-[#59A352]/50 transition-all duration-150 group cursor-pointer flex flex-col justify-between min-h-[88px] active:scale-[0.98]"
           >
             <div>
               {/* Card Top Header */}
-              <div className="flex items-start justify-between gap-3">
-                <div className="flex items-center gap-3">
-                  {/* Icon Container matching reference image */}
-                  <div className="w-12 h-12 rounded-2xl flex items-center justify-center bg-gray-100 dark:bg-[#333] text-[#59A352] group-hover:bg-[#59A352] group-hover:text-white transition-colors shrink-0">
+              <div className="flex items-start justify-between gap-2">
+                <div className="flex items-center gap-2.5 min-w-0">
+                  <div className="w-12 h-12 rounded-2xl flex items-center justify-center bg-gray-100 dark:bg-[#333] text-[#59A352] group-hover:bg-[#59A352] group-hover:text-white transition-colors shrink-0 [&>svg]:w-6 [&>svg]:h-6">
                     {card.icon}
                   </div>
-                  <div>
-                    <h3 className="font-bold text-lg text-restro-green-dark dark:text-white group-hover:text-[#59A352] transition-colors leading-tight">
+                  <div className="min-w-0">
+                    <h3 className="font-bold text-sm text-restro-green-dark dark:text-white group-hover:text-[#59A352] transition-colors leading-tight truncate">
                       {card.title}
                     </h3>
-                    <span className="text-[11px] font-medium text-slate-400 dark:text-gray-500 mt-0.5 block">
+                    <span className="text-[10px] font-medium text-slate-400 dark:text-gray-500 block truncate">
                       {card.category}
                     </span>
                   </div>
                 </div>
 
                 {/* Top Right Action Arrow Icon */}
-                <div className="p-1.5 rounded-full text-slate-400 group-hover:text-[#59A352] transition-all transform group-hover:translate-x-0.5 group-hover:-translate-y-0.5 shrink-0">
-                  <IconArrowUpRight stroke={iconStroke} className="w-5 h-5" />
+                <div className="p-0.5 text-slate-300 group-hover:text-[#59A352] transition-all transform group-hover:translate-x-0.5 group-hover:-translate-y-0.5 shrink-0">
+                  <IconArrowUpRight stroke={iconStroke} className="w-4 h-4" />
                 </div>
               </div>
 
               {/* Short Description */}
-              <p className="text-xs text-slate-500 dark:text-gray-400 mt-3.5 leading-relaxed">
+              <p className="text-[11px] text-slate-500 dark:text-gray-400 mt-2 leading-snug line-clamp-2">
                 {card.description}
               </p>
             </div>
@@ -350,20 +349,20 @@ export default function SettingsHomePage() {
       </div>
 
       {/* App Version & Browser Cache */}
-      <div className="rounded-3xl border border-gray-200/80 dark:border-gray-800 bg-white dark:bg-[#252525] p-6 flex flex-col md:flex-row md:items-center justify-between gap-4">
-        <div className="flex items-center gap-3">
-          <div className="w-12 h-12 rounded-2xl flex items-center justify-center bg-gray-100 dark:bg-[#333] text-[#59A352] shrink-0">
-            <IconInfoSquareRounded stroke={iconStroke} className="w-6 h-6" />
+      <div className="rounded-2xl border border-gray-200/80 dark:border-gray-800 bg-white dark:bg-[#252525] px-4 py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <div className="flex items-center gap-3 min-w-0">
+          <div className="w-9 h-9 rounded-xl flex items-center justify-center bg-gray-100 dark:bg-[#333] text-[#59A352] shrink-0">
+            <IconInfoSquareRounded stroke={iconStroke} className="w-5 h-5" />
           </div>
-          <div>
-            <h3 className="font-bold text-lg text-restro-green-dark dark:text-white leading-tight">
+          <div className="min-w-0">
+            <h3 className="font-bold text-sm text-restro-green-dark dark:text-white leading-tight">
               {t("settings.app_version", "App Version")}{" "}
               <span className="text-[#59A352]">v{APP_VERSION}</span>
+              <span className="text-[10px] font-medium text-slate-400 dark:text-gray-500 ml-2">
+                {t("settings.build_time", "Build")}: {BUILD_TIME_LABEL}
+              </span>
             </h3>
-            <span className="text-[11px] font-medium text-slate-400 dark:text-gray-500 mt-0.5 block">
-              {t("settings.build_time", "Build")}: {BUILD_TIME_LABEL}
-            </span>
-            <p className="text-xs text-slate-500 dark:text-gray-400 mt-1.5 leading-relaxed">
+            <p className="text-[11px] text-slate-500 dark:text-gray-400 mt-0.5 leading-snug truncate">
               {t(
                 "settings.desc_flush_cache",
                 "Not seeing the latest update? Clear the browser cache to download the newest version. You stay signed in."
@@ -375,9 +374,9 @@ export default function SettingsHomePage() {
           type="button"
           onClick={handleFlushCache}
           disabled={isFlushing}
-          className="min-h-[42px] px-5 rounded-2xl bg-[#59A352] hover:bg-[#4c8e46] text-white font-semibold text-sm flex items-center justify-center gap-2 active:scale-95 transition-all disabled:opacity-60 shrink-0"
+          className="min-h-[38px] px-4 rounded-xl bg-[#59A352] hover:bg-[#4c8e46] text-white font-semibold text-xs flex items-center justify-center gap-1.5 active:scale-95 transition-all disabled:opacity-60 shrink-0 cursor-pointer"
         >
-          <IconRefresh stroke={iconStroke} className={`w-5 h-5 ${isFlushing ? "animate-spin" : ""}`} />
+          <IconRefresh stroke={iconStroke} className={`w-4 h-4 ${isFlushing ? "animate-spin" : ""}`} />
           {isFlushing
             ? t("settings.flushing_cache", "Clearing...")
             : t("settings.flush_cache", "Clear Cache & Reload")}

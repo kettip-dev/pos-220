@@ -38,6 +38,7 @@ const { ensureExpensesSchema } = require("../utils/expensesMigration");
 const { ensureCategoryIconSchema } = require("../utils/categoryIconMigration");
 const { ensureOnlineOrderingSchema } = require("../utils/onlineOrderingMigration");
 const { ensureInvoiceActivitySchema } = require("../utils/invoiceActivityMigration");
+const { ensurePublicReceiptSchema } = require("../utils/publicReceiptMigration");
 
 const dbBaseUrl = CONFIG.DATABASE_URL || "mysql://restro:restropass@localhost:3306/restropro_saas";
 const hasParams = dbBaseUrl.includes("?");
@@ -99,6 +100,7 @@ const MIGRATIONS = [
   ["category icons", ensureCategoryIconSchema],
   ["online ordering", ensureOnlineOrderingSchema],
   ["invoice activity", ensureInvoiceActivitySchema], // after register, customer credit and staff alerts
+  ["public receipt", ensurePublicReceiptSchema],
 ];
 
 exports.schemaReady = (async () => {

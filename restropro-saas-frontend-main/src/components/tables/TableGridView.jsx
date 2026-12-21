@@ -293,7 +293,7 @@ function TableCard({
             className="w-full min-h-[42px] px-3 rounded-xl font-black text-xs bg-emerald-50 hover:bg-emerald-600 text-emerald-700 hover:text-white dark:bg-emerald-950/40 dark:hover:bg-emerald-600 dark:text-emerald-300 dark:hover:text-white border border-emerald-200 dark:border-emerald-800 transition-all flex items-center justify-center gap-1.5 cursor-pointer active:scale-95 shadow-2xs"
           >
             <IconPlus size={15} />
-            <span>{t("tables.new_order", "+ New Order")}</span>
+            <span>{t("tables.new_order", "New Order").replace(/^\+\s*/, "")}</span>
           </button>
         )}
       </div>
@@ -314,7 +314,7 @@ export default function TableGridView({
   onSelectFilter = () => {},
   onSelectZone = () => {},
   onTableClick = () => {},
-  onNewOrder = () => {},
+  onNewOrder = null,
   onPayTable = () => {},
   onMoveTable = () => {},
   onSplitChecks = () => {},

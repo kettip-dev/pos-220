@@ -13,6 +13,7 @@ import useSWR, { mutate } from "swr";
 import ApiClient from "../../helpers/ApiClient";
 import Popover from "../../components/Popover";
 import { useTheme } from "../../contexts/ThemeContext";
+import ReceiptPreviewPanel from "../../components/settings/ReceiptPreviewPanel";
 import {
   IconPrinter,
   IconReceipt,
@@ -41,6 +42,14 @@ export default function PrintSettingsPage() {
 
   const [printMode, setPrintMode] = useState("browser");
   const [isTestingPrint, setIsTestingPrint] = useState(false);
+  const [previewState, setPreviewState] = useState({
+    pageFormat: "80",
+    showStoreDetails: true,
+    showCustomerDetails: true,
+    showNotes: true,
+    header: "",
+    footer: "",
+  });
   const { theme } = useTheme();
 
   const { APIURL, data, error, isLoading } = usePrintSettings();
@@ -55,6 +64,16 @@ export default function PrintSettingsPage() {
   useEffect(() => {
     if (data?.printMode) {
       setPrintMode(data.printMode);
+    }
+    if (data) {
+      setPreviewState({
+        pageFormat: data.pageFormat ?? "80",
+        showStoreDetails: data.showStoreDetails ?? true,
+        showCustomerDetails: data.showCustomerDetails ?? true,
+        showNotes: data.showNotes ?? true,
+        header: data.header ?? "",
+        footer: data.footer ?? "",
+      });
     }
   }, [data]);
 
@@ -159,7 +178,8 @@ export default function PrintSettingsPage() {
         Configure receipt printing, 80mm thermal hardware control, and KOT token options.
       </p>
 
-      <div className="mt-8 text-gray-500 text-sm max-w-2xl">
+      <div className="mt-8 grid grid-cols-1 xl:grid-cols-[minmax(0,1fr)_430px] gap-8 items-start">
+      <div className="text-gray-500 text-sm max-w-2xl w-full">
         {/* Enable Printing Master Switch */}
         <div className="w-full flex items-center justify-between p-4 rounded-xl border border-gray-200 dark:border-gray-800 bg-white dark:bg-gray-900 shadow-sm">
           <div>
@@ -408,6 +428,7 @@ export default function PrintSettingsPage() {
           <select
             ref={pageSizeRef}
             defaultValue={pageFormat}
+            onChange={(e) => setPreviewState((p) => ({ ...p, pageFormat: e.target.value }))}
             name="pageSize"
             id="pageSize"
             className="block w-full rounded-lg px-4 py-2.5 text-restro-text bg-restro-gray border border-restro-border-green focus:outline-restro-button-hover"
@@ -428,6 +449,7 @@ export default function PrintSettingsPage() {
             <input
               ref={showStoreDetailsRef}
               defaultChecked={showStoreDetails}
+              onChange={(e) => setPreviewState((p) => ({ ...p, showStoreDetails: e.target.checked }))}
               type="checkbox"
               name="showStoreDetails"
               id="showStoreDetails"
@@ -448,6 +470,7 @@ export default function PrintSettingsPage() {
             <input
               ref={showCustomerDetailsRef}
               defaultChecked={showCustomerDetails}
+              onChange={(e) => setPreviewState((p) => ({ ...p, showCustomerDetails: e.target.checked }))}
               type="checkbox"
               name="showCustomerDetails"
               id="showCustomerDetails"
@@ -468,6 +491,7 @@ export default function PrintSettingsPage() {
             <input
               ref={showNotesRef}
               defaultChecked={showNotes}
+              onChange={(e) => setPreviewState((p) => ({ ...p, showNotes: e.target.checked }))}
               type="checkbox"
               name="showNotes"
               id="showNotes"
@@ -507,6 +531,7 @@ export default function PrintSettingsPage() {
           <textarea
             ref={headerRef}
             defaultValue={header}
+            onChange={(e) => setPreviewState((p) => ({ ...p, header: e.target.value }))}
             name="header"
             id="header"
             placeholder={t('print_settings.header_placeholder', 'Welcome to our restaurant! TAX ID: 123456789')}
@@ -522,6 +547,7 @@ export default function PrintSettingsPage() {
           <textarea
             ref={footerRef}
             defaultValue={footer}
+            onChange={(e) => setPreviewState((p) => ({ ...p, footer: e.target.value }))}
             name="footer"
             id="footer"
             placeholder={t('print_settings.footer_placeholder', 'Thank you! Please visit again.')}
@@ -536,6 +562,20 @@ export default function PrintSettingsPage() {
         >
           {t('print_settings.save', 'Save Print Settings')}
         </button>
+      </div>
+
+      {/* Live All-Receipt Preview Panel */}
+      <div className="xl:sticky xl:top-6 w-full">
+        <ReceiptPreviewPanel
+          storeSettings={storeSettings}
+          pageFormat={previewState.pageFormat}
+          showStoreDetails={previewState.showStoreDetails}
+          showCustomerDetails={previewState.showCustomerDetails}
+          showNotes={previewState.showNotes}
+          header={previewState.header}
+          footer={previewState.footer}
+        />
+      </div>
       </div>
     </Page>
   );

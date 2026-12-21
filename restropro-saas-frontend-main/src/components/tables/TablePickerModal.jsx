@@ -63,12 +63,28 @@ export default function TablePickerModal({
     return Array.from(set).sort((a, b) => a.localeCompare(b, undefined, { numeric: true }));
   }, [rawTables, rawLayouts]);
 
+  const DEFAULT_VIEW_STORAGE_KEY = "restropro_tables_default_view";
+  const getDefaultViewMode = () => {
+    try {
+      return localStorage.getItem(DEFAULT_VIEW_STORAGE_KEY) === "grid" ? "grid" : "canvas";
+    } catch {
+      return "canvas";
+    }
+  };
+
   const [currentFloor, setCurrentFloor] = useState(zones[0] || "0");
-  const [viewMode, setViewMode] = useState("canvas"); // "canvas" (floor plan) | "grid"
+  const [viewMode, setViewMode] = useState(getDefaultViewMode); // "canvas" (floor plan) | "grid"
   const [activeFilter, setActiveFilter] = useState(null);
   const [searchQuery, setSearchQuery] = useState("");
   const [selectedTableId, setSelectedTableId] = useState(externalSelectedTableId || null);
   const [activeDetailsTable, setActiveDetailsTable] = useState(null);
+
+  // Sync default view each time the picker opens so changes on /dashboard/tables take effect immediately
+  useEffect(() => {
+    if (isOpen) {
+      setViewMode(getDefaultViewMode());
+    }
+  }, [isOpen]);
 
   useEffect(() => {
     if (externalSelectedTableId) {
@@ -338,6 +354,7 @@ export default function TablePickerModal({
             onSelectFilter={setActiveFilter}
             onSelectZone={(zone) => setCurrentFloor(zone)}
             onTableClick={handleTableClick}
+            onNewOrder={handleTableClick}
             onRefresh={() => mutate()}
             isRefreshing={isLoading}
             isSocketConnected={Boolean(socket?.connected)}
