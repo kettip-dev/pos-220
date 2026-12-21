@@ -284,6 +284,7 @@ class _OpenOrdersScreenState extends State<OpenOrdersScreen>
                     const SizedBox(width: 10),
                   ],
                   Expanded(child: search),
+                  ...ShellMenu.of(context),
                 ]),
                 const SizedBox(height: 6),
                 tabs,

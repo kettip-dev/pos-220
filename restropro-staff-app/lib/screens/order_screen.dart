@@ -715,6 +715,7 @@ class _OrderScreenState extends State<OrderScreen> {
               ),
             ),
           ],
+          ...ShellMenu.of(context),
         ]),
       ),
       Expanded(child: grid),

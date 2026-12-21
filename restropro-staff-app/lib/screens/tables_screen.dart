@@ -366,6 +366,7 @@ class _TablesScreenState extends State<TablesScreen>
                 Expanded(child: search),
                 const SizedBox(width: 8),
                 viewToggle,
+                ...ShellMenu.of(context),
               ]),
               const SizedBox(height: 8),
               Row(children: [

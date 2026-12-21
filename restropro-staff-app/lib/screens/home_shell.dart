@@ -121,25 +121,12 @@ class _HomeShellState extends State<HomeShell> {
           ];
 
     final wide = MediaQuery.sizeOf(context).width >= 900;
+    // Pages whose own header row carries the ⋮ menu on phones/portrait.
+    final ownHeader = _cashier ? const {0, 1, 2, 3} : const {0};
     final who =
         session.name?.isNotEmpty == true ? session.name! : session.username;
     return Scaffold(
       // Tablet: no top header, the rail carries store, user and the menu.
-      appBar: wide
-          ? null
-          : AppBar(
-              title: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(titles[_tab],
-                        style: const TextStyle(fontWeight: FontWeight.w700)),
-                    Text(
-                        '${data.storeName} · ${session.name?.isNotEmpty == true ? session.name : session.username}',
-                        style: TextStyle(
-                            fontSize: 12, color: Colors.grey.shade600)),
-                  ]),
-              actions: [_menu(session)],
-            ),
       // Tablet: navigation on a slim left rail like the web POS, so the
       // menu and ticket get the full height. Phone: bottom bar.
       body: wide
@@ -212,7 +199,21 @@ class _HomeShellState extends State<HomeShell> {
                 Expanded(child: IndexedStack(index: _tab, children: pages)),
               ]),
             )
-          : IndexedStack(index: _tab, children: pages),
+          : SafeArea(
+              bottom: false,
+              child: ShellMenu(
+                menu: _menu(session),
+                child: IndexedStack(index: _tab, children: [
+                  for (var i = 0; i < pages.length; i++)
+                    ownHeader.contains(i)
+                        ? pages[i]
+                        : Column(children: [
+                            _slimTitle(titles[i], session),
+                            Expanded(child: pages[i]),
+                          ]),
+                ]),
+              ),
+            ),
       bottomNavigationBar: wide
           ? null
           : _PillNavBar(
@@ -223,7 +224,23 @@ class _HomeShellState extends State<HomeShell> {
     );
   }
 
+  /// Phone/portrait title row for pages without a header of their own.
+  Widget _slimTitle(String title, Session session) => Padding(
+        padding: const EdgeInsets.fromLTRB(16, 6, 4, 0),
+        child: Row(children: [
+          Expanded(
+            child: Text(title,
+                style:
+                    const TextStyle(fontSize: 20, fontWeight: FontWeight.w800)),
+          ),
+          _menu(session),
+        ]),
+      );
+
   Widget _menu(Session session) {
+    final data = context.read<PosData>();
+    final who =
+        session.name?.isNotEmpty == true ? session.name! : session.username;
     final both = session.canCashier && session.canWaiter;
     return PopupMenuButton<String>(
       onSelected: (v) async {
@@ -241,6 +258,25 @@ class _HomeShellState extends State<HomeShell> {
         }
       },
       itemBuilder: (_) => [
+        PopupMenuItem(
+            enabled: false,
+            child: ListTile(
+                leading: CircleAvatar(
+                  radius: 16,
+                  backgroundColor: const Color(0xFF44A13D),
+                  child: Text(
+                      data.storeName.isEmpty
+                          ? 'P'
+                          : data.storeName.characters.first.toUpperCase(),
+                      style: const TextStyle(
+                          color: Colors.white, fontWeight: FontWeight.w900)),
+                ),
+                title: Text(data.storeName,
+                    style: const TextStyle(
+                        fontWeight: FontWeight.w700, color: Colors.black87)),
+                subtitle: Text('$who')),
+        ),
+        const PopupMenuDivider(),
         PopupMenuItem(
             value: 'lang',
             child: ListTile(

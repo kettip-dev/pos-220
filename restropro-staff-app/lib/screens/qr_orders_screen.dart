@@ -12,7 +12,10 @@ import '../widgets/common.dart';
 
 /// Orders guests placed from the table QR menu, waiting for staff approval.
 class QrOrdersScreen extends StatefulWidget {
-  const QrOrdersScreen({super.key});
+  const QrOrdersScreen({super.key, this.leading});
+
+  /// Open/QR switch from the Orders tab, shown at the start of the header.
+  final Widget? leading;
   @override
   State<QrOrdersScreen> createState() => _QrOrdersScreenState();
 }
@@ -69,22 +72,96 @@ class _QrOrdersScreenState extends State<QrOrdersScreen>
     }
   }
 
+  Widget _header(int count) {
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(12, 10, 12, 10),
+      child: Row(children: [
+        if (widget.leading != null) ...[
+          widget.leading!,
+          const SizedBox(width: 12),
+        ],
+        Flexible(
+          child: Text(tr('QR orders'),
+              overflow: TextOverflow.ellipsis,
+              style: const TextStyle(
+                  fontSize: 18, fontWeight: FontWeight.w700)),
+        ),
+        const SizedBox(width: 8),
+        Container(
+          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+          decoration: BoxDecoration(
+              color: count > 0
+                  ? const Color(0xFF44A13D)
+                  : const Color(0xFFF1F5F9),
+              borderRadius: BorderRadius.circular(10)),
+          child: Text('$count',
+              style: TextStyle(
+                  fontSize: 13,
+                  fontWeight: FontWeight.w700,
+                  color: count > 0 ? Colors.white : const Color(0xFF64748B))),
+        ),
+        const Spacer(),
+        Container(
+          width: 8,
+          height: 8,
+          decoration: const BoxDecoration(
+              color: Color(0xFF22C55E), shape: BoxShape.circle),
+        ),
+        const SizedBox(width: 6),
+        Text(tr('Live'),
+            style: const TextStyle(
+                color: Color(0xFF16A34A), fontWeight: FontWeight.w600)),
+        const SizedBox(width: 4),
+        IconButton(
+          tooltip: tr('Refresh'),
+          onPressed: () => refresh(),
+          icon: const AppIcon(Icons.refresh, color: Color(0xFF64748B)),
+        ),
+        ...ShellMenu.of(context),
+      ]),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
+    final list = value ?? [];
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      _header(list.length),
+      Expanded(child: _body(list)),
+    ]);
+  }
+
+  Widget _body(List<QrOrder> list) {
     if (loadingFirst) return const Center(child: CircularProgressIndicator());
     if (loadError != null && value == null) {
       return ErrorView(message: loadError!, onRetry: refresh);
     }
-    final list = value ?? [];
     if (list.isEmpty) {
       return RefreshIndicator(
         onRefresh: refresh,
-        child: ListView(children: [
-          SizedBox(height: 120),
-          EmptyView(
-              icon: Icons.qr_code_2,
-              text: tr('No QR orders waiting.\nNew guest orders appear here.')),
-        ]),
+        child: EmptyView(
+          icon: Icons.qr_code_2,
+          title: tr('No QR orders waiting'),
+          text: tr(
+              'When guests order from the table QR menu, their orders show up here for you to approve or reject.'),
+          action: Column(children: [
+            OutlinedButton.icon(
+              onPressed: () => refresh(),
+              icon: const AppIcon(Icons.refresh, size: 20),
+              label: Text(tr('Check now')),
+              style: OutlinedButton.styleFrom(
+                foregroundColor: const Color(0xFF2E7D32),
+                side: BorderSide.none,
+                backgroundColor: const Color(0xFFF1F5F9),
+                minimumSize: const Size(160, 48),
+              ),
+            ),
+            const SizedBox(height: 10),
+            Text(tr('Checks for new orders every 10 seconds'),
+                style: const TextStyle(
+                    fontSize: 12, color: Color(0xFF94A3B8))),
+          ]),
+        ),
       );
     }
     final time = DateFormat('HH:mm');

@@ -164,6 +164,7 @@ class _CustomersScreenState extends State<CustomersScreen> {
             ),
           ),
         ),
+        ...ShellMenu.of(context),
       ]),
     );
 

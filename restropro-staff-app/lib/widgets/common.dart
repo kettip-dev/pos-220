@@ -35,20 +35,78 @@ class ErrorView extends StatelessWidget {
 }
 
 class EmptyView extends StatelessWidget {
-  const EmptyView({super.key, required this.icon, required this.text});
+  const EmptyView(
+      {super.key,
+      required this.icon,
+      required this.text,
+      this.title,
+      this.action});
   final IconData icon;
+
+  /// Body text. When [title] is null, the first line is used as the title.
   final String text;
+  final String? title;
+  final Widget? action;
 
   @override
   Widget build(BuildContext context) {
-    return ListView(children: [
-      const SizedBox(height: 120),
-      AppIcon(icon, size: 56, color: Colors.grey.shade400),
-      const SizedBox(height: 12),
-      Text(text,
-          textAlign: TextAlign.center,
-          style: TextStyle(color: Colors.grey.shade600)),
-    ]);
+    final lines = text.split('\n');
+    final head = title ?? (lines.length > 1 ? lines.first : null);
+    final body = title != null
+        ? text
+        : (lines.length > 1 ? lines.skip(1).join('\n') : text);
+    final content = Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 32, vertical: 24),
+      child: Column(mainAxisSize: MainAxisSize.min, children: [
+        Container(
+          width: 104,
+          height: 104,
+          alignment: Alignment.center,
+          decoration: const BoxDecoration(
+              color: Color(0xFFF1F5F9), shape: BoxShape.circle),
+          child: Container(
+            width: 72,
+            height: 72,
+            alignment: Alignment.center,
+            decoration: const BoxDecoration(
+                color: Color(0xFFDCF2D8), shape: BoxShape.circle),
+            child: AppIcon(icon, size: 38, color: const Color(0xFF44A13D)),
+          ),
+        ),
+        const SizedBox(height: 18),
+        if (head != null) ...[
+          Text(head,
+              textAlign: TextAlign.center,
+              style: const TextStyle(
+                  fontSize: 18,
+                  fontWeight: FontWeight.w700,
+                  color: Color(0xFF0F172A))),
+          const SizedBox(height: 6),
+        ],
+        ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 360),
+          child: Text(body,
+              textAlign: TextAlign.center,
+              style: const TextStyle(
+                  fontSize: 14, height: 1.45, color: Color(0xFF64748B))),
+        ),
+        if (action != null) ...[const SizedBox(height: 18), action!],
+      ]),
+    );
+    return LayoutBuilder(builder: (context, c) {
+      // Inside another scroll view: no height to centre in.
+      if (!c.hasBoundedHeight) return content;
+      // Stay scrollable so pull-to-refresh keeps working.
+      return ListView(
+        physics: const AlwaysScrollableScrollPhysics(),
+        children: [
+          ConstrainedBox(
+            constraints: BoxConstraints(minHeight: c.maxHeight),
+            child: Center(child: content),
+          ),
+        ],
+      );
+    });
   }
 }
 
@@ -114,4 +172,21 @@ class QtyStepper extends StatelessWidget {
       ),
     ]);
   }
+}
+
+
+/// The shell's ⋮ menu, handed down to each page on phones/portrait so the
+/// page can put it at the end of its own header instead of a title bar.
+class ShellMenu extends InheritedWidget {
+  const ShellMenu({super.key, required this.menu, required super.child});
+  final Widget menu;
+
+  /// Widgets to append to a page header: the menu, or nothing on tablets.
+  static List<Widget> of(BuildContext context) {
+    final m = context.dependOnInheritedWidgetOfExactType<ShellMenu>();
+    return m == null ? const [] : [const SizedBox(width: 4), m.menu];
+  }
+
+  @override
+  bool updateShouldNotify(ShellMenu old) => old.menu != menu;
 }

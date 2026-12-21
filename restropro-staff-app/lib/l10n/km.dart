@@ -1,6 +1,11 @@
 // Khmer wording; most entries reuse the web POS translations
 // (restropro-saas-frontend-main/public/locales/km).
 const Map<String, String> km = {
+  'Open': 'បើក',
+  'No QR orders waiting': 'មិនមានការកម្ម៉ង់ QR កំពុងរង់ចាំទេ',
+  'When guests order from the table QR menu, their orders show up here for you to approve or reject.': 'នៅពេលភ្ញៀវកម្ម៉ង់តាមម៉ឺនុយ QR នៅតុ ការកម្ម៉ង់របស់ពួកគេនឹងបង្ហាញនៅទីនេះ ដើម្បីឱ្យអ្នកអនុម័ត ឬបដិសេធ។',
+  'Check now': 'ពិនិត្យឥឡូវនេះ',
+  'Checks for new orders every 10 seconds': 'ពិនិត្យការកម្ម៉ង់ថ្មីរៀងរាល់ 10 វិនាទី',
   'Drag tables to move them, then tap Save. Drag empty space to move the map.':
       'អូសតុដើម្បីផ្លាស់ទី រួចចុច រក្សាទុក។ អូសកន្លែងទំនេរដើម្បីរំកិលផែនទី។',
   'Edit layout': 'កែប្លង់',
