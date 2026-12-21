@@ -1,4 +1,5 @@
-import React from 'react'
+import React, { useEffect, useState } from 'react'
+import QRCode from 'qrcode'
 import { getDetailsForReceiptPrint } from '../helpers/ReceiptHelper'
 import { getImageURL } from "../helpers/ImageHelper";
 import { useTranslation } from "react-i18next";
@@ -6,6 +7,27 @@ import { useTranslation } from "react-i18next";
 export default function PrintReceiptPage() {
   const { t } = useTranslation();
   const receiptDetails = getDetailsForReceiptPrint();
+  const [qrDataUrl, setQrDataUrl] = useState("");
+
+  const onlineReceiptUrl =
+    receiptDetails?.publicReceiptUrl ||
+    (receiptDetails?.public_token ? `${window.location.origin}/r/${receiptDetails.public_token}` : null);
+
+  useEffect(() => {
+    let active = true;
+    if (!onlineReceiptUrl) {
+      setQrDataUrl("");
+      return;
+    }
+    QRCode.toDataURL(onlineReceiptUrl, { width: 180, margin: 1 })
+      .then((url) => {
+        if (active) setQrDataUrl(url);
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, [onlineReceiptUrl]);
 
   if (!receiptDetails) {
     return <div className="p-4 text-center">No receipt data found.</div>;
@@ -142,6 +164,12 @@ export default function PrintReceiptPage() {
       })}
       <div className="border-b border-dashed mt-2"></div>
 
+      <div className="flex justify-between text-xs py-0.5">
+        <p>{t("print_receipt.total_items", "Total Items")}: </p>
+        <p className="font-mono">
+          {(cartItems || []).reduce((sum, it) => sum + (Number(it?.quantity ?? it?.qty ?? 1) || 0), 0)}
+        </p>
+      </div>
       <div className="flex justify-between text-xs py-0.5">
         <p>{t("print_receipt.subtotal")}: </p>
         <p className="font-mono">{currency}{Number(itemsTotal).toFixed(2)}</p>
@@ -286,6 +314,19 @@ export default function PrintReceiptPage() {
       {footer && (
         <div className='my-2'>
           <p className='my-2 text-center text-xs'>{footer}</p>
+        </div>
+      )}
+
+      {qrDataUrl && (
+        <div className='border-t border-dashed mt-2 pt-3 pb-1 text-center'>
+          <img
+            src={qrDataUrl}
+            alt="Online Receipt QR"
+            className="w-28 h-28 mx-auto"
+          />
+          <p className="text-[10px] font-semibold text-gray-600 mt-1">
+            {t("print_receipt.scan_online_receipt", "Scan to view receipt online")}
+          </p>
         </div>
       )}
 

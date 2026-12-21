@@ -203,6 +203,8 @@ export function buildReceiptEscPos(receiptDetails) {
   out += formatDivider("-", width) + "\n";
 
   // 5. Totals
+  const totalItemsCount = (cartItems || []).reduce((sum, it) => sum + (Number(it?.quantity ?? it?.qty ?? 1) || 0), 0);
+  out += formatTwoColumns("Total Items:", String(totalItemsCount), width) + "\n";
   out += formatTwoColumns("Subtotal:", `${currency}${Number(itemsTotal).toFixed(2)}`, width) + "\n";
 
   if (discountAmount > 0) {

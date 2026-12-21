@@ -2438,6 +2438,7 @@
     "other": "Other"
   },
   "menu_item": {
+    "remove": "Remove",
     "please_wait": "Please wait...",
     "error_loading_details": "Error loading details! Please Try Later!",
     "title": "Title",

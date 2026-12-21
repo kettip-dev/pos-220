@@ -17,6 +17,7 @@ const { refundInvoiceDB, getRefundableItemsDB, getInvoiceRefundsDB, REFUND_REASO
 const { hasScope, resolveManagerApproval } = require("../middlewares/register.middleware");
 const { sendRegisterError } = require("./register.controller");
 const { SCOPES } = require("../config/user.config");
+const { getOrCreateInvoicePublicTokenDB } = require("../services/public_receipt.service");
 
 exports.getInvoicesInit = async (req, res) => {
   try {
@@ -442,6 +443,34 @@ exports.getInvoiceOrders = async (req, res) => {
     return res.status(500).json({
       success: false,
       message: req.__("something_went_wrong_try_later"), // Translate message
+    });
+  }
+};
+
+exports.getInvoicePublicLink = async (req, res) => {
+  try {
+    const invoiceId = Number(req.params.id);
+    const tenantId = req.user.tenant_id;
+
+    if (!Number.isInteger(invoiceId) || invoiceId <= 0) {
+      return res.status(400).json({ success: false, message: "Invalid invoice ID" });
+    }
+
+    const token = await getOrCreateInvoicePublicTokenDB(invoiceId, tenantId);
+    if (!token) {
+      return res.status(404).json({ success: false, message: "Invoice not found" });
+    }
+
+    return res.status(200).json({
+      success: true,
+      token,
+      path: `/r/${token}`,
+    });
+  } catch (error) {
+    console.error("[getInvoicePublicLink] Error:", error);
+    return res.status(500).json({
+      success: false,
+      message: req.__("something_went_wrong_try_later"),
     });
   }
 };

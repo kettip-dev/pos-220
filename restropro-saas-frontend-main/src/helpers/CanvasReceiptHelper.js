@@ -440,6 +440,8 @@ export function renderReceiptToCanvas(details = {}, paperSize = 80) {
       y += size + 6;
     }
 
+    const totalItemsCount = (cartItems || []).reduce((sum, it) => sum + (Number(it?.quantity ?? it?.qty ?? 1) || 0), 0);
+    drawSummaryRow("Total Items", String(totalItemsCount));
     drawSummaryRow("Subtotal", `${currency}${Number(itemsTotal || 0).toFixed(2)}`);
 
     if (discountAmount > 0) {

@@ -4,7 +4,6 @@ import {
   IconRefresh,
   IconList,
   IconPlus,
-  IconLayoutGrid,
   IconUsers,
   IconAlertTriangle,
 } from "@tabler/icons-react";
@@ -202,17 +201,6 @@ export default function BindoBottomBar({
             <span className="hidden md:inline">{t("tables.add_table", "Add Table")}</span>
           </button>
         )}
-
-        {/* List All Tables button — directly lists all tables in card view */}
-        <button
-          type="button"
-          onClick={onOpenAllTables}
-          title={t("tables.list_all_tables", "List All Tables (Card View)")}
-          className="flex items-center gap-1.5 h-[42px] px-2.5 md:px-3 rounded-xl text-xs font-bold text-[#0284c7] dark:text-[#38bdf8] bg-sky-50 dark:bg-sky-950/40 hover:bg-sky-100 dark:hover:bg-sky-900/50 border border-sky-200 dark:border-sky-800/60 transition cursor-pointer active:scale-95"
-        >
-          <IconLayoutGrid size={16} />
-          <span className="hidden md:inline">{t("tables.all_tables", "All Tables")}</span>
-        </button>
 
         {/* Refresh button — labeled on md+ */}
         <button

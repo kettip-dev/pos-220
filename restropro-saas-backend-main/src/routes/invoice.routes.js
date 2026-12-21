@@ -16,6 +16,7 @@ const {
   voidInvoice,
   getRefundableItems,
   refundInvoice,
+  getInvoicePublicLink,
 } = require("../controllers/invoice.controller");
 
 const router = Router();
@@ -64,6 +65,15 @@ router.post(
   authorize([SCOPES.VOID_INVOICES]),
   attachRegisterSessionOptional,
   voidInvoice
+);
+
+router.get(
+  "/:id/public-link",
+  isLoggedIn,
+  isAuthenticated,
+  isSubscriptionActive,
+  authorize([SCOPES.INVOICES, SCOPES.POS]),
+  getInvoicePublicLink
 );
 
 router.get(

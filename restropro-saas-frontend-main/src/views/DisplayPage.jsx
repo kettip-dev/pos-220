@@ -814,11 +814,11 @@ export default function DisplayPage() {
         /* ============================================================================
          * ACTIVE ORDER MODE: FULL-HEIGHT 2-COLUMN SPLIT VIEW (NO TOP BAR)
          * ============================================================================ */
-        <div className="flex-1 flex flex-col md:flex-row gap-3.5 p-3.5 min-h-0 h-full overflow-hidden">
+        <div className="flex-1 flex flex-col md:flex-row gap-0 min-h-0 h-full overflow-hidden">
           {/* Left Column: Full-Height Read-Only Menu Catalog (or Demo Banner Grid if 0 items) */}
-          <div className="flex-1 flex flex-col h-full md:w-[64%] lg:w-[68%] border border-restro-border-green rounded-2xl overflow-hidden bg-background shadow-sm">
+          <div className="flex-1 flex flex-col h-full md:w-[64%] lg:w-[68%] overflow-hidden bg-background">
             {/* Clean Category Pills Row + Optional Showcase Toggle */}
-            <div className="bg-background flex items-center justify-between gap-2 px-4 py-2.5 border-b border-restro-border-green flex-shrink-0">
+            <div className="bg-background flex items-center justify-between gap-2 px-4 py-2.5 flex-shrink-0">
               <div className="flex overflow-x-auto space-x-2 text-sm scrollbar scrollbar-none custom-scroll-div-horizon-smooth py-0.5">
                 <button
                   className={`flex-shrink-0 min-h-[38px] px-4 py-1.5 rounded-full text-xs sm:text-sm font-bold transition ${
@@ -939,17 +939,17 @@ export default function DisplayPage() {
           </div>
 
           {/* Right Column: Compact Store Identity + Real-Time Synchronized Order Panel */}
-          <div className="flex flex-col h-full md:w-[36%] lg:w-[32%] border border-restro-border-green rounded-2xl bg-background overflow-hidden shadow-sm">
+          <div className="flex flex-col h-full md:w-[36%] lg:w-[32%] bg-zinc-50/70 dark:bg-zinc-900/40 overflow-hidden">
             {/* Compact Store Identity + Order Header */}
-            <div className="px-4 py-3 border-b border-restro-border-green flex flex-col gap-2.5 bg-restro-gray/40 flex-shrink-0">
+            <div className="px-4 py-3 flex flex-col gap-2.5 flex-shrink-0">
               {/* Top Row: Store Brand Identity + Live Clock */}
-              <div className="flex items-center justify-between gap-2 pb-2 border-b border-restro-border-green/50">
+              <div className="flex items-center justify-between gap-2 pb-1">
                 <div className="flex items-center gap-2.5 min-w-0">
                   {storeLogoUrl ? (
                     <img
                       src={storeLogoUrl}
                       alt={storeName}
-                      className="w-8 h-8 rounded-lg object-cover border border-restro-border-green shadow-2xs flex-shrink-0"
+                      className="w-8 h-8 rounded-lg object-cover flex-shrink-0"
                     />
                   ) : (
                     <div className="w-8 h-8 rounded-lg bg-restro-green text-white flex items-center justify-center font-bold shadow-2xs flex-shrink-0">
@@ -1093,14 +1093,14 @@ export default function DisplayPage() {
                     <div
                       key={`${item.id || idx}-${idx}`}
                       className={clsx(
-                        'p-3 rounded-2xl border transition-all flex items-start gap-3',
+                        'p-3 rounded-2xl transition-all flex items-start gap-3',
                         isLatestItem
-                          ? 'border-restro-green bg-restro-green/[0.05] shadow-2xs'
-                          : 'border-restro-border-green bg-restro-gray/30'
+                          ? 'bg-emerald-50/80 dark:bg-emerald-950/30'
+                          : 'bg-white dark:bg-zinc-900/70'
                       )}
                     >
                       {/* Item Thumbnail or Culinary Fallback Icon */}
-                      <div className="w-11 h-11 rounded-xl overflow-hidden bg-slate-100 dark:bg-slate-800 border border-restro-border-green flex items-center justify-center flex-shrink-0">
+                      <div className="w-11 h-11 rounded-xl overflow-hidden bg-slate-100 dark:bg-slate-800 flex items-center justify-center flex-shrink-0">
                         {itemImgUrl ? (
                           <img
                             src={itemImgUrl}
@@ -1233,51 +1233,149 @@ export default function DisplayPage() {
 
           const variants = selectedItem.variants || [];
           const addons = selectedItem.addons || [];
+          const selectedVariant =
+            variants.find(
+              (v) => String(v.id) === String(activeVariantModal.selectedVariantId)
+            ) || null;
+          const selectedAddonIds = (activeVariantModal.selectedAddonIds || []).map(String);
+          const selectedAddonsList = addons.filter((a) =>
+            selectedAddonIds.includes(String(a.id))
+          );
+          const basePrice = Number(selectedVariant?.price ?? selectedItem.price ?? 0);
+          const addonsTotal = selectedAddonsList.reduce(
+            (sum, a) => sum + Number(a.price || 0),
+            0
+          );
+          const liveUnitTotal = basePrice + addonsTotal;
+          const itemImage = selectedItem.image ? getImageURL(selectedItem.image) : null;
+          const hasAddons = addons.length > 0;
+          const hasVariants = variants.length > 0;
 
           return (
-            <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/30 backdrop-blur-xs">
-              <div className="bg-background border border-restro-border-green rounded-3xl p-6 max-w-md w-full shadow-2xl relative animate-in fade-in zoom-in duration-200">
-                <div className="flex justify-between items-center pb-3 border-b border-restro-border-green">
-                  <div>
-                    <h3 className="font-bold text-lg text-restro-text flex items-center gap-2">
-                      {t('pos.select_variant_addons', 'Select Variant & Addons')}
-                    </h3>
-                    <p className="text-xs text-restro-green font-semibold mt-0.5">
-                      {selectedItem.title}
-                    </p>
+            <div className="fixed inset-0 z-50 flex items-center justify-center p-4 sm:p-6 bg-black/50 backdrop-blur-sm">
+              <div
+                className={clsx(
+                  'bg-white dark:bg-zinc-950 border border-zinc-200/90 dark:border-zinc-800 rounded-3xl w-full shadow-2xl overflow-hidden flex flex-col max-h-[88vh] animate-in fade-in zoom-in-95 duration-200',
+                  hasAddons ? 'max-w-3xl' : 'max-w-lg'
+                )}
+              >
+                {/* Header */}
+                <div className="flex items-center justify-between gap-4 px-5 py-4 border-b border-zinc-200/80 dark:border-zinc-800 bg-zinc-50/80 dark:bg-zinc-900/60 shrink-0">
+                  <div className="flex items-center gap-3.5 min-w-0">
+                    {itemImage ? (
+                      <img
+                        src={itemImage}
+                        alt={selectedItem.title}
+                        className="w-14 h-14 sm:w-16 sm:h-16 rounded-2xl object-cover ring-1 ring-black/5 dark:ring-white/10 shadow-sm shrink-0"
+                      />
+                    ) : (
+                      <div className="w-14 h-14 sm:w-16 sm:h-16 rounded-2xl bg-emerald-500/10 ring-1 ring-emerald-500/20 flex items-center justify-center shrink-0">
+                        <IconCoffee size={26} className="text-emerald-600 dark:text-emerald-400" />
+                      </div>
+                    )}
+                    <div className="min-w-0">
+                      <p className="text-[11px] font-bold uppercase tracking-wider text-zinc-400 dark:text-zinc-500">
+                        {t('pos.select_variant_addons', 'Customizing Your Order')}
+                      </p>
+                      <h3 className="font-extrabold text-lg sm:text-xl text-zinc-900 dark:text-white truncate leading-tight">
+                        {selectedItem.title}
+                      </h3>
+                      <div className="flex items-center flex-wrap gap-1.5 mt-1">
+                        {selectedVariant && (
+                          <span className="text-[11px] font-semibold px-2 py-0.5 rounded-md bg-white dark:bg-zinc-800 border border-zinc-200/80 dark:border-zinc-700 text-zinc-600 dark:text-zinc-300">
+                            {selectedVariant.title}
+                          </span>
+                        )}
+                        {selectedAddonsList.length > 0 && (
+                          <span className="text-[11px] font-bold px-2 py-0.5 rounded-full bg-emerald-50 dark:bg-emerald-950/60 border border-emerald-200/80 dark:border-emerald-800 text-emerald-700 dark:text-emerald-300">
+                            +{selectedAddonsList.length}{' '}
+                            {selectedAddonsList.length === 1 ? 'add-on' : 'add-ons'}
+                          </span>
+                        )}
+                      </div>
+                    </div>
+                  </div>
+
+                  <div className="shrink-0 text-right px-3.5 py-2 rounded-2xl bg-emerald-600 text-white shadow-sm shadow-emerald-600/20">
+                    <div className="text-[10px] font-semibold uppercase tracking-wider text-white/80">
+                      {t('pos.total', 'Total')}
+                    </div>
+                    <div className="text-lg sm:text-xl font-black tabular-nums leading-tight">
+                      {formatPOSPrice(liveUnitTotal, currency)}
+                    </div>
                   </div>
                 </div>
 
-                <div className="my-5 flex flex-col sm:flex-row gap-5 max-h-[60vh] overflow-y-auto pr-1">
-                  {variants.length > 0 && (
-                    <div className="flex-1">
-                      <h4 className="font-semibold text-xs mb-2.5 text-gray-500 uppercase tracking-wider">
-                        {t('pos.variants', 'Variants')}
-                      </h4>
+                {/* Body */}
+                <div
+                  className={clsx(
+                    'flex-1 min-h-0 overflow-y-auto',
+                    hasAddons && hasVariants
+                      ? 'flex flex-col sm:flex-row sm:divide-x divide-zinc-200/70 dark:divide-zinc-800'
+                      : 'flex flex-col'
+                  )}
+                >
+                  {hasVariants && (
+                    <div
+                      className={clsx(
+                        'p-5 shrink-0',
+                        hasAddons ? 'sm:w-[40%]' : 'w-full'
+                      )}
+                    >
+                      <div className="flex items-center justify-between mb-3">
+                        <h4 className="font-bold text-[11px] text-zinc-500 dark:text-zinc-400 uppercase tracking-wider">
+                          {t('pos.select_variant', 'Size / Variant')}
+                        </h4>
+                        <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300 border border-emerald-200/80 dark:border-emerald-800">
+                          {t('pos.modifier_required', 'Required')}
+                        </span>
+                      </div>
                       <div className="flex flex-col gap-2">
                         {variants.map((v, idx) => {
                           const isChecked =
                             String(v.id) === String(activeVariantModal.selectedVariantId);
                           return (
                             <div
-                              key={idx}
+                              key={v.id || idx}
                               className={clsx(
-                                'flex items-center gap-3 p-3 rounded-xl transition-all',
+                                'flex items-center justify-between gap-2.5 px-3.5 py-3 rounded-xl border transition-all',
                                 isChecked
-                                  ? 'bg-restro-green/10 text-restro-text font-bold shadow-sm'
-                                  : 'text-gray-500 opacity-60'
+                                  ? 'border-emerald-500 bg-emerald-50/80 dark:bg-emerald-950/35 ring-1 ring-emerald-500/40 shadow-xs'
+                                  : 'border-zinc-200/80 dark:border-zinc-800 bg-white dark:bg-zinc-900 opacity-60'
                               )}
                             >
-                              <input
-                                type="radio"
-                                readOnly
-                                checked={isChecked}
-                                className={`radio radio-sm flex-shrink-0 ${
-                                  isChecked ? 'radio-neutral' : 'radio-success'
-                                }`}
-                              />
-                              <span className="text-sm flex-1">{v.title}</span>
-                              <span className="text-xs font-semibold text-restro-green font-mono">
+                              <div className="flex items-center gap-2.5 min-w-0">
+                                <div
+                                  className={clsx(
+                                    'w-4 h-4 rounded-full border-2 flex items-center justify-center shrink-0 transition-all',
+                                    isChecked
+                                      ? 'border-emerald-600 bg-emerald-600'
+                                      : 'border-zinc-300 dark:border-zinc-600 bg-white dark:bg-zinc-900'
+                                  )}
+                                >
+                                  {isChecked && (
+                                    <div className="w-1.5 h-1.5 rounded-full bg-white" />
+                                  )}
+                                </div>
+                                <span
+                                  className={clsx(
+                                    'text-sm truncate',
+                                    isChecked
+                                      ? 'font-bold text-emerald-950 dark:text-emerald-100'
+                                      : 'font-medium text-zinc-700 dark:text-zinc-300'
+                                  )}
+                                >
+                                  {v.title}
+                                </span>
+                              </div>
+                              <span
+                                className={clsx(
+                                  'text-xs font-bold shrink-0 px-2.5 py-1 rounded-lg tabular-nums',
+                                  isChecked
+                                    ? 'bg-emerald-600 text-white'
+                                    : 'bg-zinc-100 dark:bg-zinc-800 text-zinc-600 dark:text-zinc-400'
+                                )}
+                              >
                                 {formatPOSPrice(v.price, currency)}
                               </span>
                             </div>
@@ -1287,44 +1385,97 @@ export default function DisplayPage() {
                     </div>
                   )}
 
-                  {addons.length > 0 && (
-                    <div className="flex-1">
-                      <h4 className="font-semibold text-xs mb-2.5 text-gray-500 uppercase tracking-wider">
-                        {t('pos.addons', 'Addons')}
-                      </h4>
-                      <div className="flex flex-col gap-2">
+                  {hasAddons && (
+                    <div className="flex-1 p-5 bg-zinc-50/70 dark:bg-zinc-900/35 min-w-0">
+                      <div className="flex items-center justify-between mb-3">
+                        <h4 className="font-bold text-[11px] text-zinc-500 dark:text-zinc-400 uppercase tracking-wider">
+                          {t('pos.select_addons', 'Add-ons & Extras')}
+                        </h4>
+                        <span
+                          className={clsx(
+                            'text-[10px] font-bold px-2.5 py-0.5 rounded-full',
+                            selectedAddonsList.length > 0
+                              ? 'bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300 border border-emerald-200/80 dark:border-emerald-800'
+                              : 'bg-zinc-200/70 dark:bg-zinc-800 text-zinc-500'
+                          )}
+                        >
+                          {selectedAddonsList.length > 0
+                            ? t('pos.modifier_selected', '{{count}} selected', {
+                                count: selectedAddonsList.length,
+                              })
+                            : t('pos.modifier_optional', 'Optional')}
+                        </span>
+                      </div>
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
                         {addons.map((a, idx) => {
-                          const isChecked = activeVariantModal.selectedAddonIds?.includes(
-                            String(a.id)
-                          );
+                          const isChecked = selectedAddonIds.includes(String(a.id));
+                          const isFree = !Number(a.price);
                           return (
                             <div
-                              key={idx}
+                              key={a.id || idx}
                               className={clsx(
-                                'flex items-center gap-3 p-3 rounded-xl transition-all',
+                                'relative min-h-[64px] pl-3.5 pr-9 py-2.5 rounded-2xl border flex flex-col justify-between gap-1.5 transition-all',
                                 isChecked
-                                  ? 'bg-restro-green/10 text-restro-text font-bold shadow-sm'
-                                  : 'text-gray-500 opacity-60'
+                                  ? 'border-emerald-500 bg-emerald-50/80 dark:bg-emerald-950/35 ring-1 ring-emerald-500/40 shadow-xs'
+                                  : 'border-zinc-200/80 dark:border-zinc-800 bg-white dark:bg-zinc-900 opacity-65'
                               )}
                             >
-                              <input
-                                type="checkbox"
-                                readOnly
-                                checked={isChecked}
-                                className={`checkbox checkbox-sm rounded-md flex-shrink-0 ${
-                                  isChecked ? 'checkbox-neutral' : 'checkbox-success'
-                                }`}
-                              />
-                              <span className="text-sm flex-1">{a.title}</span>
-                              <span className="text-xs font-semibold text-restro-green font-mono">
-                                +{formatPOSPrice(a.price, currency)}
+                              <span
+                                className={clsx(
+                                  'text-sm leading-snug line-clamp-2 break-words',
+                                  isChecked
+                                    ? 'font-bold text-emerald-950 dark:text-emerald-100'
+                                    : 'font-medium text-zinc-700 dark:text-zinc-300'
+                                )}
+                              >
+                                {a.title}
                               </span>
+                              <span
+                                className={clsx(
+                                  'self-start text-[11px] font-bold px-2 py-0.5 rounded-md tabular-nums',
+                                  isChecked
+                                    ? 'bg-emerald-600 text-white'
+                                    : 'bg-zinc-100 dark:bg-zinc-800 text-zinc-500 dark:text-zinc-400'
+                                )}
+                              >
+                                {isFree
+                                  ? t('pos.modifier_free', 'Free')
+                                  : `+${formatPOSPrice(a.price, currency)}`}
+                              </span>
+                              <div
+                                className={clsx(
+                                  'absolute top-2.5 right-2.5 w-5 h-5 rounded-md border-2 flex items-center justify-center transition-all',
+                                  isChecked
+                                    ? 'border-emerald-600 bg-emerald-600 text-white'
+                                    : 'border-zinc-300 dark:border-zinc-600 bg-white dark:bg-zinc-800'
+                                )}
+                              >
+                                {isChecked && <IconCheck size={13} stroke={3} />}
+                              </div>
                             </div>
                           );
                         })}
                       </div>
                     </div>
                   )}
+                </div>
+
+                {/* Live Selection Summary Footer */}
+                <div className="px-5 py-3 border-t border-zinc-200/80 dark:border-zinc-800 bg-zinc-50/90 dark:bg-zinc-900/70 flex items-center justify-between gap-3 shrink-0">
+                  <div className="text-xs text-zinc-500 dark:text-zinc-400 truncate">
+                    <span className="font-bold text-zinc-700 dark:text-zinc-200">
+                      {selectedVariant ? selectedVariant.title : selectedItem.title}
+                    </span>
+                    {selectedAddonsList.length > 0 && (
+                      <span>
+                        {' '}
+                        • {selectedAddonsList.map((a) => a.title).join(', ')}
+                      </span>
+                    )}
+                  </div>
+                  <div className="text-sm font-black text-emerald-600 dark:text-emerald-400 tabular-nums shrink-0">
+                    {formatPOSPrice(liveUnitTotal, currency)}
+                  </div>
                 </div>
               </div>
             </div>

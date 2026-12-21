@@ -100,7 +100,39 @@ export default function TablesPage() {
   const [editableTables, setEditableTables] = useState([]);
 
   // View mode: "canvas" (floor plan) | "grid" (dense pill grid)
-  const [viewMode, setViewMode] = useState("canvas");
+  const DEFAULT_VIEW_STORAGE_KEY = "restropro_tables_default_view";
+  const [defaultViewMode, setDefaultViewMode] = useState(() => {
+    try {
+      return localStorage.getItem(DEFAULT_VIEW_STORAGE_KEY) === "grid" ? "grid" : "canvas";
+    } catch {
+      return "canvas";
+    }
+  });
+  const [viewMode, setViewMode] = useState(() => {
+    try {
+      return localStorage.getItem(DEFAULT_VIEW_STORAGE_KEY) === "grid" ? "grid" : "canvas";
+    } catch {
+      return "canvas";
+    }
+  });
+
+  const handleSetDefaultViewMode = useCallback(
+    (mode) => {
+      const normalized = mode === "grid" ? "grid" : "canvas";
+      try {
+        localStorage.setItem(DEFAULT_VIEW_STORAGE_KEY, normalized);
+      } catch {
+        // ignore storage quota/privacy errors
+      }
+      setDefaultViewMode(normalized);
+      toast.success(
+        normalized === "grid"
+          ? t("tables.default_set_grid", "Default view set to Grid View")
+          : t("tables.default_set_floor_plan", "Default view set to Floor Plan")
+      );
+    },
+    [t]
+  );
   const [floorSettings, setFloorSettings] = useState({
     show_cashier: true,
     cashier_x: 60,
@@ -802,6 +834,103 @@ export default function TablesPage() {
     }
   };
 
+  const handlePrintBill = async (table) => {
+    if (!table || !table.active_order_id) {
+      toast.error(t("tables.select_active_table_to_print", "Please select an active table with an open order"));
+      return;
+    }
+
+    try {
+      const orderIdsArr = getTableOrderIds(table);
+      let summary = activeOrderSummary;
+      const summaryOrderIds = (summary?.orders || []).map((o) => Number(o.id)).sort().join(",");
+      const targetOrderIds = [...orderIdsArr].map(Number).sort().join(",");
+
+      if (!summary?.orders?.length || summaryOrderIds !== targetOrderIds) {
+        toast.loading(t("orders.loading_message", "Loading bill..."));
+        const res = await getCompleteOrderPaymentSummary(orderIdsArr);
+        toast.dismiss();
+        if (res?.status === 200 && res?.data) {
+          summary = res.data;
+        }
+      }
+
+      if (!summary?.orders?.length) {
+        toast.error(t("tables.failed_to_load_items", "Failed to load order items"));
+        return;
+      }
+
+      const {
+        subtotal,
+        taxTotal,
+        serviceChargeTotal,
+        discountType,
+        discountValue,
+        discountTotal,
+        total,
+        orders: ordersArr,
+      } = summary;
+
+      const formattedItems = [];
+      for (const o of ordersArr || []) {
+        (o.items || []).forEach((i) => {
+          const variant = i.variant_id
+            ? { id: i.variant_id, title: i.variant_title, price: i.variant_price }
+            : null;
+          formattedItems.push({
+            ...i,
+            title: i.item_title || i.title,
+            addons_ids: i?.addons?.length > 0 ? i.addons.map((a) => a.id) : [],
+            variant,
+          });
+        });
+      }
+
+      const firstOrder = ordersArr?.[0] || {};
+      const tokenNo = ordersArr
+        .map((o) => o.token_no)
+        .filter(Boolean)
+        .join(", ");
+
+      await triggerPrintReceipt({
+        cartItems: formattedItems,
+        deliveryType: firstOrder.delivery_type || table.delivery_type || "dinein",
+        customerType: firstOrder.customer_type || (table.customer_name ? "CUSTOM" : "WALKIN"),
+        customer: {
+          id: firstOrder.customer_id || null,
+          name: firstOrder.customer_name || table.customer_name || "Walk-in Guest",
+          phone: firstOrder.customer_phone || table.customer_phone || "",
+        },
+        tableId: table.id,
+        table: {
+          table_id: table.id,
+          table_title: table.table_title,
+          floor: table.floor,
+        },
+        currency,
+        storeSettings,
+        printSettings: printSettingsData,
+        itemsTotal: subtotal,
+        discountType,
+        discountValue,
+        discountAmount: discountTotal || 0,
+        customer_group_id: firstOrder.customer_group_id || null,
+        customer_group_name: firstOrder.customer_group_name || null,
+        customer_group_discount: Number(firstOrder.customer_group_discount_total || 0),
+        taxTotal,
+        serviceChargeTotal,
+        payableTotal: total,
+        tokenNo: tokenNo || table.active_order_token || table.active_order_id,
+        orderIds: orderIdsArr.join(", "),
+        paymentStatus: "unpaid",
+      });
+    } catch (err) {
+      toast.dismiss();
+      console.error("Failed to print customer bill:", err);
+      toast.error(t("common.error", "Failed to print bill"));
+    }
+  };
+
   const handlePrintSubReceipt = (sub, order, mode = "receipt") => {
     const formattedItems = (sub.items || []).map((it) => ({
       title: it.item_title,
@@ -901,6 +1030,8 @@ export default function TablesPage() {
           setIsDrawerOpen(false);
           setSelectedTableId(null);
         }}
+        defaultViewMode={defaultViewMode}
+        onSetDefaultViewMode={handleSetDefaultViewMode}
       />
 
       {/* 2. Main Content: Floor Plan Canvas OR Dense Grid View */}
@@ -1000,6 +1131,7 @@ export default function TablesPage() {
                 onNewOrder={handleNewOrder}
                 onAddMenuItems={handleAddMenuItems}
                 onPayTable={handlePayTable}
+                onPrintBill={handlePrintBill}
                 onOpenCustomerModal={handleOpenCustomerModal}
                 onVoidItem={handleVoidOrderItem}
                 onFireCourse={handleFireCourse}
@@ -1037,6 +1169,7 @@ export default function TablesPage() {
             onNewOrder={handleNewOrder}
             onAddMenuItems={handleAddMenuItems}
             onPayTable={handlePayTable}
+            onPrintBill={handlePrintBill}
             onOpenCustomerModal={handleOpenCustomerModal}
             onVoidItem={handleVoidOrderItem}
                 onFireCourse={handleFireCourse}

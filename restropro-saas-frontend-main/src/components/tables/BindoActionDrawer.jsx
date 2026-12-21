@@ -47,6 +47,7 @@ export default function BindoActionDrawer({
   onNewOrder = () => {},
   onAddMenuItems = () => {},
   onPayTable = () => {},
+  onPrintBill = () => {},
   onOpenCustomerModal = () => {},
   onVoidItem = () => {},
   onFireCourse = null,
@@ -351,32 +352,32 @@ export default function BindoActionDrawer({
     );
   };
 
-  // Card: Table Management Utilities (Move Table, Merge Table, Split Checks, Move Item)
-  const renderTableManagementCard = () => (
+  // Card: Table Management Utilities (All action buttons grouped together)
+  const renderTableManagementCard = (includePrimaryActions = false) => (
     <div className="p-3 rounded-2xl bg-slate-50/70 dark:bg-zinc-850 border border-slate-200/80 dark:border-zinc-750 space-y-2.5 shrink-0">
       <h4 className="text-[11px] font-bold tracking-wider uppercase text-slate-400 dark:text-slate-500">
         {t("tables.table_management", "Table Management")}
       </h4>
-      <div className="grid grid-cols-2 gap-2">
+      <div className="grid grid-cols-1 gap-2">
         <button
           type="button"
           onClick={() => onMoveTable(selectedTable)}
-          className="flex flex-col items-center justify-center gap-1 p-2.5 rounded-xl border border-slate-200 dark:border-zinc-700/80 bg-white dark:bg-zinc-800/80 text-slate-700 dark:text-slate-200 font-bold text-xs hover:border-[#0ea5e9] transition cursor-pointer shadow-2xs min-h-[46px] active:scale-95"
+          className="w-full flex items-center gap-2.5 px-3.5 py-2.5 rounded-xl border border-slate-200 dark:border-zinc-700/80 bg-white dark:bg-zinc-800/80 text-slate-700 dark:text-slate-200 font-bold text-xs sm:text-sm hover:border-[#0ea5e9] transition cursor-pointer shadow-2xs min-h-[44px] active:scale-95"
         >
-          <IconArrowsExchange size={18} className="text-[#0ea5e9]" />
+          <IconArrowsExchange size={18} className="text-[#0ea5e9] shrink-0" />
           <span>{t("tables.move_table", "Move Table")}</span>
         </button>
 
         <button
           type="button"
           onClick={onToggleMergeMode}
-          className={`flex flex-col items-center justify-center gap-1 p-2.5 rounded-xl border font-bold text-xs transition cursor-pointer shadow-2xs min-h-[46px] active:scale-95 ${
+          className={`w-full flex items-center gap-2.5 px-3.5 py-2.5 rounded-xl border font-bold text-xs sm:text-sm transition cursor-pointer shadow-2xs min-h-[44px] active:scale-95 ${
             isMergeMode
               ? "border-amber-500 bg-amber-500 text-white animate-pulse"
               : "border-slate-200 dark:border-zinc-700/80 bg-white dark:bg-zinc-800/80 text-slate-700 dark:text-slate-200 hover:border-[#0ea5e9]"
           }`}
         >
-          {isMergeMode ? <IconUnlink size={18} /> : <IconLink size={18} className="text-amber-500" />}
+          {isMergeMode ? <IconUnlink size={18} className="shrink-0" /> : <IconLink size={18} className="text-amber-500 shrink-0" />}
           <span>
             {isMergeMode ? t("tables.exit_merge", "Exit Merge") : t("tables.merge_table", "Merge Table")}
           </span>
@@ -385,21 +386,72 @@ export default function BindoActionDrawer({
         <button
           type="button"
           onClick={() => onMoveLineItem(selectedTable)}
-          className="flex flex-col items-center justify-center gap-1 p-2.5 rounded-xl border border-slate-200 dark:border-zinc-700/80 bg-white dark:bg-zinc-800/80 text-slate-700 dark:text-slate-200 font-bold text-xs hover:border-[#0ea5e9] transition cursor-pointer shadow-2xs min-h-[46px] active:scale-95"
+          className="w-full flex items-center gap-2.5 px-3.5 py-2.5 rounded-xl border border-slate-200 dark:border-zinc-700/80 bg-white dark:bg-zinc-800/80 text-slate-700 dark:text-slate-200 font-bold text-xs sm:text-sm hover:border-[#0ea5e9] transition cursor-pointer shadow-2xs min-h-[44px] active:scale-95"
         >
-          <IconArrowsLeftRight size={18} className="text-purple-500" />
+          <IconArrowsLeftRight size={18} className="text-purple-500 shrink-0" />
           <span>{t("tables.move_line_item", "Move Item")}</span>
         </button>
 
         <button
           type="button"
           onClick={() => onSplitChecks(selectedTable)}
-          className="flex flex-col items-center justify-center gap-1 p-2.5 rounded-xl border border-slate-200 dark:border-zinc-700/80 bg-white dark:bg-zinc-800/80 text-slate-700 dark:text-slate-200 font-bold text-xs hover:border-[#0ea5e9] transition cursor-pointer shadow-2xs min-h-[46px] active:scale-95"
+          className="w-full flex items-center gap-2.5 px-3.5 py-2.5 rounded-xl border border-slate-200 dark:border-zinc-700/80 bg-white dark:bg-zinc-800/80 text-slate-700 dark:text-slate-200 font-bold text-xs sm:text-sm hover:border-[#0ea5e9] transition cursor-pointer shadow-2xs min-h-[44px] active:scale-95"
         >
-          <IconReceiptTax size={18} className="text-emerald-500" />
+          <IconReceiptTax size={18} className="text-emerald-500 shrink-0" />
           <span>{t("tables.split_checks", "Split Checks")}</span>
         </button>
       </div>
+
+      {includePrimaryActions && isOccupied && (
+        <div className="grid grid-cols-1 gap-2 pt-2 border-t border-slate-200/80 dark:border-zinc-700/80">
+          <button
+            type="button"
+            onClick={() => onAddMenuItems(selectedTable)}
+            className="w-full min-h-[44px] flex items-center justify-between px-3.5 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-black text-xs sm:text-sm shadow-sm hover:shadow-md transition active:scale-98 cursor-pointer"
+          >
+            <span className="flex items-center gap-2 truncate">
+              <IconShoppingCartPlus size={18} className="shrink-0" />
+              <span className="truncate">{t("tables.add_more_items", "+ Add Menu Items")}</span>
+            </span>
+            <span className="text-[11px] font-semibold bg-emerald-700 px-2 py-0.5 rounded-lg opacity-90 shrink-0">
+              POS →
+            </span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => onPrintBill(selectedTable)}
+            title={t("tables.print_bill_tooltip", "Print bill to customer")}
+            className="w-full min-h-[44px] flex items-center gap-2.5 px-3.5 py-2.5 rounded-xl border border-slate-300 dark:border-zinc-600 bg-white dark:bg-zinc-800 hover:bg-slate-100 dark:hover:bg-zinc-700 text-slate-800 dark:text-slate-100 font-bold text-xs sm:text-sm shadow-xs transition active:scale-95 cursor-pointer"
+          >
+            <IconPrinter size={18} className="shrink-0 text-slate-600 dark:text-slate-300" />
+            <span className="whitespace-nowrap">{t("tables.print_bill", "Print Bill")}</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => {
+              if (isSplitInProgress) {
+                onSplitChecks(selectedTable);
+              } else {
+                onPayTable(selectedTable);
+              }
+            }}
+            className={`w-full min-h-[44px] flex items-center gap-2.5 px-3.5 py-2.5 rounded-xl ${
+              isSplitInProgress
+                ? "bg-purple-600 hover:bg-purple-700"
+                : "bg-[#0ea5e9] hover:bg-[#0284c7]"
+            } text-white font-black text-xs sm:text-sm shadow-sm hover:shadow-md transition active:scale-98 cursor-pointer`}
+          >
+            <IconCash size={18} className="shrink-0" />
+            <span className="truncate">
+              {isSplitInProgress
+                ? `${t("tables.settle_split", "Settle Split")} (${selectedTable?.split_paid_checks || 0}/${selectedTable?.split_total_checks || 2})`
+                : t("tables.settle_bill", "Pay / Settle Bill")}
+            </span>
+          </button>
+        </div>
+      )}
     </div>
   );
 
@@ -407,8 +459,8 @@ export default function BindoActionDrawer({
     <aside
       className={`h-full bg-white dark:bg-zinc-900 border-l border-slate-200 dark:border-zinc-800 shadow-2xl flex flex-col shrink-0 select-none z-30 transition-all duration-200 ease-in-out ${
         isTwoColumn
-          ? "w-full sm:w-[620px] md:w-[700px] lg:w-[760px] xl:w-[820px]"
-          : "w-80 md:w-96"
+          ? "w-full sm:w-[560px] md:w-[610px] lg:w-[640px] xl:w-[660px]"
+          : "w-72 md:w-80"
       }`}
     >
       {/* 1. Unified Top Header */}
@@ -534,7 +586,7 @@ export default function BindoActionDrawer({
              Column 1: Orders (Order Breakdown, Tall Scrollable Items, Total, POS & Pay Now)
              Column 2: Other (Table QR PIN, Customer card, Pending QR orders, Table Management)
              ======================================================== */
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5 h-full min-h-0 overflow-y-auto sm:overflow-hidden">
+          <div className="grid grid-cols-1 sm:grid-cols-[1fr_256px] gap-3 h-full min-h-0 overflow-y-auto sm:overflow-hidden">
             {/* COLUMN 1: ORDERS */}
             <div className="flex flex-col h-full min-h-[380px] sm:min-h-0 bg-white dark:bg-zinc-850 rounded-2xl border border-slate-200 dark:border-zinc-750 shadow-2xs overflow-hidden">
               {isOccupied ? (
@@ -655,8 +707,8 @@ export default function BindoActionDrawer({
                     )}
                   </div>
 
-                  {/* Pinned Bottom Tray: Total Payable & Primary POS / Pay Actions */}
-                  <div className="shrink-0 p-3 bg-slate-50/80 dark:bg-zinc-800/60 border-t border-slate-200/80 dark:border-zinc-750 space-y-2">
+                  {/* Pinned Bottom Tray: Total Payable */}
+                  <div className="shrink-0 p-3 bg-slate-50/80 dark:bg-zinc-800/60 border-t border-slate-200/80 dark:border-zinc-750">
                     <div className="flex items-center justify-between">
                       <span className="text-xs font-bold text-slate-500 uppercase tracking-wider">
                         {t("orders.total", "Total Payable")}
@@ -664,50 +716,6 @@ export default function BindoActionDrawer({
                       <span className="text-xl font-black text-[#0ea5e9]">
                         {formatMoney(totalPayable)}
                       </span>
-                    </div>
-
-                    <div className="grid grid-cols-1 gap-2">
-                      <button
-                        type="button"
-                        onClick={() => onAddMenuItems(selectedTable)}
-                        className="w-full min-h-[44px] flex items-center justify-between px-3.5 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-black text-xs sm:text-sm shadow-sm hover:shadow-md transition active:scale-98 cursor-pointer"
-                      >
-                        <span className="flex items-center gap-2 truncate">
-                          <IconShoppingCartPlus size={18} className="shrink-0" />
-                          <span className="truncate">{t("tables.add_more_items", "+ Add Menu Items")}</span>
-                        </span>
-                        <span className="text-[11px] font-semibold bg-emerald-700 px-2 py-0.5 rounded-lg opacity-90 shrink-0">
-                          POS →
-                        </span>
-                      </button>
-
-                      <button
-                        type="button"
-                        onClick={() => {
-                          if (isSplitInProgress) {
-                            onSplitChecks(selectedTable);
-                          } else {
-                            onPayTable(selectedTable);
-                          }
-                        }}
-                        className={`w-full min-h-[44px] flex items-center justify-between px-3.5 py-2.5 rounded-xl ${
-                          isSplitInProgress
-                            ? "bg-purple-600 hover:bg-purple-700"
-                            : "bg-[#0ea5e9] hover:bg-[#0284c7]"
-                        } text-white font-black text-xs sm:text-sm shadow-sm hover:shadow-md transition active:scale-98 cursor-pointer`}
-                      >
-                        <span className="flex items-center gap-2 truncate">
-                          <IconCash size={18} className="shrink-0" />
-                          <span className="truncate">
-                            {isSplitInProgress
-                              ? `${t("tables.settle_split", "Settle Split Checks")} (${selectedTable?.split_paid_checks || 0}/${selectedTable?.split_total_checks || 2})`
-                              : t("tables.settle_bill", "Pay / Settle Bill")}
-                          </span>
-                        </span>
-                        <span className="text-[11px] font-semibold bg-black/20 px-2 py-0.5 rounded-lg opacity-90 shrink-0">
-                          {isSplitInProgress ? t("tables.split_checks", "Split Checks") : t("tables.pay_now", "Pay Now")}
-                        </span>
-                      </button>
                     </div>
                   </div>
                 </>
@@ -768,7 +776,7 @@ export default function BindoActionDrawer({
               {renderPinCard()}
               {renderCustomerCard()}
               {renderQrOrdersCard()}
-              {renderTableManagementCard()}
+              {renderTableManagementCard(true)}
             </div>
           </div>
         ) : (
@@ -911,31 +919,42 @@ export default function BindoActionDrawer({
                     </span>
                   </button>
 
-                  <button
-                    type="button"
-                    onClick={() => {
-                      if (isSplitInProgress) {
-                        onSplitChecks(selectedTable);
-                      } else {
-                        onPayTable(selectedTable);
-                      }
-                    }}
-                    className={`w-full min-h-[44px] flex items-center justify-between px-4 py-3 rounded-xl ${
-                      isSplitInProgress
-                        ? "bg-purple-600 hover:bg-purple-700"
-                        : "bg-[#0ea5e9] hover:bg-[#0284c7]"
-                    } text-white font-black text-sm shadow-md hover:shadow-lg transition active:scale-98 cursor-pointer`}
-                  >
-                    <span className="flex items-center gap-2">
-                      <IconCash size={18} />
-                      {isSplitInProgress
-                        ? `${t("tables.settle_split", "Settle Split Checks")} (${selectedTable?.split_paid_checks || 0}/${selectedTable?.split_total_checks || 2})`
-                        : t("tables.settle_bill", "Pay / Settle Bill")}
-                    </span>
-                    <span className="text-xs font-semibold bg-black/20 px-2 py-0.5 rounded-lg opacity-90">
-                      {isSplitInProgress ? t("tables.split_checks", "Split Checks") : t("tables.pay_now", "Pay Now")}
-                    </span>
-                  </button>
+                  <div className="grid grid-cols-[auto_1fr] gap-2">
+                    <button
+                      type="button"
+                      onClick={() => onPrintBill(selectedTable)}
+                      title={t("tables.print_bill_tooltip", "Print bill to customer")}
+                      className="min-h-[44px] flex items-center justify-center gap-1.5 px-3.5 py-2.5 rounded-xl border border-slate-300 dark:border-zinc-600 bg-white dark:bg-zinc-800 hover:bg-slate-100 dark:hover:bg-zinc-700 text-slate-800 dark:text-slate-100 font-bold text-sm shadow-xs transition active:scale-95 cursor-pointer shrink-0"
+                    >
+                      <IconPrinter size={18} className="shrink-0 text-slate-600 dark:text-slate-300" />
+                      <span className="whitespace-nowrap">{t("tables.print_bill", "Print Bill")}</span>
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={() => {
+                        if (isSplitInProgress) {
+                          onSplitChecks(selectedTable);
+                        } else {
+                          onPayTable(selectedTable);
+                        }
+                      }}
+                      className={`w-full min-h-[44px] flex items-center justify-between px-4 py-3 rounded-xl ${
+                        isSplitInProgress
+                          ? "bg-purple-600 hover:bg-purple-700"
+                          : "bg-[#0ea5e9] hover:bg-[#0284c7]"
+                      } text-white font-black text-sm shadow-md hover:shadow-lg transition active:scale-98 cursor-pointer`}
+                    >
+                      <span className="flex items-center gap-2 truncate">
+                        <IconCash size={18} className="shrink-0" />
+                        <span className="truncate">
+                          {isSplitInProgress
+                            ? `${t("tables.settle_split", "Settle Split")} (${selectedTable?.split_paid_checks || 0}/${selectedTable?.split_total_checks || 2})`
+                            : t("tables.settle_bill", "Pay / Settle Bill")}
+                        </span>
+                      </span>
+                    </button>
+                  </div>
                 </div>
               </div>
             ) : (

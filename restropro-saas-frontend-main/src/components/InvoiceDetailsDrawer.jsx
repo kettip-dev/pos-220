@@ -20,9 +20,16 @@ import {
   IconBuildingStore,
   IconTag,
   IconPercentage,
+  IconQrcode,
+  IconCopy,
+  IconExternalLink,
+  IconLoader2,
 } from "@tabler/icons-react";
 import { iconStroke } from "../config/config";
 import { getInvoiceOrders } from "../controllers/invoices.controller";
+import ApiClient from "../helpers/ApiClient";
+import QRCode from "qrcode";
+import toast from "react-hot-toast";
 import clsx from "clsx";
 
 /**
@@ -53,6 +60,34 @@ export default function InvoiceDetailsDrawer({
   const [details, setDetails] = useState(null);
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState(null);
+  const [qrModalOpen, setQrModalOpen] = useState(false);
+  const [qrLoading, setQrLoading] = useState(false);
+  const [qrUrl, setQrUrl] = useState("");
+  const [qrDataUrl, setQrDataUrl] = useState("");
+
+  const handleOpenQrModal = async () => {
+    if (!invoiceId) return;
+    setQrModalOpen(true);
+    setQrLoading(true);
+    setQrUrl("");
+    setQrDataUrl("");
+    try {
+      const res = await ApiClient.get(`/invoices/${invoiceId}/public-link`);
+      if (res?.data?.success && res.data.path) {
+        const fullUrl = `${window.location.origin}${res.data.path}`;
+        setQrUrl(fullUrl);
+        const img = await QRCode.toDataURL(fullUrl, { width: 260, margin: 1 });
+        setQrDataUrl(img);
+      } else {
+        toast.error("Could not generate online receipt link");
+      }
+    } catch (err) {
+      console.error(err);
+      toast.error(err?.response?.data?.message || "Failed to load receipt QR");
+    } finally {
+      setQrLoading(false);
+    }
+  };
 
   // Close on Escape key
   useEffect(() => {
@@ -650,6 +685,17 @@ export default function InvoiceDetailsDrawer({
                 <span>{t("invoices.print_receipt", "Print Receipt")}</span>
               </button>
 
+              {/* Online Receipt QR Button */}
+              <button
+                type="button"
+                onClick={handleOpenQrModal}
+                title={t("invoices.online_receipt_qr", "Online Receipt QR")}
+                className="h-[42px] min-h-[42px] px-3.5 rounded-xl border border-emerald-200 dark:border-emerald-800 bg-emerald-50 dark:bg-emerald-950/40 hover:bg-emerald-100 dark:hover:bg-emerald-900/50 text-emerald-700 dark:text-emerald-300 flex items-center justify-center gap-1.5 text-xs font-bold whitespace-nowrap transition active:scale-95 cursor-pointer shadow-2xs"
+              >
+                <IconQrcode size={17} stroke={iconStroke} />
+                <span className="hidden sm:inline">QR</span>
+              </button>
+
               {/* Audit Log Button */}
               {canViewAuditLog && (
                 <button
@@ -706,6 +752,74 @@ export default function InvoiceDetailsDrawer({
 
         </div>
       </div>
+
+      {/* Online Receipt QR Modal */}
+      {qrModalOpen && (
+        <div
+          className="fixed inset-0 z-[80] flex items-center justify-center bg-black/50 backdrop-blur-sm p-4"
+          onClick={() => setQrModalOpen(false)}
+        >
+          <div
+            className="w-full max-w-xs bg-white dark:bg-zinc-900 rounded-3xl shadow-2xl border border-slate-200 dark:border-zinc-800 p-6 text-center space-y-4"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-center justify-between">
+              <h4 className="text-sm font-black text-slate-900 dark:text-white flex items-center gap-1.5">
+                <IconQrcode size={18} className="text-emerald-600" />
+                {t("invoices.online_receipt_qr", "Online Receipt QR")}
+              </h4>
+              <button
+                type="button"
+                onClick={() => setQrModalOpen(false)}
+                className="w-8 h-8 rounded-full bg-slate-100 dark:bg-zinc-800 text-slate-500 hover:text-slate-800 dark:hover:text-white flex items-center justify-center cursor-pointer"
+              >
+                <IconX size={16} />
+              </button>
+            </div>
+
+            <p className="text-xs text-slate-500 dark:text-zinc-400">
+              {t("invoices.scan_online_receipt_hint", "Customers can scan this QR code to view or download receipt #{{id}} online.", { id: invoiceId })}
+            </p>
+
+            {qrLoading ? (
+              <div className="py-12 flex flex-col items-center gap-2 text-slate-400">
+                <IconLoader2 size={28} className="animate-spin text-emerald-600" />
+                <span className="text-xs">Generating QR...</span>
+              </div>
+            ) : qrDataUrl ? (
+              <>
+                <div className="p-3 bg-white rounded-2xl border border-slate-200 inline-block shadow-xs">
+                  <img src={qrDataUrl} alt="Online Receipt QR" className="w-52 h-52 mx-auto" />
+                </div>
+                <div className="grid grid-cols-2 gap-2">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      navigator.clipboard?.writeText(qrUrl);
+                      toast.success(t("common.copied", "Link copied!"));
+                    }}
+                    className="min-h-[42px] px-3 rounded-xl border border-slate-200 dark:border-zinc-700 bg-slate-50 dark:bg-zinc-800 hover:bg-slate-100 dark:hover:bg-zinc-700 text-slate-700 dark:text-zinc-200 text-xs font-bold flex items-center justify-center gap-1.5 cursor-pointer active:scale-95 transition"
+                  >
+                    <IconCopy size={15} />
+                    <span>{t("common.copy", "Copy")}</span>
+                  </button>
+                  <a
+                    href={qrUrl}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="min-h-[42px] px-3 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold flex items-center justify-center gap-1.5 cursor-pointer active:scale-95 transition"
+                  >
+                    <IconExternalLink size={15} />
+                    <span>{t("common.open", "Open")}</span>
+                  </a>
+                </div>
+              </>
+            ) : (
+              <p className="text-xs text-rose-500 py-4">Unable to load QR code.</p>
+            )}
+          </div>
+        </div>
+      )}
     </div>
   );
 }
