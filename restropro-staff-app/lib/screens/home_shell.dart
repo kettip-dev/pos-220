@@ -3,6 +3,8 @@ import '../l10n/l10n.dart';
 import '../widgets/app_icon.dart';
 import 'package:provider/provider.dart';
 
+import '../core/staff_api.dart';
+import '../state/alerts.dart';
 import '../state/cart.dart';
 import '../state/pos_data.dart';
 import '../state/session.dart';
@@ -28,8 +30,127 @@ class _HomeShellState extends State<HomeShell> {
   /// The New sale ticket, owned here so the rail can attach a customer.
   final Cart _sale = Cart();
 
+  AlertWatcher? _alerts;
+  int _openRequests = 0;
+  int _pendingQr = 0;
+
+  void _startAlerts() {
+    _alerts = AlertWatcher(
+      api: context.read<StaffApi>(),
+      watchRequests: true,
+      watchQr: _cashier,
+      onCounts: (r, q) {
+        if (!mounted) return;
+        if (r != _openRequests || q != _pendingQr) {
+          setState(() {
+            _openRequests = r;
+            _pendingQr = q;
+          });
+        }
+      },
+      onAlert: _showAlert,
+    )..start();
+  }
+
+  void _showAlert(StaffAlert a) {
+    if (!mounted) return;
+    final req = a.kind == 'request';
+    final messenger = ScaffoldMessenger.of(context);
+    messenger.hideCurrentSnackBar();
+    messenger.showSnackBar(SnackBar(
+      behavior: SnackBarBehavior.floating,
+      duration: const Duration(seconds: 8),
+      backgroundColor: req ? const Color(0xFFDC2626) : const Color(0xFFD97706),
+      content: Row(children: [
+        AppIcon(req ? Icons.notifications : Icons.qr_code_2,
+            color: Colors.white),
+        const SizedBox(width: 12),
+        Expanded(
+          child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(a.title,
+                    style: const TextStyle(
+                        fontWeight: FontWeight.w800,
+                        fontSize: 16,
+                        color: Colors.white)),
+                Text(a.subtitle, style: const TextStyle(color: Colors.white)),
+              ]),
+        ),
+      ]),
+      action: SnackBarAction(
+        label: tr('View'),
+        textColor: Colors.white,
+        onPressed: () => _openAlert(a),
+      ),
+    ));
+  }
+
+  void _openAlert(StaffAlert a) {
+    if (!_cashier) {
+      setState(() => _tab = 2);
+    } else if (a.kind == 'qr') {
+      setState(() => _tab = 2);
+    } else {
+      Navigator.of(context).push(MaterialPageRoute(
+          builder: (_) => Scaffold(
+              appBar: AppBar(title: Text(tr('Guest requests'))),
+              body: const RequestsScreen())));
+    }
+  }
+
+  Future<void> _alertSettings() async {
+    await showDialog<void>(
+      context: context,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setD) => AlertDialog(
+          title: Text(tr('Alerts')),
+          contentPadding: const EdgeInsets.fromLTRB(8, 16, 8, 0),
+          content: Column(mainAxisSize: MainAxisSize.min, children: [
+            SwitchListTile(
+              title: Text(tr('Sound')),
+              subtitle: Text(tr('Chime for new guest requests and QR orders')),
+              value: AlertWatcher.sound,
+              onChanged: (v) async {
+                await AlertWatcher.setPref('sound', v);
+                setD(() {});
+              },
+            ),
+            SwitchListTile(
+              title: Text(tr('Vibration')),
+              value: AlertWatcher.vibrate,
+              onChanged: (v) async {
+                await AlertWatcher.setPref('vibrate', v);
+                setD(() {});
+              },
+            ),
+            SwitchListTile(
+              title: Text(tr('Repeat until handled')),
+              subtitle: Text(tr('Every 30 seconds while a request is new')),
+              value: AlertWatcher.repeat,
+              onChanged: (v) async {
+                await AlertWatcher.setPref('repeat', v);
+                setD(() {});
+              },
+            ),
+          ]),
+          actions: [
+            TextButton.icon(
+                onPressed: () => _alerts?.ring(),
+                icon: const AppIcon(Icons.volume_up),
+                label: Text(tr('Test'))),
+            FilledButton(
+                onPressed: () => Navigator.pop(ctx), child: Text(tr('Done'))),
+          ],
+        ),
+      ),
+    );
+  }
+
   @override
   void dispose() {
+    _alerts?.dispose();
     _sale.dispose();
     super.dispose();
   }
@@ -37,8 +158,10 @@ class _HomeShellState extends State<HomeShell> {
   @override
   void initState() {
     super.initState();
-    WidgetsBinding.instance
-        .addPostFrameCallback((_) => context.read<PosData>().load(force: true));
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      context.read<PosData>().load(force: true);
+      _startAlerts();
+    });
   }
 
   bool get _cashier => widget.mode == StaffMode.cashier;
@@ -93,8 +216,8 @@ class _HomeShellState extends State<HomeShell> {
                 selectedIcon: AppIcon(Icons.table_restaurant),
                 label: tr('Tables')),
             NavigationDestination(
-                icon: AppIcon(Icons.receipt_long_outlined),
-                selectedIcon: AppIcon(Icons.receipt_long),
+                icon: _badge(AppIcon(Icons.receipt_long_outlined), _pendingQr),
+                selectedIcon: _badge(AppIcon(Icons.receipt_long), _pendingQr),
                 label: tr('Orders')),
             NavigationDestination(
                 icon: AppIcon(Icons.person_outline),
@@ -115,8 +238,9 @@ class _HomeShellState extends State<HomeShell> {
                 selectedIcon: AppIcon(Icons.room_service),
                 label: tr('Pickup')),
             NavigationDestination(
-                icon: AppIcon(Icons.notifications_none),
-                selectedIcon: AppIcon(Icons.notifications),
+                icon: _badge(AppIcon(Icons.notifications_none), _openRequests),
+                selectedIcon:
+                    _badge(AppIcon(Icons.notifications), _openRequests),
                 label: tr('Requests')),
           ];
 
@@ -224,6 +348,13 @@ class _HomeShellState extends State<HomeShell> {
     );
   }
 
+  static Widget _badge(Widget icon, int n) => n == 0
+      ? icon
+      : Badge(
+          label: Text('$n'),
+          backgroundColor: const Color(0xFFDC2626),
+          child: icon);
+
   /// Phone/portrait title row for pages without a header of their own.
   Widget _slimTitle(String title, Session session) => Padding(
         padding: const EdgeInsets.fromLTRB(16, 6, 4, 0),
@@ -248,6 +379,8 @@ class _HomeShellState extends State<HomeShell> {
           case 'refresh':
             await context.read<PosData>().load(force: true);
             if (mounted) showMessage(context, tr('Menu and tables refreshed'));
+          case 'alerts':
+            await _alertSettings();
           case 'lang':
             await AppLang.set(AppLang.isKhmer ? 'en' : 'km');
             if (mounted) setState(() {});
@@ -259,22 +392,22 @@ class _HomeShellState extends State<HomeShell> {
       },
       itemBuilder: (_) => [
         PopupMenuItem(
-            enabled: false,
-            child: ListTile(
-                leading: CircleAvatar(
-                  radius: 16,
-                  backgroundColor: const Color(0xFF44A13D),
-                  child: Text(
-                      data.storeName.isEmpty
-                          ? 'P'
-                          : data.storeName.characters.first.toUpperCase(),
-                      style: const TextStyle(
-                          color: Colors.white, fontWeight: FontWeight.w900)),
-                ),
-                title: Text(data.storeName,
+          enabled: false,
+          child: ListTile(
+              leading: CircleAvatar(
+                radius: 16,
+                backgroundColor: const Color(0xFF44A13D),
+                child: Text(
+                    data.storeName.isEmpty
+                        ? 'P'
+                        : data.storeName.characters.first.toUpperCase(),
                     style: const TextStyle(
-                        fontWeight: FontWeight.w700, color: Colors.black87)),
-                subtitle: Text('$who')),
+                        color: Colors.white, fontWeight: FontWeight.w900)),
+              ),
+              title: Text(data.storeName,
+                  style: const TextStyle(
+                      fontWeight: FontWeight.w700, color: Colors.black87)),
+              subtitle: Text('$who')),
         ),
         const PopupMenuDivider(),
         PopupMenuItem(
@@ -283,6 +416,13 @@ class _HomeShellState extends State<HomeShell> {
                 leading: const AppIcon(Icons.translate),
                 title: Text(AppLang.isKhmer ? 'English' : 'ខ្មែរ (Khmer)'),
                 subtitle: Text(tr('Language')))),
+        PopupMenuItem(
+            value: 'alerts',
+            child: ListTile(
+                leading: const AppIcon(Icons.notifications),
+                title: Text(tr('Alerts')),
+                subtitle: Text(
+                    AlertWatcher.sound ? tr('Sound on') : tr('Sound off')))),
         PopupMenuItem(
             value: 'refresh',
             child: ListTile(

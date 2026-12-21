@@ -174,7 +174,6 @@ class QtyStepper extends StatelessWidget {
   }
 }
 
-
 /// The shell's ⋮ menu, handed down to each page on phones/portrait so the
 /// page can put it at the end of its own header instead of a title bar.
 class ShellMenu extends InheritedWidget {

@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'state/alerts.dart';
 import 'l10n/l10n.dart';
 import 'package:provider/provider.dart';
 
@@ -14,6 +15,7 @@ import 'state/session.dart';
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   await AppLang.load();
+  await AlertWatcher.loadPrefs();
   final session = Session()..restore();
   runApp(StaffApp(session: session));
 }

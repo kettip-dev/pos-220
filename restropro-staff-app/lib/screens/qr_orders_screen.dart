@@ -83,16 +83,15 @@ class _QrOrdersScreenState extends State<QrOrdersScreen>
         Flexible(
           child: Text(tr('QR orders'),
               overflow: TextOverflow.ellipsis,
-              style: const TextStyle(
-                  fontSize: 18, fontWeight: FontWeight.w700)),
+              style:
+                  const TextStyle(fontSize: 18, fontWeight: FontWeight.w700)),
         ),
         const SizedBox(width: 8),
         Container(
           padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
           decoration: BoxDecoration(
-              color: count > 0
-                  ? const Color(0xFF44A13D)
-                  : const Color(0xFFF1F5F9),
+              color:
+                  count > 0 ? const Color(0xFF44A13D) : const Color(0xFFF1F5F9),
               borderRadius: BorderRadius.circular(10)),
           child: Text('$count',
               style: TextStyle(
@@ -158,8 +157,7 @@ class _QrOrdersScreenState extends State<QrOrdersScreen>
             ),
             const SizedBox(height: 10),
             Text(tr('Checks for new orders every 10 seconds'),
-                style: const TextStyle(
-                    fontSize: 12, color: Color(0xFF94A3B8))),
+                style: const TextStyle(fontSize: 12, color: Color(0xFF94A3B8))),
           ]),
         ),
       );
