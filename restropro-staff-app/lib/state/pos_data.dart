@@ -71,7 +71,13 @@ class PosData extends ChangeNotifier {
           .toList();
       serviceChargePct = toDouble(d['serviceCharge']);
       final s = Map<String, dynamic>.from(d['storeSettings'] ?? {});
-      currency = (s['currency'] ?? '\$').toString();
+      // Stores may save a code ("USD") instead of a symbol.
+      final cur = (s['currency'] ?? '\$').toString().trim();
+      currency = switch (cur.toUpperCase()) {
+        'USD' || 'US\$' || '' => '\$',
+        'KHR' || 'RIEL' => '៛',
+        _ => cur,
+      };
       usdToKhr = toDouble(s['exchange_rate_usd_to_khr']) > 0
           ? toDouble(s['exchange_rate_usd_to_khr'])
           : 4100;

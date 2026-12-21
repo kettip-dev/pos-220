@@ -90,6 +90,7 @@ class _PaymentScreenState extends State<PaymentScreen> {
       _type =
           data.paymentTypes.where((p) => p.isRoomCharge).firstOrNull ?? _type;
     }
+    _field = _type?.isCash == true ? 'usd' : 'amount';
     if (!_isNew) _loadSummary();
     _customer = widget.cart?.customer;
     _loadLoyalty();
@@ -163,6 +164,7 @@ class _PaymentScreenState extends State<PaymentScreen> {
       .toDouble());
 
   void _resetAmount() {
+    _replace = true;
     _amount.text = _remaining.toStringAsFixed(2);
     _received.clear();
     _receivedKhr.clear();
@@ -407,6 +409,785 @@ class _PaymentScreenState extends State<PaymentScreen> {
     }
   }
 
+  // ---------- On-screen numpad (no phone keyboard) ----------
+
+  /// Which amount the numpad types into: cash USD, cash KHR, or the amount
+  /// for a non-cash method.
+  String _field = 'usd';
+  bool _showItems = false;
+
+  /// The first key after a reset replaces the pre-filled amount.
+  bool _replace = true;
+
+  TextEditingController get _activeCtrl => switch (_field) {
+        'khr' => _receivedKhr,
+        'amount' => _amount,
+        _ => _received,
+      };
+
+  void _key(String k) {
+    final c = _activeCtrl;
+    var t = c.text;
+    final whole = _field == 'khr';
+    if (_replace && k != 'back') t = '';
+    _replace = false;
+    switch (k) {
+      case 'back':
+        if (t.isNotEmpty) t = t.substring(0, t.length - 1);
+      case 'clear':
+        t = '';
+      case '.':
+        if (whole || t.contains('.')) return;
+        t = t.isEmpty ? '0.' : '$t.';
+      default:
+        final dot = t.indexOf('.');
+        if (dot >= 0 && t.length - dot - 1 + k.length > 2) return;
+        if (t == '0') t = '';
+        t = '$t$k';
+        if (t.length > 12) return;
+    }
+    setState(() => c.text = t);
+  }
+
+  void _exact() {
+    final data = context.read<PosData>();
+    setState(() {
+      if (_type?.isCash == true) {
+        _receivedKhr.clear();
+        if (_field == 'khr' && data.currency == '\$') {
+          _receivedKhr.text =
+              ((_remaining * data.usdToKhr / 100).ceil() * 100).toString();
+          _received.clear();
+        } else {
+          _received.text = _remaining.toStringAsFixed(2);
+        }
+      } else {
+        _amount.text = _remaining.toStringAsFixed(2);
+      }
+    });
+  }
+
+  /// Quick notes add to what is already tendered (tap $20 twice = $40).
+  void _addNote(num v) {
+    final c = _activeCtrl;
+    final cur = double.tryParse(c.text) ?? 0;
+    final next = cur + v;
+    setState(() => c.text = _field == 'khr'
+        ? next.toStringAsFixed(0)
+        : (next == next.roundToDouble()
+            ? next.toStringAsFixed(0)
+            : next.toStringAsFixed(2)));
+  }
+
+  // ---------- Pieces ----------
+
+  static const _green = Color(0xFF44A13D);
+  static const _greenDark = Color(0xFF2E7D32);
+  static const _soft = Color(0xFFF1F5F9);
+  static const _slate = Color(0xFF64748B);
+  static const _ink = Color(0xFF0F172A);
+
+  Widget _label(String t) => Padding(
+        padding: const EdgeInsets.only(bottom: 8),
+        child: Text(t.toUpperCase(),
+            style: const TextStyle(
+                fontSize: 12,
+                fontWeight: FontWeight.w700,
+                letterSpacing: 0.6,
+                color: _slate)),
+      );
+
+  IconData _typeIcon(PaymentType t) => t.isCash
+      ? Icons.payments_outlined
+      : t.isGiftCard
+          ? Icons.card_giftcard
+          : t.isRoomCharge
+              ? Icons.hotel
+              : t.title.toLowerCase().contains('qr') ||
+                      t.title.toLowerCase().contains('aba')
+                  ? Icons.qr_code_2
+                  : Icons.credit_card;
+
+  Widget _methodTile(PaymentType t) {
+    final on = _type?.id == t.id;
+    final tile = Material(
+      color: on ? const Color(0xFFDCF2D8) : _soft,
+      borderRadius: BorderRadius.circular(12),
+      child: InkWell(
+        borderRadius: BorderRadius.circular(12),
+        onTap: _paid.isNotEmpty && on
+            ? null
+            : () => setState(() {
+                  _type = t;
+                  _field = t.isCash ? 'usd' : 'amount';
+                  _resetAmount();
+                }),
+        child: Container(
+          height: 56,
+          padding: const EdgeInsets.symmetric(horizontal: 12),
+          child: Row(mainAxisSize: MainAxisSize.min, children: [
+            Container(
+              width: 34,
+              height: 34,
+              alignment: Alignment.center,
+              decoration: BoxDecoration(
+                  color: on ? _green : Colors.white,
+                  borderRadius: BorderRadius.circular(9)),
+              child: AppIcon(_typeIcon(t),
+                  size: 20, color: on ? Colors.white : _slate),
+            ),
+            const SizedBox(width: 10),
+            Flexible(
+              child: Text(t.title,
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                      fontSize: 14,
+                      fontWeight: on ? FontWeight.w800 : FontWeight.w600,
+                      color: on ? _greenDark : _ink)),
+            ),
+          ]),
+        ),
+      ),
+    );
+    return tile;
+  }
+
+  Widget _totalBlock(PosData data) {
+    final m = data.money;
+    final usd = data.currency == '\$';
+    return Container(
+      padding: const EdgeInsets.fromLTRB(16, 14, 16, 14),
+      decoration:
+          BoxDecoration(color: _soft, borderRadius: BorderRadius.circular(14)),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Text(
+            (_paid.isNotEmpty || _redeem > 0)
+                ? tr('Still due')
+                : tr('Payable total due'),
+            style: const TextStyle(
+                fontSize: 12, fontWeight: FontWeight.w700, color: _slate)),
+        const SizedBox(height: 2),
+        Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
+          Expanded(
+            child: FittedBox(
+              alignment: Alignment.centerLeft,
+              fit: BoxFit.scaleDown,
+              child: Text(m.format(_remaining),
+                  style: const TextStyle(
+                      fontSize: 40,
+                      fontWeight: FontWeight.w900,
+                      height: 1.1,
+                      color: _ink)),
+            ),
+          ),
+          if (usd)
+            Padding(
+              padding: const EdgeInsets.only(bottom: 6),
+              child: Text(
+                  '≈ ${m.khr((_remaining * data.usdToKhr / 100).round() * 100)}',
+                  style: const TextStyle(
+                      fontSize: 15,
+                      fontWeight: FontWeight.w700,
+                      color: _slate)),
+            ),
+        ]),
+        if (_redeem > 0 || _paid.isNotEmpty) ...[
+          const SizedBox(height: 6),
+          if (_redeem > 0)
+            _line(
+                '${tr('Points')} · $_redeem', '-${m.format(_loyaltyDiscount)}'),
+          for (final p in _paid)
+            _line('${tr('Paid')} · ${p.title}', '-${m.format(p.amount)}'),
+        ],
+      ]),
+    );
+  }
+
+  Widget _line(String l, String r,
+          {bool bold = false, Color? color, VoidCallback? onTap}) =>
+      InkWell(
+        onTap: onTap,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(vertical: 4),
+          child: Row(children: [
+            Expanded(
+                child: Text(l,
+                    style: TextStyle(
+                        fontSize: bold ? 16 : 14,
+                        fontWeight: bold ? FontWeight.w800 : FontWeight.w500,
+                        color: color ?? (bold ? _ink : _slate)))),
+            Text(r,
+                style: TextStyle(
+                    fontSize: bold ? 16 : 14,
+                    fontWeight: bold ? FontWeight.w800 : FontWeight.w600,
+                    color: color ?? _ink)),
+          ]),
+        ),
+      );
+
+  /// Order summary: items, then subtotal / tax / service / discount / total.
+  Widget _summaryBlock(PosData data, {required bool collapsible}) {
+    final m = data.money;
+    final lines = <(int, String, String, double)>[];
+    double subtotal, tax, service, discount;
+    if (_isNew) {
+      final cart = widget.cart!;
+      final t = cart.totals(data.serviceChargePct);
+      for (final l in cart.lines) {
+        lines.add((l.quantity, l.item.title, l.optionsLabel, l.lineTotal));
+      }
+      subtotal = t.subtotal;
+      tax = t.tax;
+      service = t.serviceCharge;
+      discount = t.discount;
+    } else {
+      final sm = _summary!;
+      for (final o in sm.orders) {
+        for (final l in o.items.where((l) => l.status != 'cancelled')) {
+          lines.add((
+            l.quantity,
+            l.title,
+            [if (l.variant != null) l.variant!, ...l.addons.map((a) => '+ $a')]
+                .join(', '),
+            l.price * l.quantity
+          ));
+        }
+      }
+      subtotal = sm.subtotal;
+      tax = sm.tax;
+      service = sm.serviceCharge;
+      discount = _discount;
+    }
+    final count = lines.fold<int>(0, (a, l) => a + l.$1);
+    final open = !collapsible || _showItems;
+    return Container(
+      padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
+      decoration:
+          BoxDecoration(color: _soft, borderRadius: BorderRadius.circular(14)),
+      child: Column(children: [
+        InkWell(
+          onTap: collapsible
+              ? () => setState(() => _showItems = !_showItems)
+              : null,
+          child: Padding(
+            padding: const EdgeInsets.symmetric(vertical: 10),
+            child: Row(children: [
+              Text(tr('Order summary').toUpperCase(),
+                  style: const TextStyle(
+                      fontSize: 12,
+                      fontWeight: FontWeight.w700,
+                      letterSpacing: 0.6,
+                      color: _slate)),
+              const Spacer(),
+              Text('$count ${tr('items')}',
+                  style: const TextStyle(fontSize: 13, color: _slate)),
+              if (collapsible) ...[
+                const SizedBox(width: 4),
+                AppIcon(open ? Icons.expand_less : Icons.expand_more,
+                    size: 20, color: _slate),
+              ],
+            ]),
+          ),
+        ),
+        if (open)
+          for (final l in lines)
+            Padding(
+              padding: const EdgeInsets.symmetric(vertical: 5),
+              child:
+                  Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                SizedBox(
+                  width: 30,
+                  child: Text('${l.$1}×',
+                      style: const TextStyle(color: _slate, fontSize: 14)),
+                ),
+                Expanded(
+                  child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(l.$2,
+                            style: const TextStyle(
+                                fontSize: 14, fontWeight: FontWeight.w600)),
+                        if (l.$3.isNotEmpty)
+                          Text(l.$3,
+                              style:
+                                  const TextStyle(fontSize: 12, color: _slate)),
+                      ]),
+                ),
+                Text(m.format(l.$4),
+                    style: const TextStyle(
+                        fontSize: 14, fontWeight: FontWeight.w600)),
+              ]),
+            ),
+        const SizedBox(height: 4),
+        _line(tr('Subtotal'), m.format(subtotal)),
+        if (tax > 0) _line(tr('Tax'), m.format(tax)),
+        if (service > 0) _line(tr('Service charge'), m.format(service)),
+        if (!_isNew)
+          _line(tr('Discount'),
+              discount > 0 ? '-${m.format(discount)}' : '+ ${tr('Add')}',
+              color: _greenDark, onTap: _paid.isEmpty ? _editDiscount : null)
+        else if (discount > 0)
+          _line(tr('Discount'), '-${m.format(discount)}', color: _greenDark),
+        _line(tr('Total'), m.format(_total), bold: true),
+      ]),
+    );
+  }
+
+  Widget _customerRow(Money m) {
+    final enabled = _loyalty?.enabled ?? false;
+    return Container(
+      padding: const EdgeInsets.fromLTRB(14, 6, 6, 6),
+      decoration:
+          BoxDecoration(color: _soft, borderRadius: BorderRadius.circular(14)),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Row(children: [
+          AppIcon(_customer == null ? Icons.person_outline : Icons.person,
+              size: 22, color: _green),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Text(
+              _customer == null
+                  ? tr('Walk-in guest')
+                  : '${_customer!.name.isEmpty ? _customer!.phone : _customer!.name} · $_points pts',
+              style: const TextStyle(fontWeight: FontWeight.w700),
+            ),
+          ),
+          if (_paid.isEmpty)
+            TextButton(
+                onPressed: _changeCustomer,
+                child: Text(
+                    _customer == null ? tr('Add customer') : tr('Change'))),
+        ]),
+        if (_customer != null &&
+            enabled &&
+            _maxRedeem > 0 &&
+            _paid.isEmpty &&
+            _points >= (_loyalty?.minRedeem ?? 0))
+          Padding(
+            padding: const EdgeInsets.only(bottom: 6),
+            child: Wrap(spacing: 6, runSpacing: 6, children: [
+              ChoiceChip(
+                  label: Text(tr('No points')),
+                  selected: _redeem == 0,
+                  onSelected: (_) => _setRedeem(0)),
+              ChoiceChip(
+                  label: Text(
+                      '${tr('Use')} $_maxRedeem pts (${m.format(round2(_maxRedeem * _pointValue))})'),
+                  selected: _redeem == _maxRedeem,
+                  onSelected: (_) => _setRedeem(_maxRedeem)),
+            ]),
+          ),
+      ]),
+    );
+  }
+
+  Widget _tenderCard(String key, String title, String value, String sub,
+      {required Widget badge}) {
+    final on = _field == key;
+    return Expanded(
+      child: GestureDetector(
+        onTap: () => setState(() {
+          _field = key;
+          _replace = true;
+        }),
+        child: AnimatedContainer(
+          duration: const Duration(milliseconds: 150),
+          padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
+          decoration: BoxDecoration(
+            color: on ? const Color(0xFFEAF5E8) : _soft,
+            borderRadius: BorderRadius.circular(14),
+            border:
+                Border.all(color: on ? _green : Colors.transparent, width: 2),
+          ),
+          child:
+              Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Row(children: [
+              badge,
+              const SizedBox(width: 8),
+              Text(title,
+                  style: TextStyle(
+                      fontWeight: FontWeight.w800,
+                      fontSize: 13,
+                      color: on ? _greenDark : _slate)),
+            ]),
+            const SizedBox(height: 6),
+            FittedBox(
+              fit: BoxFit.scaleDown,
+              alignment: Alignment.centerLeft,
+              child: Text(value,
+                  style: TextStyle(
+                      fontSize: 28,
+                      fontWeight: FontWeight.w900,
+                      color: on ? _ink : const Color(0xFF94A3B8))),
+            ),
+            Text(sub, style: const TextStyle(fontSize: 12, color: _slate)),
+          ]),
+        ),
+      ),
+    );
+  }
+
+  Widget _badge(String t, Color c) => Container(
+        width: 22,
+        height: 22,
+        alignment: Alignment.center,
+        decoration:
+            BoxDecoration(color: c, borderRadius: BorderRadius.circular(6)),
+        child: Text(t,
+            style: const TextStyle(
+                color: Colors.white,
+                fontSize: 12,
+                fontWeight: FontWeight.w900)),
+      );
+
+  Widget _numpad({double keyHeight = 60}) {
+    Widget key(String label,
+            {String? value, Color? bg, Color? fg, Widget? child}) =>
+        Expanded(
+          child: Padding(
+            padding: const EdgeInsets.all(4),
+            child: Material(
+              color: bg ?? _soft,
+              borderRadius: BorderRadius.circular(12),
+              child: InkWell(
+                borderRadius: BorderRadius.circular(12),
+                onTap: () => value == 'exact' ? _exact() : _key(value ?? label),
+                child: SizedBox(
+                  height: keyHeight,
+                  child: Center(
+                    child: child ??
+                        Text(label,
+                            style: TextStyle(
+                                fontSize: 24,
+                                fontWeight: FontWeight.w600,
+                                color: fg ?? _ink)),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        );
+    final khr = _field == 'khr';
+    return Column(children: [
+      Row(children: [
+        key('1'),
+        key('2'),
+        key('3'),
+        key('',
+            value: 'back',
+            child: const AppIcon(Icons.backspace_outlined, color: _slate)),
+      ]),
+      Row(children: [
+        key('4'),
+        key('5'),
+        key('6'),
+        key(tr('Clear'),
+            value: 'clear',
+            bg: const Color(0xFFFEF2F2),
+            child: Text(tr('Clear'),
+                style: const TextStyle(
+                    fontSize: 16,
+                    fontWeight: FontWeight.w700,
+                    color: Color(0xFFDC2626)))),
+      ]),
+      Row(children: [
+        key('7'),
+        key('8'),
+        key('9'),
+        key('',
+            value: 'exact',
+            bg: const Color(0xFFDCF2D8),
+            child: Text(tr('Exact'),
+                style: const TextStyle(
+                    fontSize: 16,
+                    fontWeight: FontWeight.w800,
+                    color: _greenDark))),
+      ]),
+      Row(children: [
+        khr ? key('000', value: '000') : key('.', value: '.'),
+        key('0'),
+        key('00'),
+        const Expanded(child: SizedBox()),
+      ]),
+    ]);
+  }
+
+  Widget _tender(PosData data, Money m, {double keyHeight = 60}) {
+    final type = _type;
+    if (type == null) return const SizedBox.shrink();
+    final usdStore = data.currency == '\$';
+    final notes = _field == 'khr'
+        ? const [1000, 5000, 10000, 20000, 50000, 100000]
+        : (usdStore
+            ? const [1, 5, 10, 20, 50, 100]
+            : const [1000, 5000, 10000, 20000, 50000, 100000]);
+    String fmt(num v) =>
+        _field == 'khr' || !usdStore ? m.khr(v) : '\$${v.toStringAsFixed(0)}';
+
+    if (type.isCash) {
+      final usd = double.tryParse(_received.text) ?? 0;
+      final riel = double.tryParse(_receivedKhr.text) ?? 0;
+      return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        _label(tr('Cash tendered (tap a card to type)')),
+        Row(children: [
+          _tenderCard(
+              'usd',
+              usdStore ? 'USD' : data.currency,
+              m.format(usd),
+              usdStore
+                  ? '≈ ${m.khr((usd * data.usdToKhr / 100).round() * 100)}'
+                  : '',
+              badge: _badge(usdStore ? '\$' : '៛', const Color(0xFF0EA5E9))),
+          if (usdStore) ...[
+            const SizedBox(width: 10),
+            _tenderCard('khr', 'KHR', m.khr(riel),
+                '≈ ${m.format(riel / data.usdToKhr)}',
+                badge: _badge('៛', const Color(0xFF94A3B8))),
+          ],
+        ]),
+        const SizedBox(height: 10),
+        Row(children: [
+          for (final n in notes)
+            Expanded(
+              child: Padding(
+                padding: const EdgeInsets.all(4),
+                child: Material(
+                  color: Colors.white,
+                  borderRadius: BorderRadius.circular(10),
+                  child: InkWell(
+                    borderRadius: BorderRadius.circular(10),
+                    onTap: () => _addNote(n),
+                    child: Container(
+                      height: 44,
+                      alignment: Alignment.center,
+                      decoration: BoxDecoration(
+                          borderRadius: BorderRadius.circular(10),
+                          color: _soft),
+                      child: FittedBox(
+                        fit: BoxFit.scaleDown,
+                        child: Padding(
+                          padding: const EdgeInsets.symmetric(horizontal: 4),
+                          child: Text(fmt(n),
+                              style: const TextStyle(
+                                  fontWeight: FontWeight.w700, fontSize: 15)),
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+        ]),
+        const SizedBox(height: 6),
+        _numpad(keyHeight: keyHeight),
+      ]);
+    }
+
+    // Card / QR / gift card: amount (for split bills) + reference.
+    final amt = double.tryParse(_amount.text) ?? 0;
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      _label(tr('Amount to charge')),
+      Row(children: [
+        _tenderCard(
+            'amount',
+            type.title,
+            m.format(amt),
+            amt + 0.001 < _remaining
+                ? '${tr('Split')} · ${m.format(_remaining - amt)} ${tr('left after this')}'
+                : tr('Full amount'),
+            badge: AppIcon(_typeIcon(type), size: 20, color: _green)),
+      ]),
+      const SizedBox(height: 10),
+      if (type.isGiftCard) ...[
+        Row(children: [
+          Expanded(
+            child: TextField(
+              controller: _reference,
+              onSubmitted: (_) => _checkGift(),
+              onChanged: (_) => setState(() => _gift = null),
+              decoration: InputDecoration(
+                  prefixIcon: const AppIcon(Icons.qr_code_scanner),
+                  hintText: tr('Gift card number'),
+                  filled: true,
+                  fillColor: _soft,
+                  border: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(12),
+                      borderSide: BorderSide.none)),
+            ),
+          ),
+          const SizedBox(width: 8),
+          SizedBox(
+            height: 52,
+            child: FilledButton.tonal(
+                onPressed: _giftBusy ? null : _checkGift,
+                child: Text(tr('Check'))),
+          ),
+        ]),
+        if (_gift != null)
+          Padding(
+            padding: const EdgeInsets.only(top: 6, left: 4),
+            child: Text(
+                _gift!['status'] == 'ACTIVE'
+                    ? '${tr('Balance')} ${m.format(toDouble(_gift!['balance']))}${_gift!['customer_name'] != null ? ' · ${_gift!['customer_name']}' : ''}'
+                    : 'Card is ${_gift!['status']}',
+                style: TextStyle(
+                    fontWeight: FontWeight.w700,
+                    color: _gift!['status'] == 'ACTIVE'
+                        ? const Color(0xFF059669)
+                        : const Color(0xFFE11D48))),
+          ),
+      ] else
+        TextField(
+          controller: _reference,
+          decoration: InputDecoration(
+              hintText: tr('Reference / approval code (optional)'),
+              filled: true,
+              fillColor: _soft,
+              border: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(12),
+                  borderSide: BorderSide.none)),
+        ),
+      const SizedBox(height: 8),
+      _numpad(keyHeight: keyHeight),
+    ]);
+  }
+
+  Widget _footer(PosData data, Money m, double received, double change) {
+    final usdStore = data.currency == '\$';
+    final cash = _type?.isCash == true;
+    final chargeAmount = cash
+        ? (received > 0 && received < _remaining ? received : _remaining)
+        : (double.tryParse(_amount.text) ?? _remaining);
+    final last = !cash
+        ? chargeAmount + 0.004 >= _remaining
+        : received <= 0 || received + 0.004 >= _remaining;
+    Widget stat(String label, String big, String? small, {Color? color}) =>
+        Expanded(
+          child: Container(
+            height: 72,
+            padding: const EdgeInsets.fromLTRB(12, 8, 12, 8),
+            decoration: BoxDecoration(
+                color: _soft, borderRadius: BorderRadius.circular(12)),
+            child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text(label.toUpperCase(),
+                      style: const TextStyle(
+                          fontSize: 11,
+                          fontWeight: FontWeight.w700,
+                          letterSpacing: 0.5,
+                          color: _slate)),
+                  FittedBox(
+                    fit: BoxFit.scaleDown,
+                    alignment: Alignment.centerLeft,
+                    child: Text(big,
+                        style: TextStyle(
+                            fontSize: 18,
+                            fontWeight: FontWeight.w900,
+                            color: color ?? _ink)),
+                  ),
+                  if (small != null)
+                    Text(small,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(fontSize: 12, color: _slate)),
+                ]),
+          ),
+        );
+    final wide = MediaQuery.sizeOf(context).width >= 900;
+    final button = SizedBox(
+      height: 58,
+      width: double.infinity,
+      child: FilledButton(
+        style: FilledButton.styleFrom(
+            backgroundColor: _green,
+            shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(14))),
+        onPressed: _busy || _type == null ? null : _charge,
+        child: _busy
+            ? const SizedBox(
+                width: 22,
+                height: 22,
+                child: CircularProgressIndicator(
+                    strokeWidth: 2.5, color: Colors.white))
+            : Row(children: [
+                const AppIcon(Icons.receipt_long,
+                    color: Colors.white, size: 22),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: Text(
+                      last
+                          ? tr('Settle & print receipt')
+                          : tr('Take part payment'),
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                          fontSize: 17, fontWeight: FontWeight.w800)),
+                ),
+                Container(
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                  decoration: BoxDecoration(
+                      color: const Color(0x33000000),
+                      borderRadius: BorderRadius.circular(10)),
+                  child: Text(m.format(chargeAmount),
+                      style: const TextStyle(
+                          fontSize: 17, fontWeight: FontWeight.w900)),
+                ),
+              ]),
+      ),
+    );
+    return Container(
+      color: Colors.white,
+      padding: EdgeInsets.fromLTRB(
+          12, 10, 12, 10 + MediaQuery.paddingOf(context).bottom),
+      child: wide
+          ? Row(children: [
+              if (cash) ...[
+                stat(
+                    tr('Cash received'),
+                    m.format(received),
+                    usdStore
+                        ? '≈ ${m.khr((received * data.usdToKhr / 100).round() * 100)}'
+                        : null),
+                const SizedBox(width: 8),
+                stat(
+                    tr('Change due'),
+                    change > 0 ? m.format(change) : '—',
+                    change > 0 && usdStore
+                        ? '${tr('or')} ${m.khr((change * data.usdToKhr / 100).round() * 100)}'
+                        : null,
+                    color: change > 0 ? _greenDark : null),
+                const SizedBox(width: 8),
+              ] else
+                const Spacer(),
+              Expanded(flex: 2, child: button),
+            ])
+          : Column(mainAxisSize: MainAxisSize.min, children: [
+              if (cash)
+                Row(children: [
+                  stat(
+                      tr('Cash received'),
+                      m.format(received),
+                      usdStore
+                          ? '≈ ${m.khr((received * data.usdToKhr / 100).round() * 100)}'
+                          : null),
+                  const SizedBox(width: 8),
+                  stat(
+                      tr('Change due'),
+                      change > 0 ? m.format(change) : '—',
+                      change > 0 && usdStore
+                          ? '${tr('or')} ${m.khr((change * data.usdToKhr / 100).round() * 100)}'
+                          : null,
+                      color: change > 0 ? _greenDark : null),
+                ]),
+              if (cash) const SizedBox(height: 8),
+              button,
+            ]),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final data = context.watch<PosData>();
@@ -417,10 +1198,40 @@ class _PaymentScreenState extends State<PaymentScreen> {
             p.isGiftCard ||
             (p.isRoomCharge && widget.cart?.room?.canPostCharges == true))
         .toList();
+    final subtitle = _isNew
+        ? [
+            widget.cart!.dining.label,
+            if (widget.cart!.table != null) widget.cart!.table!.title
+          ].join(' · ')
+        : (widget.label ?? '');
+
+    final appBar = AppBar(
+      backgroundColor: Colors.white,
+      surfaceTintColor: Colors.white,
+      titleSpacing: 0,
+      title: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Text(tr('Settle payment'),
+            style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 18)),
+        if (subtitle.isNotEmpty)
+          Text(subtitle, style: const TextStyle(fontSize: 13, color: _slate)),
+      ]),
+      actions: [
+        if (data.currency == '\$')
+          Container(
+            margin: const EdgeInsets.only(right: 12),
+            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+            decoration: BoxDecoration(
+                color: _soft, borderRadius: BorderRadius.circular(10)),
+            child: Text('\$1 = ${m.khr(data.usdToKhr)}',
+                style:
+                    const TextStyle(fontWeight: FontWeight.w700, fontSize: 13)),
+          ),
+      ],
+    );
 
     if (!_isNew && _summary == null) {
       return Scaffold(
-        appBar: AppBar(title: Text('Bill · ${widget.label}')),
+        appBar: appBar,
         body: _loadError != null
             ? ErrorView(
                 message: _loadError!,
@@ -434,301 +1245,83 @@ class _PaymentScreenState extends State<PaymentScreen> {
 
     final received = _receivedTotal(data);
     final change = received > _remaining ? received - _remaining : 0.0;
+    final wide = MediaQuery.sizeOf(context).width >= 900;
+
+    final methods = types.isEmpty
+        ? Text(tr(
+            'No payment methods are active. Add one in Settings → Payment types.'))
+        : wide
+            ? GridView.count(
+                crossAxisCount: 2,
+                shrinkWrap: true,
+                physics: const NeverScrollableScrollPhysics(),
+                mainAxisSpacing: 8,
+                crossAxisSpacing: 8,
+                childAspectRatio: 4.2,
+                children: [for (final t in types) _methodTile(t)],
+              )
+            : SizedBox(
+                height: 56,
+                child: ListView.separated(
+                  scrollDirection: Axis.horizontal,
+                  itemCount: types.length,
+                  separatorBuilder: (_, __) => const SizedBox(width: 8),
+                  itemBuilder: (_, i) => _methodTile(types[i]),
+                ),
+              );
+
+    final body = wide
+        ? Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            Expanded(
+              flex: 5,
+              child: ListView(
+                padding: const EdgeInsets.fromLTRB(16, 12, 8, 16),
+                children: [
+                  _totalBlock(data),
+                  const SizedBox(height: 16),
+                  _label(tr('Select payment method')),
+                  methods,
+                  const SizedBox(height: 16),
+                  _customerRow(m),
+                  const SizedBox(height: 12),
+                  _summaryBlock(data, collapsible: false),
+                ],
+              ),
+            ),
+            Expanded(
+              flex: 6,
+              child: ListView(
+                padding: const EdgeInsets.fromLTRB(8, 12, 16, 16),
+                children: [_tender(data, m, keyHeight: 72)],
+              ),
+            ),
+          ])
+        : ListView(
+            padding: const EdgeInsets.fromLTRB(12, 8, 12, 16),
+            children: [
+              _totalBlock(data),
+              const SizedBox(height: 8),
+              _summaryBlock(data, collapsible: true),
+              const SizedBox(height: 14),
+              _label(tr('Select payment method')),
+              methods,
+              const SizedBox(height: 14),
+              _tender(data, m),
+              const SizedBox(height: 14),
+              _customerRow(m),
+            ],
+          );
 
     return Scaffold(
-      appBar:
-          AppBar(title: Text(_isNew ? 'Payment' : 'Bill · ${widget.label}')),
-      body: ListView(
-          padding: EdgeInsets.fromLTRB(
-              16, 16, 16, 16 + MediaQuery.paddingOf(context).bottom),
-          children: [
-            Card(
-              child: Padding(
-                padding: const EdgeInsets.all(16),
-                child: Column(children: [
-                  if (!_isNew) ...[
-                    for (final o in _summary!.orders)
-                      for (final l
-                          in o.items.where((l) => l.status != 'cancelled'))
-                        _row(
-                            '${l.quantity} × ${l.title}${l.variant != null ? ' (${l.variant})' : ''}',
-                            m.format(l.price * l.quantity)),
-                    const Divider(),
-                    _row('Subtotal', m.format(_summary!.subtotal)),
-                    if (_summary!.tax > 0) _row('Tax', m.format(_summary!.tax)),
-                    if (_summary!.serviceCharge > 0)
-                      _row('Service charge', m.format(_summary!.serviceCharge)),
-                    InkWell(
-                      onTap: _paid.isEmpty ? _editDiscount : null,
-                      child: _row(tr('Discount'),
-                          _discount > 0 ? '-${m.format(_discount)}' : tr('Add'),
-                          accent: true),
-                    ),
-                    const Divider(),
-                  ],
-                  _row(tr('Total'), m.format(_total), big: true),
-                  if (data.currency == '\$')
-                    _row('Total in riel',
-                        m.khr((_total * data.usdToKhr / 100).round() * 100)),
-                  if (_redeem > 0)
-                    _row('Points · $_redeem', '-${m.format(_loyaltyDiscount)}'),
-                  for (final p in _paid)
-                    _row('Paid · ${p.title}', '-${m.format(p.amount)}'),
-                  if (_paid.isNotEmpty || _redeem > 0)
-                    _row('Still due', m.format(_remaining), big: true),
-                ]),
-              ),
-            ),
-            const SizedBox(height: 12),
-            _loyaltyCard(m),
-            const SizedBox(height: 16),
-            Text(tr('Payment method'),
-                style: TextStyle(fontWeight: FontWeight.w700)),
-            const SizedBox(height: 8),
-            Wrap(spacing: 8, runSpacing: 8, children: [
-              for (final t in types)
-                ChoiceChip(
-                  label: Padding(
-                      padding: const EdgeInsets.symmetric(vertical: 6),
-                      child: Text(t.title)),
-                  avatar: AppIcon(
-                      t.isCash
-                          ? Icons.payments_outlined
-                          : t.isGiftCard
-                              ? Icons.card_giftcard
-                              : Icons.credit_card,
-                      size: 18),
-                  selected: _type?.id == t.id,
-                  onSelected: (_) => setState(() {
-                    _type = t;
-                    _resetAmount();
-                  }),
-                ),
-            ]),
-            if (types.isEmpty)
-              Text(tr(
-                  'No payment methods are active. Add one in Settings → Payment types.')),
-            const SizedBox(height: 16),
-            if (_type?.isCash == true) ...[
-              TextField(
-                controller: _received,
-                onChanged: (_) => setState(() {}),
-                keyboardType:
-                    const TextInputType.numberWithOptions(decimal: true),
-                decoration: InputDecoration(
-                  labelText: 'Cash received (${data.currency})',
-                  helperText: tr('Leave empty for exact cash'),
-                  border: const OutlineInputBorder(),
-                ),
-              ),
-              const SizedBox(height: 8),
-              Wrap(spacing: 8, runSpacing: 8, children: [
-                for (final v in _quickAmounts(_remaining))
-                  ActionChip(
-                    label: Text(m.format(v)),
-                    onPressed: () =>
-                        setState(() => _received.text = v.toStringAsFixed(2)),
-                  ),
-              ]),
-              if (data.currency == '\$') ...[
-                const SizedBox(height: 12),
-                TextField(
-                  controller: _receivedKhr,
-                  onChanged: (_) => setState(() {}),
-                  keyboardType: TextInputType.number,
-                  decoration: InputDecoration(
-                    labelText:
-                        'Riel received (rate ${data.usdToKhr.toStringAsFixed(0)})',
-                    border: const OutlineInputBorder(),
-                  ),
-                ),
-              ],
-              if (change > 0) ...[
-                const SizedBox(height: 12),
-                Container(
-                  padding: const EdgeInsets.all(14),
-                  decoration: BoxDecoration(
-                      color: Colors.green.shade50,
-                      borderRadius: BorderRadius.circular(12)),
-                  child: Row(children: [
-                    const AppIcon(Icons.change_circle_outlined,
-                        color: Colors.green),
-                    const SizedBox(width: 8),
-                    Text('Change: ${m.format(change)}',
-                        style: const TextStyle(
-                            fontWeight: FontWeight.w800, fontSize: 18)),
-                    if (data.currency == '\$') ...[
-                      const Spacer(),
-                      Text(m.khr((change * data.usdToKhr / 100).round() * 100)),
-                    ],
-                  ]),
-                ),
-              ],
-            ] else if (_type != null) ...[
-              TextField(
-                controller: _amount,
-                onChanged: (_) => setState(() {}),
-                keyboardType:
-                    const TextInputType.numberWithOptions(decimal: true),
-                decoration: InputDecoration(
-                    labelText: 'Amount (${data.currency})',
-                    border: const OutlineInputBorder(),
-                    helperText:
-                        tr('Lower it to split the bill across methods')),
-              ),
-              const SizedBox(height: 12),
-              if (_type!.isGiftCard) ...[
-                Row(children: [
-                  Expanded(
-                    child: TextField(
-                      controller: _reference,
-                      onSubmitted: (_) => _checkGift(),
-                      onChanged: (_) => setState(() => _gift = null),
-                      decoration: InputDecoration(
-                          prefixIcon: AppIcon(Icons.qr_code_scanner),
-                          labelText: tr('Gift card number'),
-                          border: OutlineInputBorder()),
-                    ),
-                  ),
-                  const SizedBox(width: 8),
-                  SizedBox(
-                    height: 56,
-                    child: FilledButton.tonal(
-                        onPressed: _giftBusy ? null : _checkGift,
-                        child: Text(tr('Check'))),
-                  ),
-                ]),
-                if (_gift != null)
-                  Padding(
-                    padding: const EdgeInsets.only(top: 6),
-                    child: Text(
-                        _gift!['status'] == 'ACTIVE'
-                            ? 'Balance ${m.format(toDouble(_gift!['balance']))}${_gift!['customer_name'] != null ? ' · ${_gift!['customer_name']}' : ''}'
-                            : 'Card is ${_gift!['status']}',
-                        style: TextStyle(
-                            fontWeight: FontWeight.w700,
-                            color: _gift!['status'] == 'ACTIVE'
-                                ? const Color(0xFF059669)
-                                : const Color(0xFFE11D48))),
-                  ),
-              ] else
-                TextField(
-                  controller: _reference,
-                  decoration: InputDecoration(
-                      labelText: tr('Reference / approval code (optional)'),
-                      border: OutlineInputBorder()),
-                ),
-            ],
-            const SizedBox(height: 24),
-            FilledButton(
-              style: FilledButton.styleFrom(
-                  minimumSize: const Size.fromHeight(58)),
-              onPressed: _busy || _type == null ? null : _charge,
-              child: _busy
-                  ? const SizedBox(
-                      width: 22,
-                      height: 22,
-                      child: CircularProgressIndicator(
-                          strokeWidth: 2.5, color: Colors.white))
-                  : Text(
-                      'Charge ${m.format(_type?.isCash == true ? (received > 0 && received < _remaining ? received : _remaining) : (double.tryParse(_amount.text) ?? _remaining))}'),
-            ),
-          ]),
+      backgroundColor: Colors.white,
+      appBar: appBar,
+      body: body,
+      bottomNavigationBar: _footer(data, m, received, change),
     );
-  }
-
-  Widget _loyaltyCard(Money m) {
-    final enabled = _loyalty?.enabled ?? false;
-    return Card(
-      child: Padding(
-        padding: const EdgeInsets.fromLTRB(16, 8, 8, 8),
-        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Row(children: [
-            AppIcon(_customer == null ? Icons.person_outline : Icons.person,
-                color: Theme.of(context).colorScheme.primary),
-            const SizedBox(width: 8),
-            Expanded(
-              child: Text(
-                _customer == null
-                    ? 'Walk-in guest'
-                    : '${_customer!.name.isEmpty ? _customer!.phone : _customer!.name} · $_points pts',
-                style: const TextStyle(fontWeight: FontWeight.w700),
-              ),
-            ),
-            if (_paid.isEmpty)
-              TextButton(
-                  onPressed: _changeCustomer,
-                  child: Text(_customer == null ? 'Add customer' : 'Change')),
-          ]),
-          if (_customer != null && enabled) ...[
-            if (_points < (_loyalty?.minRedeem ?? 0))
-              Padding(
-                padding: const EdgeInsets.only(top: 4, right: 8),
-                child: Text(
-                    'Needs ${_loyalty!.minRedeem} points to redeem. This bill earns about ${(_remainingBase() * (_loyalty?.pointsPerDollar ?? 1)).floor()} points.',
-                    style:
-                        TextStyle(color: Colors.grey.shade600, fontSize: 12)),
-              )
-            else if (_maxRedeem > 0 && _paid.isEmpty) ...[
-              const SizedBox(height: 6),
-              Text('Redeem points (1 pt = ${m.format(_pointValue)})',
-                  style: TextStyle(color: Colors.grey.shade700, fontSize: 12)),
-              Wrap(spacing: 6, children: [
-                ChoiceChip(
-                    label: Text(tr('None')),
-                    selected: _redeem == 0,
-                    onSelected: (_) => _setRedeem(0)),
-                if (_maxRedeem >= (_loyalty?.minRedeem ?? 0) &&
-                    (_loyalty?.minRedeem ?? 0) > 0 &&
-                    (_loyalty?.minRedeem ?? 0) < _maxRedeem)
-                  ChoiceChip(
-                      label: Text('${_loyalty!.minRedeem} pts'),
-                      selected: _redeem == _loyalty!.minRedeem,
-                      onSelected: (_) => _setRedeem(_loyalty!.minRedeem)),
-                ChoiceChip(
-                    label: Text(
-                        'Use max · $_maxRedeem pts (${m.format(round2(_maxRedeem * _pointValue))})'),
-                    selected: _redeem == _maxRedeem,
-                    onSelected: (_) => _setRedeem(_maxRedeem)),
-              ]),
-            ],
-          ],
-        ]),
-      ),
-    );
-  }
-
-  double _remainingBase() {
-    final d = context.read<PosData>();
-    return d.currency == '\$' ? _remaining : _remaining / d.usdToKhr;
   }
 
   void _setRedeem(int pts) {
     setState(() => _redeem = pts);
     _resetAmount();
-  }
-
-  List<double> _quickAmounts(double due) {
-    if (due <= 0) return [];
-    final set = <double>{due};
-    for (final step in [1, 5, 10, 20, 50, 100]) {
-      final v = (due / step).ceil() * step.toDouble();
-      if (v > due) set.add(v);
-      if (set.length >= 5) break;
-    }
-    return set.toList()..sort();
-  }
-
-  Widget _row(String l, String r, {bool big = false, bool accent = false}) {
-    final st = TextStyle(
-      fontSize: big ? 20 : 14,
-      fontWeight: big ? FontWeight.w800 : FontWeight.w500,
-      color: accent ? Theme.of(context).colorScheme.primary : null,
-    );
-    return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 3),
-      child: Row(
-          children: [Expanded(child: Text(l, style: st)), Text(r, style: st)]),
-    );
   }
 }
