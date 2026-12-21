@@ -312,6 +312,9 @@ class StaffApi {
   // ── Tables (same data as the web Tables page) ──
   /// Live tables. Uses /settings/store-tables/live-status (POS scope) and adds
   /// waiter counts from /waiter/floor; falls back to /waiter/floor alone.
+  /// Per-zone floor settings (cashier counter) from the last live-status.
+  Map<String, FloorLayout> floorLayouts = {};
+
   Future<List<LiveTable>> liveTables() async {
     List<dynamic>? floorRows;
     try {
@@ -320,6 +323,14 @@ class StaffApi {
     try {
       final r = await api.get('/settings/store-tables/live-status');
       final rows = r is Map ? (r['tables'] as List? ?? []) : (r as List? ?? []);
+      if (r is Map && r['layouts'] is List) {
+        floorLayouts = {
+          for (final l in r['layouts'] as List)
+            if (l is Map)
+              (l['floor'] ?? '').toString():
+                  FloorLayout.fromJson(Map<String, dynamic>.from(l))
+        };
+      }
       final tables = rows
           .map((e) => LiveTable.fromJson(Map<String, dynamic>.from(e)))
           .toList();

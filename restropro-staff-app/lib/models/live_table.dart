@@ -110,7 +110,7 @@ class LiveTable {
     if (activeOrderId == null) return TableStatus.available;
     if (paymentStatus == 'paid') return TableStatus.paid;
     if (splitStatus == 'split_in_progress') return TableStatus.split;
-    if (ordersCount > 1) return TableStatus.multiple;
+    // Like the web map: several orders on one table still show as ordered.
     if (itemsCount > 0 ||
         orderStatus == 'created' ||
         orderStatus == 'preparing') {
@@ -212,7 +212,29 @@ class LiveTable {
 }
 
 class FloorLayout {
-  FloorLayout({required this.floor, this.mergedPairs = const []});
+  FloorLayout(
+      {required this.floor,
+      this.mergedPairs = const [],
+      this.showCashier = false,
+      this.cashierX = 60,
+      this.cashierY = 260,
+      this.cashierW = 80,
+      this.cashierH = 180,
+      this.cashierRotation = 0});
   final String floor;
   final List<List<int>> mergedPairs;
+
+  /// The CASHIER counter drawn on the web floor plan.
+  final bool showCashier;
+  final double cashierX, cashierY, cashierW, cashierH, cashierRotation;
+
+  factory FloorLayout.fromJson(Map<String, dynamic> j) => FloorLayout(
+        floor: (j['floor'] ?? '').toString(),
+        showCashier: j['show_cashier'] != 0 && j['show_cashier'] != false,
+        cashierX: toDouble(j['cashier_x'] ?? 60),
+        cashierY: toDouble(j['cashier_y'] ?? 260),
+        cashierW: toDouble(j['cashier_w'] ?? 80),
+        cashierH: toDouble(j['cashier_h'] ?? 180),
+        cashierRotation: toDouble(j['cashier_rotation'] ?? 0),
+      );
 }

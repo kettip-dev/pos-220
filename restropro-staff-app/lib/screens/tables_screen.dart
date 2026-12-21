@@ -19,9 +19,9 @@ enum TableFilter { all, available, occupied, ready, requests, paid }
 extension on TableFilter {
   String get label => switch (this) {
         TableFilter.all => tr('All'),
-        TableFilter.available => 'Free',
+        TableFilter.available => tr('Available'),
         TableFilter.occupied => tr('Ordered'),
-        TableFilter.ready => 'Food ready',
+        TableFilter.ready => tr('Food ready'),
         TableFilter.requests => tr('Requests'),
         TableFilter.paid => tr('Paid'),
       };
@@ -115,9 +115,8 @@ class _TablesScreenState extends State<TablesScreen>
     }
     final hasAssignments = all.any((t) => t.assignedWaiter != null);
     final busy = inZone.where((t) => t.isOccupied).length;
-    final safeBottom = MediaQuery.paddingOf(context).bottom;
 
-    final wide = MediaQuery.sizeOf(context).width >= 700;
+    final wide = MediaQuery.sizeOf(context).width >= 900;
     final primary = Theme.of(context).colorScheme.primary;
 
     final zoneBar = Container(
@@ -221,7 +220,7 @@ class _TablesScreenState extends State<TablesScreen>
       child: Row(children: [
         for (final f in TableFilter.values)
           _StatusPill(
-            label: f == TableFilter.all ? 'All status' : f.label,
+            label: f.label,
             count: inZone.where(f.test).length,
             dot: dotFor(f),
             selected: _filter == f,
@@ -237,48 +236,92 @@ class _TablesScreenState extends State<TablesScreen>
       ]),
     );
 
-    return Column(children: [
-      Container(
-        color: Colors.white,
-        padding: const EdgeInsets.fromLTRB(12, 10, 12, 10),
-        child: Column(children: [
-          if (wide)
-            Row(children: [
-              if (zones.length > 1) Flexible(child: zoneBar),
-              const SizedBox(width: 10),
-              SizedBox(width: 260, child: search),
-              const SizedBox(width: 8),
-              viewToggle,
-            ])
-          else ...[
-            Row(children: [
-              Expanded(child: search),
-              const SizedBox(width: 8),
-              viewToggle,
-            ]),
-            if (zones.length > 1) ...[
-              const SizedBox(height: 8),
-              Align(alignment: Alignment.centerLeft, child: zoneBar),
-            ],
-          ],
-          const SizedBox(height: 8),
-          Row(children: [
-            Expanded(child: statusBar),
-            if (wide)
-              Padding(
-                padding: const EdgeInsets.only(left: 8),
-                child: Text(
-                    '$busy/${inZone.length} occupied'
-                    '${inZone.isEmpty ? '' : ' (${(busy * 100 / inZone.length).round()}%)'}',
-                    style: TextStyle(
-                        color: Colors.grey.shade600,
-                        fontSize: 12,
-                        fontWeight: FontWeight.w600)),
-              ),
+    final guests = inZone
+        .where((t) => t.isOccupied)
+        .fold<int>(0, (n, t) => n + (t.seats ?? 2));
+    Widget chip(IconData icon, String text, Color fg, Color bg) => Container(
+          height: 36,
+          padding: const EdgeInsets.symmetric(horizontal: 10),
+          decoration:
+              BoxDecoration(color: bg, borderRadius: BorderRadius.circular(10)),
+          child: Row(mainAxisSize: MainAxisSize.min, children: [
+            AppIcon(icon, size: 18, color: fg),
+            const SizedBox(width: 6),
+            Text(text,
+                style: TextStyle(
+                    fontSize: 13, fontWeight: FontWeight.w800, color: fg)),
           ]),
-        ]),
-      ),
-      const Divider(height: 1, color: Color(0xFFE2E8F0)),
+        );
+    final live = Row(mainAxisSize: MainAxisSize.min, children: [
+      Container(
+          width: 8,
+          height: 8,
+          decoration: const BoxDecoration(
+              color: Color(0xFF10B981), shape: BoxShape.circle)),
+      const SizedBox(width: 6),
+      Text(tr('Live'),
+          style: const TextStyle(
+              fontSize: 13,
+              fontWeight: FontWeight.w700,
+              color: Color(0xFF059669))),
+    ]);
+    final dineChip = chip(Icons.chair, '$busy ${tr('Dine-in')}',
+        const Color(0xFF0369A1), const Color(0xFFE0F2FE));
+
+    // Web layout: views, zones and live counts on top; status filters,
+    // guests and refresh on a bar at the bottom.
+    final top = Container(
+      color: Colors.white,
+      padding: const EdgeInsets.fromLTRB(12, 10, 12, 8),
+      child: wide
+          ? Row(children: [
+              viewToggle,
+              const SizedBox(width: 10),
+              if (zones.length > 1) Flexible(child: zoneBar),
+              const Spacer(),
+              dineChip,
+              const SizedBox(width: 12),
+              live,
+              const SizedBox(width: 12),
+              SizedBox(width: 240, child: search),
+            ])
+          : Column(children: [
+              Row(children: [
+                Expanded(child: search),
+                const SizedBox(width: 8),
+                viewToggle,
+              ]),
+              const SizedBox(height: 8),
+              Row(children: [
+                if (zones.length > 1) Flexible(child: zoneBar),
+                const SizedBox(width: 8),
+                dineChip,
+                const SizedBox(width: 8),
+                live,
+              ]),
+            ]),
+    );
+    final bottom = Container(
+      color: Colors.white,
+      padding: const EdgeInsets.fromLTRB(12, 8, 8, 8),
+      child: Row(children: [
+        Expanded(child: statusBar),
+        const SizedBox(width: 6),
+        Tooltip(
+          message: tr('Guests'),
+          child: chip(Icons.people_alt_outlined, '$guests',
+              const Color(0xFF334155), const Color(0xFFF1F5F9)),
+        ),
+        IconButton(
+            tooltip: tr('Refresh'),
+            onPressed: refresh,
+            icon: const AppIcon(Icons.refresh,
+                size: 22, color: Color(0xFF64748B))),
+      ]),
+    );
+
+    return Column(children: [
+      top,
       Expanded(
         child: RefreshIndicator(
           onRefresh: refresh,
@@ -288,13 +331,16 @@ class _TablesScreenState extends State<TablesScreen>
                   text: tr('No tables match these filters'))
               : _floorPlan
                   ? Padding(
-                      padding: EdgeInsets.only(top: 8, bottom: safeBottom),
+                      padding: EdgeInsets.zero,
                       // A floor plan is drawn per zone (each zone has its own layout).
                       child: FloorPlanView(
                         key: ValueKey(_zone ?? zones.first),
                         tables: shown
                             .where((t) => t.floor == (_zone ?? zones.first))
                             .toList(),
+                        layout: context
+                            .read<StaffApi>()
+                            .floorLayouts[_zone ?? zones.first],
                         onTap: _open,
                       ),
                     )
@@ -304,9 +350,10 @@ class _TablesScreenState extends State<TablesScreen>
                       onPrimary: _primary,
                       onMore: _open,
                       cashier: widget.cashier,
-                      bottomPadding: 24 + safeBottom),
+                      bottomPadding: 24),
         ),
       ),
+      bottom,
     ]);
   }
 }

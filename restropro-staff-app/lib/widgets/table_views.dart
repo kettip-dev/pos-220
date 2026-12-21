@@ -389,10 +389,14 @@ class TableGrid extends StatelessWidget {
 /// The saved floor plan (pos_x / pos_y / shape from the web layout editor),
 /// drawn like the web: table tops with chairs, a timer pill above and the
 /// amount below. Scaled to fit, pinch to zoom.
-class FloorPlanView extends StatelessWidget {
-  const FloorPlanView({super.key, required this.tables, required this.onTap});
+class FloorPlanView extends StatefulWidget {
+  const FloorPlanView(
+      {super.key, required this.tables, required this.onTap, this.layout});
   final List<LiveTable> tables;
   final ValueChanged<LiveTable> onTap;
+
+  /// Zone settings from the web editor (the CASHIER counter).
+  final FloorLayout? layout;
 
   static Size sizeOf(LiveTable t) {
     final big = (t.seats ?? 2) >= 8;
@@ -404,19 +408,64 @@ class FloorPlanView extends StatelessWidget {
   }
 
   @override
+  State<FloorPlanView> createState() => _FloorPlanViewState();
+}
+
+class _FloorPlanViewState extends State<FloorPlanView> {
+  final _zoom = TransformationController();
+  Size _viewport = Size.zero;
+
+  @override
+  void initState() {
+    super.initState();
+    _zoom.addListener(() => setState(() {}));
+  }
+
+  @override
+  void dispose() {
+    _zoom.dispose();
+    super.dispose();
+  }
+
+  double get _scale => _zoom.value.getMaxScaleOnAxis();
+
+  /// Zoom around the middle of the view, like the web − / + buttons.
+  void _zoomBy(double f) {
+    final next = (_scale * f).clamp(0.6, 3.0);
+    final k = next / _scale;
+    final c = Offset(_viewport.width / 2, _viewport.height / 2);
+    _zoom.value = Matrix4.identity()
+      ..translateByDouble(c.dx, c.dy, 0, 1)
+      ..scaleByDouble(k, k, 1, 1)
+      ..translateByDouble(-c.dx, -c.dy, 0, 1)
+      ..multiply(_zoom.value);
+  }
+
+  @override
   Widget build(BuildContext context) {
     const pad = 40.0; // room for chairs, timer and amount pills
+    final tables = widget.tables;
+    final lay = widget.layout;
+    final cashier = lay != null && lay.showCashier
+        ? Rect.fromLTWH(lay.cashierX, lay.cashierY, lay.cashierW, lay.cashierH)
+        : null;
     final placed =
         tables.where((t) => t.posX != null && t.posY != null).toList();
     final unplaced =
         tables.where((t) => t.posX == null || t.posY == null).toList();
     double minX = double.infinity, minY = double.infinity, maxX = 0, maxY = 0;
     for (final t in placed) {
-      final s = sizeOf(t);
+      final s = FloorPlanView.sizeOf(t);
       minX = math.min(minX, t.posX!);
       minY = math.min(minY, t.posY!);
       maxX = math.max(maxX, t.posX! + s.width);
       maxY = math.max(maxY, t.posY! + s.height);
+    }
+    if (cashier != null && placed.isNotEmpty) {
+      minX = math.min(minX, cashier.left);
+      minY = math.min(minY, cashier.top);
+      maxX = math.max(maxX, cashier.right);
+      maxY = math.max(maxY, cashier.bottom);
     }
     if (placed.isEmpty) minX = minY = 0;
     final positions = <int, Offset>{
@@ -427,7 +476,7 @@ class FloorPlanView extends StatelessWidget {
     // Lay unplaced tables out in rows under the plan so nothing is hidden.
     double x = 0, y = placed.isEmpty ? 0 : maxY + 80;
     for (final t in unplaced) {
-      final s = sizeOf(t);
+      final s = FloorPlanView.sizeOf(t);
       if (x > 0 && x + s.width > math.max(maxX, 600)) {
         x = 0;
         y += 150;
@@ -440,37 +489,133 @@ class FloorPlanView extends StatelessWidget {
     final canvas = Size(maxX + pad * 2, maxY + pad * 2);
 
     return LayoutBuilder(builder: (context, box) {
+      _viewport = box.biggest;
       final scale = math.min(1.8,
           math.min(box.maxWidth / canvas.width, box.maxHeight / canvas.height));
       final w = canvas.width * scale, h = canvas.height * scale;
-      return InteractiveViewer(
-        minScale: 0.6,
-        maxScale: 3,
-        child: Container(
-          color: const Color(0xFFFAFBFC),
-          alignment: Alignment.center,
-          child: SizedBox(
-            width: w,
-            height: h,
-            child: FittedBox(
-              fit: BoxFit.contain,
+      return Stack(children: [
+        Positioned.fill(
+          child: InteractiveViewer(
+            transformationController: _zoom,
+            minScale: 0.6,
+            maxScale: 3,
+            child: Container(
+              color: const Color(0xFFFAFBFC),
+              alignment: Alignment.center,
               child: SizedBox(
-                width: canvas.width,
-                height: canvas.height,
-                child: Stack(clipBehavior: Clip.none, children: [
-                  for (final t in tables)
-                    Positioned(
-                      left: positions[t.id]!.dx + pad,
-                      top: positions[t.id]!.dy + pad,
-                      child: FloorTableNode(table: t, onTap: () => onTap(t)),
-                    ),
-                ]),
+                width: w,
+                height: h,
+                child: FittedBox(
+                  fit: BoxFit.contain,
+                  child: SizedBox(
+                    width: canvas.width,
+                    height: canvas.height,
+                    child: Stack(clipBehavior: Clip.none, children: [
+                      if (cashier != null && placed.isNotEmpty)
+                        Positioned(
+                          left: cashier.left - minX + pad,
+                          top: cashier.top - minY + pad,
+                          child: _CashierCounter(
+                              size: cashier.size,
+                              rotation: lay!.cashierRotation),
+                        ),
+                      for (final t in tables)
+                        Positioned(
+                          left: positions[t.id]!.dx + pad,
+                          top: positions[t.id]!.dy + pad,
+                          child: FloorTableNode(
+                              table: t, onTap: () => widget.onTap(t)),
+                        ),
+                    ]),
+                  ),
+                ),
               ),
             ),
           ),
         ),
-      );
+        // Zoom controls, bottom-left like the web.
+        Positioned(
+          left: 12,
+          bottom: 12,
+          child: Container(
+            height: 44,
+            padding: const EdgeInsets.symmetric(horizontal: 4),
+            decoration: BoxDecoration(
+              color: Colors.white,
+              borderRadius: BorderRadius.circular(12),
+              boxShadow: const [
+                BoxShadow(
+                    color: Color(0x1A0F172A),
+                    blurRadius: 12,
+                    offset: Offset(0, 3))
+              ],
+            ),
+            child: Row(mainAxisSize: MainAxisSize.min, children: [
+              IconButton(
+                  tooltip: 'Fit',
+                  onPressed: () => _zoom.value = Matrix4.identity(),
+                  icon: const AppIcon(Icons.fit_screen,
+                      size: 20, color: Color(0xFF64748B))),
+              IconButton(
+                  tooltip: 'Zoom out',
+                  onPressed: () => _zoomBy(1 / 1.25),
+                  icon: const AppIcon(Icons.remove_circle_outline,
+                      size: 22, color: Color(0xFF64748B))),
+              IconButton(
+                  tooltip: 'Zoom in',
+                  onPressed: () => _zoomBy(1.25),
+                  icon: const AppIcon(Icons.add_circle_outline,
+                      size: 22, color: Color(0xFF64748B))),
+              SizedBox(
+                width: 52,
+                child: Text('${(_scale * 100).round()}%',
+                    textAlign: TextAlign.center,
+                    style: const TextStyle(
+                        fontWeight: FontWeight.w800, color: Color(0xFF0F172A))),
+              ),
+            ]),
+          ),
+        ),
+      ]);
     });
+  }
+}
+
+/// The CASHIER counter block from the web floor plan.
+class _CashierCounter extends StatelessWidget {
+  const _CashierCounter({required this.size, required this.rotation});
+  final Size size;
+  final double rotation;
+
+  @override
+  Widget build(BuildContext context) {
+    final sideways = (rotation % 180) == 90;
+    final box = sideways ? Size(size.height, size.width) : size;
+    return SizedBox(
+      width: box.width,
+      height: box.height,
+      child: Container(
+        decoration: BoxDecoration(
+          color: const Color(0xFFF1F5F9),
+          borderRadius: BorderRadius.circular(14),
+        ),
+        alignment: Alignment.center,
+        child: RotatedBox(
+          quarterTurns: sideways ? 0 : 3,
+          child: Row(mainAxisSize: MainAxisSize.min, children: [
+            const AppIcon(Icons.point_of_sale,
+                size: 18, color: Color(0xFF64748B)),
+            const SizedBox(width: 6),
+            Text(tr('Cashier').toUpperCase(),
+                style: const TextStyle(
+                    fontSize: 12,
+                    letterSpacing: 1.5,
+                    fontWeight: FontWeight.w900,
+                    color: Color(0xFF475569))),
+          ]),
+        ),
+      ),
+    );
   }
 }
 
@@ -594,14 +739,14 @@ class FloorTableNode extends StatelessWidget {
           // QR badge.
           if (table.pendingQr > 0)
             Positioned(
-              top: -10,
+              bottom: -8,
               right: -10,
               child: _corner('QR ${table.pendingQr}', Colors.amber.shade700),
             ),
           if (table.openRequests > 0)
             Positioned(
               top: -10,
-              left: -10,
+              right: -12,
               child: _corner('🔔${table.openRequests}', Colors.red),
             ),
           // Amount pill below.
@@ -621,7 +766,10 @@ class FloorTableNode extends StatelessWidget {
                   ),
                   child: Text(
                       [
-                        if (table.itemsReady > 0) '${table.itemsReady} ready',
+                        if ((table.customerName ?? '').isNotEmpty)
+                          table.customerName!,
+                        if (table.itemsReady > 0)
+                          '${table.itemsReady} ${tr('ready')}',
                         money.format(amount),
                       ].join(' · '),
                       style: const TextStyle(
