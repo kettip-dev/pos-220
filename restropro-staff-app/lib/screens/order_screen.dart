@@ -447,22 +447,6 @@ class _OrderScreenState extends State<OrderScreen> {
           tones[c.id]!
         ),
     ];
-    final categoryChips = SizedBox(
-      height: 54,
-      child: ListView(
-        scrollDirection: Axis.horizontal,
-        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
-        children: [
-          for (final c in cats)
-            _CategoryChip(
-                label: c.$2,
-                count: c.$3,
-                color: c.$4,
-                selected: _category == c.$1,
-                onTap: () => setState(() => _category = c.$1)),
-        ],
-      ),
-    );
     final rail = Container(
       width: 172,
       decoration: const BoxDecoration(
@@ -613,7 +597,6 @@ class _OrderScreenState extends State<OrderScreen> {
           ],
         ]),
       ),
-      if (!wide) categoryChips,
       Expanded(
         child: items.isEmpty
             ? Center(
@@ -670,7 +653,26 @@ class _OrderScreenState extends State<OrderScreen> {
             if (layout.ticketLeft) rail,
           ])
         : Stack(children: [
-            menu,
+            Row(children: [
+              _ThumbRail(
+                cats: cats,
+                selected: _category,
+                favoritesId: _favorites,
+                imageFor: (id) {
+                  final pool = id == null
+                      ? data.items
+                      : id == _favorites
+                          ? data.items
+                              .where((i) => data.favoriteIds.contains(i.id))
+                          : data.items.where((i) => i.categoryId == id);
+                  final it =
+                      pool.where((i) => (i.image ?? '').isNotEmpty).firstOrNull;
+                  return it == null ? null : data.imageUrl(it.image);
+                },
+                onTap: (id) => setState(() => _category = id),
+              ),
+              Expanded(child: menu),
+            ]),
             Positioned(
                 left: 12,
                 right: 12,
@@ -927,60 +929,6 @@ class _SquareButton extends StatelessWidget {
   }
 }
 
-class _CategoryChip extends StatelessWidget {
-  const _CategoryChip(
-      {required this.label,
-      required this.count,
-      required this.color,
-      required this.selected,
-      required this.onTap});
-  final String label;
-  final int count;
-  final Color color;
-  final bool selected;
-  final VoidCallback onTap;
-  @override
-  Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.only(right: 8),
-      child: Material(
-        color: selected ? color : color.withValues(alpha: 0.10),
-        borderRadius: BorderRadius.circular(12),
-        child: InkWell(
-          borderRadius: BorderRadius.circular(12),
-          onTap: onTap,
-          child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 14),
-            child: Row(children: [
-              if (!selected) ...[
-                Container(
-                    width: 8,
-                    height: 8,
-                    decoration:
-                        BoxDecoration(color: color, shape: BoxShape.circle)),
-                const SizedBox(width: 6),
-              ],
-              Text(label,
-                  style: TextStyle(
-                      fontWeight: FontWeight.w800,
-                      color:
-                          selected ? Colors.white : const Color(0xFF1E293B))),
-              const SizedBox(width: 6),
-              Text('$count',
-                  style: TextStyle(
-                      fontSize: 12,
-                      fontWeight: FontWeight.w700,
-                      color:
-                          selected ? Colors.white70 : const Color(0xFF94A3B8))),
-            ]),
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-/// Order type tabs + table and customer pickers, like the top of the web POS.
 class _OrderSetup extends StatelessWidget {
   const _OrderSetup(
       {required this.cart, required this.lockTable, this.part = 0});
@@ -1346,6 +1294,103 @@ class _RailItem extends StatelessWidget {
             ),
           ]),
         ),
+      ),
+    );
+  }
+}
+
+/// Narrow screens: categories down the left with a photo and the name
+/// under it (like the guest ordering app).
+class _ThumbRail extends StatelessWidget {
+  const _ThumbRail({
+    required this.cats,
+    required this.selected,
+    required this.favoritesId,
+    required this.imageFor,
+    required this.onTap,
+  });
+  final List<(int?, String, int, Color)> cats;
+  final int? selected;
+  final int favoritesId;
+  final String? Function(int? id) imageFor;
+  final ValueChanged<int?> onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    const green = Color(0xFF2E9B4E);
+    return Container(
+      width: 92,
+      decoration: const BoxDecoration(
+          color: Colors.white,
+          border: Border(right: BorderSide(color: Color(0xFFE5E7EB)))),
+      child: ListView(
+        padding: EdgeInsets.fromLTRB(
+            0, 8, 0, 96 + MediaQuery.paddingOf(context).bottom),
+        children: [
+          for (final c in cats)
+            InkWell(
+              onTap: () => onTap(c.$1),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 6),
+                child: Column(children: [
+                  Container(
+                    width: 64,
+                    height: 64,
+                    padding: const EdgeInsets.all(3),
+                    decoration: BoxDecoration(
+                      borderRadius: BorderRadius.circular(18),
+                      border: Border.all(
+                          color: selected == c.$1 ? green : Colors.transparent,
+                          width: 2.5),
+                    ),
+                    child: ClipRRect(
+                      borderRadius: BorderRadius.circular(14),
+                      child: Builder(builder: (_) {
+                        final url = imageFor(c.$1);
+                        final fallback = Container(
+                          color: c.$4.withValues(alpha: 0.15),
+                          alignment: Alignment.center,
+                          child: c.$1 == null
+                              ? AppIcon(Icons.grid_view_rounded,
+                                  size: 28, color: c.$4)
+                              : c.$1 == favoritesId
+                                  ? AppIcon(Icons.star, size: 28, color: c.$4)
+                                  : Text(
+                                      c.$2.isEmpty
+                                          ? '?'
+                                          : c.$2.characters.first.toUpperCase(),
+                                      style: TextStyle(
+                                          fontSize: 24,
+                                          fontWeight: FontWeight.w900,
+                                          color: c.$4)),
+                        );
+                        if (url == null || c.$1 == null) return fallback;
+                        return CachedNetworkImage(
+                          imageUrl: url,
+                          fit: BoxFit.cover,
+                          errorWidget: (_, __, ___) => fallback,
+                        );
+                      }),
+                    ),
+                  ),
+                  const SizedBox(height: 4),
+                  Text(c.$2,
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      textAlign: TextAlign.center,
+                      style: TextStyle(
+                          fontSize: 12,
+                          height: 1.2,
+                          fontWeight: selected == c.$1
+                              ? FontWeight.w800
+                              : FontWeight.w500,
+                          color: selected == c.$1
+                              ? green
+                              : const Color(0xFF64748B))),
+                ]),
+              ),
+            ),
+        ],
       ),
     );
   }
