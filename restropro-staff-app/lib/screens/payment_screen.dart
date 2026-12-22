@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../widgets/print_helpers.dart';
 import '../l10n/l10n.dart';
 import '../widgets/app_icon.dart';
 import 'package:provider/provider.dart';
@@ -277,8 +278,16 @@ class _PaymentScreenState extends State<PaymentScreen> {
       if (_isNew) {
         final cart = widget.cart!;
         final t = cart.totals(data.serviceChargePct);
+        final kot = kitchenLinesFor(cart);
         final r = await api.payNewOrder(cart, t, _paid,
             loyaltyPoints: _redeem, payLater: payLater);
+        if (!r.offline && mounted) {
+          printKitchenAndReport(context,
+              tokenNo: r.tokenNo,
+              typeLabel: cart.dining.label,
+              tableTitle: cart.table?.title,
+              kot: kot);
+        }
         if (r.offline) {
           if (!mounted) return;
           showMessage(context,

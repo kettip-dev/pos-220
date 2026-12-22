@@ -3,8 +3,7 @@ import '../l10n/l10n.dart';
 import 'package:provider/provider.dart';
 
 import '../core/api.dart';
-import '../core/money.dart';
-import '../core/receipt_printer.dart';
+import 'print_helpers.dart';
 import '../core/staff_api.dart';
 import '../models/receipt.dart';
 import '../state/pos_data.dart';
@@ -17,8 +16,7 @@ Future<void> printBill(
   final data = context.read<PosData>();
   final api = context.read<StaffApi>();
   final session = context.read<Session>();
-  final printer = data.defaultPrinter;
-  if (printer == null) {
+  if (data.printers.isEmpty) {
     return showMessage(context,
         tr('No receipt printer is set up. Add one in Bong POS → Settings → Printers.'),
         error: true);
@@ -32,7 +30,7 @@ Future<void> printBill(
       storePhone: data.storePhone,
       tokenNo: s.orders.map((o) => o.tokenNo).join(', '),
       tableTitle: label,
-      diningLabel: 'BILL - Dine-in',
+      diningLabel: 'Dine-in',
       cashier: session.name?.isNotEmpty == true
           ? session.name!
           : (session.username ?? ''),
@@ -54,14 +52,7 @@ Future<void> printBill(
       payments: const [],
       changeDue: 0,
     );
-    final wide = (printer['paper_size']?.toString() ?? '').contains('80');
-    await api.printRaw(
-        toInt(printer['id']),
-        ReceiptPrinter.escPosBase64(bill, data.money, width: wide ? 48 : 32),
-        'bill-${ids.join('-')}');
-    if (context.mounted) {
-      showMessage(context, 'Bill sent to ${printer['name'] ?? 'printer'}');
-    }
+    if (context.mounted) await printReceiptAndReport(context, bill, bill: true);
   } on ApiException catch (e) {
     if (context.mounted) showMessage(context, e.message, error: true);
   }

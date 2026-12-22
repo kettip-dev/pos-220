@@ -8,7 +8,7 @@ import 'package:provider/provider.dart';
 
 import '../core/api.dart';
 import '../core/money.dart';
-import '../core/receipt_printer.dart';
+import '../widgets/print_helpers.dart';
 import '../core/staff_api.dart';
 import '../models/pos_extras.dart';
 import '../models/receipt.dart';
@@ -229,8 +229,7 @@ class _InvoiceDetailScreenState extends State<InvoiceDetailScreen> {
     final data = context.read<PosData>();
     final api = context.read<StaffApi>();
     final session = context.read<Session>();
-    final printer = data.defaultPrinter;
-    if (printer == null) {
+    if (data.printers.isEmpty) {
       return showMessage(context, tr('No receipt printer is set up.'),
           error: true);
     }
@@ -266,13 +265,7 @@ class _InvoiceDetailScreenState extends State<InvoiceDetailScreen> {
         payments: const [],
         changeDue: 0,
       );
-      final wide = (printer['paper_size']?.toString() ?? '').contains('80');
-      await api.printRaw(
-          toInt(printer['id']),
-          ReceiptPrinter.escPosBase64(receipt, data.money,
-              width: wide ? 48 : 32),
-          'reprint-${inv.id}');
-      if (mounted) showMessage(context, tr('Reprinted'));
+      if (mounted) await printReceiptAndReport(context, receipt);
     } on ApiException catch (e) {
       if (mounted) showMessage(context, e.message, error: true);
     } finally {

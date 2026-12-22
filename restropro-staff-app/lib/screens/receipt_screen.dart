@@ -1,16 +1,12 @@
 import 'package:flutter/material.dart';
+import '../widgets/print_helpers.dart';
 import '../l10n/l10n.dart';
 import '../widgets/app_icon.dart';
 import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
 
-import '../core/api.dart';
-import '../core/money.dart';
-import '../core/receipt_printer.dart';
-import '../core/staff_api.dart';
 import '../models/receipt.dart';
 import '../state/pos_data.dart';
-import '../widgets/common.dart';
 
 class ReceiptScreen extends StatefulWidget {
   const ReceiptScreen({super.key, required this.receipt});
@@ -29,33 +25,12 @@ class _ReceiptScreenState extends State<ReceiptScreen> {
   }
 
   Future<void> _print({bool auto = false}) async {
-    final data = context.read<PosData>();
-    final printer = data.defaultPrinter;
-    if (printer == null) {
-      if (!auto) {
-        showMessage(context,
-            tr('No receipt printer is set up. Add one in Bong POS → Settings → Printers.'),
-            error: true);
-      }
-      return;
-    }
     setState(() => _printing = true);
-    try {
-      final wide = (printer['paper_size']?.toString() ?? '').contains('80');
-      final b64 = ReceiptPrinter.escPosBase64(widget.receipt, data.money,
-          width: wide ? 48 : 32);
-      await context.read<StaffApi>().printRaw(toInt(printer['id']), b64,
-          'invoice-${widget.receipt.invoiceNo ?? widget.receipt.tokenNo}');
-      if (mounted) {
-        showMessage(context, 'Sent to ${printer['name'] ?? 'printer'}');
-      }
-    } on ApiException catch (e) {
-      if (mounted) {
-        showMessage(context, 'Print failed: ${e.message}', error: true);
-      }
-    } finally {
-      if (mounted) setState(() => _printing = false);
-    }
+    final cash = widget.receipt.payments
+        .any((p) => p.title.toLowerCase().contains('cash'));
+    await printReceiptAndReport(context, widget.receipt,
+        cashSale: cash, quietIfNoPrinter: auto);
+    if (mounted) setState(() => _printing = false);
   }
 
   @override

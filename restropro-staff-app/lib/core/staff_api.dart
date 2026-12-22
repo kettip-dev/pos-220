@@ -679,11 +679,18 @@ class StaffApi {
   }
 
   // ── Printing through the restaurant's print agent / network printer ──
-  Future<void> printRaw(int printerId, String base64Data, String reference) =>
-      api.post('/pos/printers/$printerId/print', {
-        'base64Data': base64Data,
-        'jobType': 'receipt',
-        'reference': reference,
-        'idempotencyKey': _uuid.v4(),
-      });
+  /// Returns the server's result: {status: printed|queued|sending, duplicate}.
+  Future<Map<String, dynamic>> printJob(int printerId, String base64Data,
+      {required String jobType,
+      required String reference,
+      String? idempotencyKey}) async {
+    final r = await api.post('/pos/printers/$printerId/print', {
+      'base64Data': base64Data,
+      'jobType': jobType,
+      'reference':
+          reference.length > 100 ? reference.substring(0, 100) : reference,
+      'idempotencyKey': idempotencyKey ?? _uuid.v4(),
+    });
+    return r is Map ? Map<String, dynamic>.from(r) : {};
+  }
 }

@@ -16,6 +16,12 @@ class PosData extends ChangeNotifier {
   List<PaymentType> paymentTypes = [];
   List<StoreTable> tables = [];
   List<Map<String, dynamic>> printers = [];
+
+  /// Kitchen stations (id, name, printer_id) for routing kitchen tickets.
+  List<Map<String, dynamic>> stations = [];
+
+  /// print_settings row (header, footer, cash_drawer_kick, ...).
+  Map<String, dynamic> printSettings = {};
   double serviceChargePct = 0;
   String currency = '\$';
   double usdToKhr = 4100;
@@ -69,6 +75,18 @@ class PosData extends ChangeNotifier {
       printers = ((d['printerConfigs'] as List?) ?? [])
           .map((e) => Map<String, dynamic>.from(e))
           .toList();
+      printSettings = d['printSettings'] is Map
+          ? Map<String, dynamic>.from(d['printSettings'])
+          : {};
+      try {
+        final ks = await api.get('/kitchen-stations');
+        stations = ((ks is Map ? ks['stations'] : ks) as List? ?? [])
+            .whereType<Map>()
+            .map((e) => Map<String, dynamic>.from(e))
+            .toList();
+      } catch (_) {
+        stations = [];
+      }
       serviceChargePct = toDouble(d['serviceCharge']);
       final s = Map<String, dynamic>.from(d['storeSettings'] ?? {});
       // Stores may save a code ("USD") instead of a symbol.
@@ -157,11 +175,34 @@ class PosData extends ChangeNotifier {
         : '${api.publicBase}/$clean';
   }
 
+  /// Receipt printer, picked like the web: the default one, else the first.
   Map<String, dynamic>? get defaultPrinter {
-    final receipt =
-        printers.where((p) => toInt(p['is_kot_printer']) != 1).toList();
-    if (receipt.isEmpty) return null;
-    return receipt.firstWhere((p) => toInt(p['is_default']) == 1,
-        orElse: () => receipt.first);
+    if (printers.isEmpty) return null;
+    return printers.firstWhere((p) => toInt(p['is_default']) == 1,
+        orElse: () => printers.first);
+  }
+
+  /// Kitchen printer for a station, like the web's printKotDirectTcp: the
+  /// station's printer, else the KOT printer, else the default printer.
+  Map<String, dynamic>? kitchenPrinter(int? stationId) {
+    if (printers.isEmpty) return null;
+    if (stationId != null && stationId > 0) {
+      final st = stations.where((s) => toInt(s['id']) == stationId).firstOrNull;
+      final pid = st == null ? 0 : toInt(st['printer_id']);
+      final byStation =
+          printers.where((p) => pid > 0 && toInt(p['id']) == pid).firstOrNull ??
+              printers
+                  .where((p) => toInt(p['station_id']) == stationId)
+                  .firstOrNull;
+      if (byStation != null) return byStation;
+    }
+    return printers.where((p) => toInt(p['is_kot_printer']) == 1).firstOrNull ??
+        defaultPrinter;
+  }
+
+  String stationName(int? id) {
+    if (id == null || id <= 0) return 'Kitchen';
+    final st = stations.where((s) => toInt(s['id']) == id).firstOrNull;
+    return (st?['name'] ?? st?['title'] ?? 'Kitchen').toString();
   }
 }

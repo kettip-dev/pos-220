@@ -5,6 +5,7 @@ import 'package:provider/provider.dart';
 
 import '../core/api.dart';
 import '../core/staff_api.dart';
+import '../widgets/print_helpers.dart';
 import '../models/cart.dart';
 import '../models/menu.dart';
 import '../state/cart.dart';
@@ -137,6 +138,9 @@ class _CartPanelState extends State<CartPanel> {
     if (await _needsRoom()) return;
     setState(() => _busy = true);
     try {
+      final kot = kitchenLinesFor(cart);
+      final typeLabel = cart.dining.label;
+      final tableTitle = cart.table?.title;
       final r = await api.sendToKitchen(cart);
       if (!mounted) return;
       final where = cart.table != null ? ' for ${cart.table!.title}' : '';
@@ -146,6 +150,11 @@ class _CartPanelState extends State<CartPanel> {
             error: true);
       } else {
         showMessage(context, 'Order sent$where · Token #${r.tokenNo}');
+        printKitchenAndReport(context,
+            tokenNo: r.tokenNo,
+            typeLabel: typeLabel,
+            tableTitle: tableTitle,
+            kot: kot);
       }
       cart.clear();
       _finish();

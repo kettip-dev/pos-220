@@ -15,6 +15,8 @@ import '../widgets/auto_refresh.dart';
 import '../widgets/common.dart';
 import '../widgets/table_picker.dart';
 import '../widgets/bill_print.dart';
+import '../widgets/print_helpers.dart';
+import '../core/print_service.dart';
 import 'order_screen.dart';
 import 'payment_screen.dart';
 
@@ -489,7 +491,18 @@ class _TableDetailScreenState extends State<TableDetailScreen>
     if (held.isEmpty) return;
     final next = held.reduce((a, b) => a < b ? a : b);
     try {
+      final firing = o.items
+          .where((l) => l.held && (l.course ?? 2) == next)
+          .map(kotFromOrder)
+          .toList();
       final n = await context.read<StaffApi>().fireCourse(o.id, course: next);
+      if (mounted && n > 0) {
+        printKitchenAndReport(context,
+            tokenNo: o.tokenNo,
+            typeLabel: tr('Dine-in'),
+            tableTitle: t.title,
+            kot: (lines: firing, banner: 'FIRE COURSE $next'));
+      }
       if (mounted) {
         showMessage(
             context,

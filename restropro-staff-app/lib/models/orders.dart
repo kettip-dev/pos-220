@@ -14,7 +14,9 @@ class OrderLine {
     this.course,
     this.seat,
     this.held = false,
+    this.stationId,
   });
+  final int? stationId;
   final int? course;
   final int? seat;
 
@@ -44,6 +46,9 @@ class OrderLine {
         course: toInt(j['course']) > 0 ? toInt(j['course']) : null,
         seat: toInt(j['seat_no']) > 0 ? toInt(j['seat_no']) : null,
         held: j['fire_status'] == 'held',
+        stationId: toInt(j['kitchen_station_id']) > 0
+            ? toInt(j['kitchen_station_id'])
+            : null,
       );
 
   String get statusLabel => switch (status) {
