@@ -249,7 +249,7 @@ class _PaymentScreenState extends State<PaymentScreen> {
 
   Money money(PosData d) => d.money;
 
-  Future<void> _submit(double change) async {
+  Future<void> _submit(double change, {Map<String, dynamic>? payLater}) async {
     final data = context.read<PosData>();
     final session = context.read<Session>();
     final api = context.read<StaffApi>();
@@ -259,7 +259,16 @@ class _PaymentScreenState extends State<PaymentScreen> {
       if (_isNew) {
         final cart = widget.cart!;
         final t = cart.totals(data.serviceChargePct);
-        final r = await api.payNewOrder(cart, t, _paid, loyaltyPoints: _redeem);
+        final r = await api.payNewOrder(cart, t, _paid,
+            loyaltyPoints: _redeem, payLater: payLater);
+        if (r.offline) {
+          if (!mounted) return;
+          showMessage(context,
+              tr('No connection. Sale saved on this tablet and will be sent automatically. Print the receipt from Orders later.'),
+              error: true);
+          Navigator.of(context).pop(true);
+          return;
+        }
         receipt = ReceiptData(
           storeName: data.storeName,
           storeAddress: data.storeAddress,
@@ -289,6 +298,10 @@ class _PaymentScreenState extends State<PaymentScreen> {
             if (_redeem > 0)
               ReceiptPayment('Points ($_redeem)', _loyaltyDiscount),
             for (final p in _paid) ReceiptPayment(p.title, p.amount),
+            if (payLater != null)
+              ReceiptPayment(
+                  'Pay later${payLater['dueDate'] != null ? ' (due ${payLater['dueDate']})' : ''}',
+                  _remaining),
           ],
           changeDue: change,
           changeDueKhr: data.currency == '\$' && change > 0
@@ -299,7 +312,7 @@ class _PaymentScreenState extends State<PaymentScreen> {
         final s = _summary!;
         final invoiceNo = await api.payOrders(
             widget.orderIds!, s, _discount, _paid,
-            loyaltyPoints: _redeem, customer: _customer);
+            loyaltyPoints: _redeem, customer: _customer, payLater: payLater);
         final first = s.orders.isNotEmpty ? s.orders.first : null;
         receipt = ReceiptData(
           storeName: data.storeName,
@@ -337,6 +350,10 @@ class _PaymentScreenState extends State<PaymentScreen> {
             if (_redeem > 0)
               ReceiptPayment('Points ($_redeem)', _loyaltyDiscount),
             for (final p in _paid) ReceiptPayment(p.title, p.amount),
+            if (payLater != null)
+              ReceiptPayment(
+                  'Pay later${payLater['dueDate'] != null ? ' (due ${payLater['dueDate']})' : ''}',
+                  _remaining),
           ],
           changeDue: change,
           changeDueKhr: data.currency == '\$' && change > 0
@@ -379,6 +396,141 @@ class _PaymentScreenState extends State<PaymentScreen> {
     } finally {
       if (mounted) setState(() => _busy = false);
     }
+  }
+
+  /// Hotel room of a room-service bill (Charge to Room needs one).
+  String? get _roomNumber => _isNew
+      ? widget.cart?.room?.roomNumber
+      : _summary?.orders
+          .map((o) => o.roomNumber)
+          .whereType<String>()
+          .firstOrNull;
+
+  /// The customer the bill belongs to: picked here, or saved on the order.
+  String? get _billPhone =>
+      _customer?.phone ??
+      _summary?.orders
+          .map((o) => o.customerPhone)
+          .whereType<String>()
+          .firstOrNull;
+
+  /// Pay Later: put what is still owed on the customer's account.
+  Future<void> _payLater() async {
+    final data = context.read<PosData>();
+    final m = data.money;
+    if (_billPhone == null) {
+      await _changeCustomer();
+      if (_billPhone == null || !mounted) return;
+    }
+    final phone = _billPhone!;
+    ({double outstanding, double? limit})? credit;
+    try {
+      credit = await context.read<StaffApi>().customerCredit(phone);
+    } on ApiException catch (_) {}
+    if (!mounted) return;
+    final owed = _remaining;
+    final available = credit?.limit == null
+        ? null
+        : (credit!.limit! - credit.outstanding).clamp(0, double.infinity);
+    final tooMuch = available != null && owed > available + 0.004;
+    int? days;
+    final note = TextEditingController();
+    final ok = await showModalBottomSheet<bool>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Colors.white,
+      shape: const RoundedRectangleBorder(
+          borderRadius: BorderRadius.vertical(top: Radius.circular(20))),
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setS) => Padding(
+          padding: EdgeInsets.fromLTRB(
+              20, 16, 20, 20 + MediaQuery.viewInsetsOf(ctx).bottom),
+          child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Text(tr('Pay later'),
+                    style: const TextStyle(
+                        fontSize: 20, fontWeight: FontWeight.w800)),
+                const SizedBox(height: 4),
+                Text(
+                    '${_customer?.displayName ?? _summary?.orders.first.customerName ?? phone} · ${tr('goes on their account')}',
+                    style: const TextStyle(color: _slate)),
+                const SizedBox(height: 14),
+                Container(
+                  padding: const EdgeInsets.all(14),
+                  decoration: BoxDecoration(
+                      color: _soft, borderRadius: BorderRadius.circular(14)),
+                  child: Column(children: [
+                    _line(tr('Owed on this bill'), m.format(owed), bold: true),
+                    if (credit != null)
+                      _line(tr('Already owes'), m.format(credit.outstanding)),
+                    if (available != null)
+                      _line(tr('Credit available'), m.format(available),
+                          color: tooMuch ? const Color(0xFFDC2626) : null),
+                  ]),
+                ),
+                if (tooMuch)
+                  Padding(
+                    padding: const EdgeInsets.only(top: 8),
+                    child: Text(
+                        tr(
+                            'This is more than their credit limit allows. Take part of it now first.'),
+                        style: const TextStyle(
+                            color: Color(0xFFDC2626),
+                            fontWeight: FontWeight.w600)),
+                  ),
+                const SizedBox(height: 14),
+                _label(tr('Due')),
+                Wrap(spacing: 8, children: [
+                  for (final d in const [null, 7, 14, 30])
+                    ChoiceChip(
+                      label:
+                          Text(d == null ? tr('No date') : '$d ${tr('days')}'),
+                      selected: days == d,
+                      onSelected: (_) => setS(() => days = d),
+                    ),
+                ]),
+                const SizedBox(height: 12),
+                TextField(
+                  controller: note,
+                  decoration: InputDecoration(
+                      hintText: tr('Note (optional)'),
+                      filled: true,
+                      fillColor: _soft,
+                      border: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(12),
+                          borderSide: BorderSide.none)),
+                ),
+                const SizedBox(height: 16),
+                SizedBox(
+                  height: 54,
+                  child: FilledButton(
+                    style: FilledButton.styleFrom(
+                        backgroundColor: const Color(0xFFD97706),
+                        shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(14))),
+                    onPressed: tooMuch ? null : () => Navigator.pop(ctx, true),
+                    child: Text('${tr('Put on account')} · ${m.format(owed)}',
+                        style: const TextStyle(
+                            fontSize: 16, fontWeight: FontWeight.w800)),
+                  ),
+                ),
+              ]),
+        ),
+      ),
+    );
+    if (ok != true || !mounted) return;
+    String? due;
+    if (days != null) {
+      final d = DateTime.now().add(Duration(days: days!));
+      due =
+          '${d.year}-${d.month.toString().padLeft(2, '0')}-${d.day.toString().padLeft(2, '0')}';
+    }
+    await _submit(0, payLater: {
+      'dueDate': due,
+      if (note.text.trim().isNotEmpty) 'note': note.text.trim(),
+    });
   }
 
   Future<void> _editDiscount() async {
@@ -1097,6 +1249,23 @@ class _PaymentScreenState extends State<PaymentScreen> {
           ),
         );
     final wide = MediaQuery.sizeOf(context).width >= 900;
+    final payLaterBtn = SizedBox(
+      height: 58,
+      child: OutlinedButton.icon(
+        style: OutlinedButton.styleFrom(
+          foregroundColor: const Color(0xFFB45309),
+          backgroundColor: const Color(0xFFFFF7ED),
+          side: BorderSide.none,
+          padding: const EdgeInsets.symmetric(horizontal: 14),
+          shape:
+              RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+        ),
+        onPressed: _busy || _remaining <= 0.004 ? null : _payLater,
+        icon: const AppIcon(Icons.schedule, size: 20, color: Color(0xFFB45309)),
+        label: Text(tr('Pay later'),
+            style: const TextStyle(fontWeight: FontWeight.w800)),
+      ),
+    );
     final button = SizedBox(
       height: 58,
       width: double.infinity,
@@ -1165,6 +1334,8 @@ class _PaymentScreenState extends State<PaymentScreen> {
                     const SizedBox(width: 8),
                   ] else
                     const Spacer(),
+                  Center(child: payLaterBtn),
+                  const SizedBox(width: 8),
                   Expanded(flex: 2, child: Center(child: button)),
                 ]))
           : Column(mainAxisSize: MainAxisSize.min, children: [
@@ -1189,7 +1360,11 @@ class _PaymentScreenState extends State<PaymentScreen> {
                           color: change > 0 ? _greenDark : null),
                     ])),
               if (cash) const SizedBox(height: 8),
-              button,
+              Row(children: [
+                payLaterBtn,
+                const SizedBox(width: 8),
+                Expanded(child: button),
+              ]),
             ]),
     );
   }
@@ -1202,7 +1377,9 @@ class _PaymentScreenState extends State<PaymentScreen> {
         .where((p) =>
             !p.isSpecial ||
             p.isGiftCard ||
-            (p.isRoomCharge && widget.cart?.room?.canPostCharges == true))
+            (p.isRoomCharge &&
+                (widget.cart?.room?.canPostCharges == true ||
+                    _roomNumber != null)))
         .toList();
     final subtitle = _isNew
         ? [

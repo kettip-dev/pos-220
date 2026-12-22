@@ -5,6 +5,9 @@ class ApiException implements Exception {
   final String message;
   final int? statusCode;
   final String? code;
+
+  /// No reply from the server at all (Wi-Fi down, server unreachable).
+  bool get isNetwork => statusCode == null;
   @override
   String toString() => message;
 }

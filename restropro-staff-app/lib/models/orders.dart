@@ -68,6 +68,9 @@ class KitchenOrder {
     this.customerName,
     this.date,
     required this.items,
+    this.customerPhone,
+    this.roomNumber,
+    this.guestName,
   });
   final int id;
   final String tokenNo;
@@ -80,6 +83,11 @@ class KitchenOrder {
   final DateTime? date;
   final List<OrderLine> items;
 
+  /// Customer phone (orders.customer_id), hotel room for room-service orders.
+  final String? customerPhone;
+  final String? roomNumber;
+  final String? guestName;
+
   factory KitchenOrder.fromJson(Map<String, dynamic> j) => KitchenOrder(
         id: toInt(j['id']),
         tokenNo: (j['token_no'] ?? '').toString(),
@@ -89,6 +97,13 @@ class KitchenOrder {
         tableId: j['table_id'] == null ? null : toInt(j['table_id']),
         tableTitle: j['table_title']?.toString(),
         customerName: j['customer_name']?.toString(),
+        customerPhone: (j['customer_id']?.toString().trim().isEmpty ?? true)
+            ? null
+            : j['customer_id'].toString(),
+        roomNumber: (j['pms_room_number']?.toString().isEmpty ?? true)
+            ? null
+            : j['pms_room_number'].toString(),
+        guestName: j['pms_guest_name']?.toString(),
         date: DateTime.tryParse((j['date'] ?? '').toString())?.toLocal(),
         items: ((j['items'] as List?) ?? [])
             .map((e) => OrderLine.fromJson(Map<String, dynamic>.from(e)))

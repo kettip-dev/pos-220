@@ -1,6 +1,34 @@
 // Khmer wording; most entries reuse the web POS translations
 // (restropro-saas-frontend-main/public/locales/km).
 const Map<String, String> km = {
+  'orders': 'ការកម្ម៉ង់',
+  'Cancelled': 'បានបោះបង់',
+  'Pending': 'កំពុងរង់ចាំ',
+  'offline orders could not be sent': 'ការកម្ម៉ង់ក្រៅបណ្ដាញមិនអាចផ្ញើបាន',
+  'Sending offline orders': 'កំពុងផ្ញើការកម្ម៉ង់ក្រៅបណ្ដាញ',
+  'Offline': 'ក្រៅបណ្ដាញ',
+  'orders waiting to send': 'ការកម្ម៉ង់កំពុងរង់ចាំផ្ញើ',
+  'Retry': 'ព្យាយាមម្ដងទៀត',
+  'offline orders sent': 'ការកម្ម៉ង់ក្រៅបណ្ដាញបានផ្ញើ',
+  'Not sent': 'មិនបានផ្ញើ',
+  'The server refused these orders when the connection came back. Enter them again by hand.':
+      'ម៉ាស៊ីនមេបានបដិសេធការកម្ម៉ង់ទាំងនេះ។ សូមបញ្ចូលម្ដងទៀតដោយដៃ។',
+  'Got it': 'យល់ហើយ',
+  'Pay later': 'បង់ពេលក្រោយ',
+  'goes on their account': 'ដាក់ក្នុងគណនីរបស់គេ',
+  'Owed on this bill': 'ជំពាក់លើវិក្កយបត្រនេះ',
+  'Already owes': 'ជំពាក់រួចហើយ',
+  'Credit available': 'ឥណទាននៅសល់',
+  'This is more than their credit limit allows. Take part of it now first.':
+      'លើសដែនកំណត់ឥណទាន។ សូមយកមួយផ្នែកឥឡូវសិន។',
+  'Due': 'ថ្ងៃកំណត់',
+  'No date': 'គ្មានថ្ងៃ',
+  'days': 'ថ្ងៃ',
+  'Put on account': 'ដាក់ក្នុងគណនី',
+  'No connection. Order saved on this tablet and will be sent automatically.':
+      'គ្មានអ៊ីនធឺណិត។ ការកម្ម៉ង់បានរក្សាទុកលើថេប្លេតនេះ ហើយនឹងផ្ញើដោយស្វ័យប្រវត្តិ។',
+  'No connection. Sale saved on this tablet and will be sent automatically. Print the receipt from Orders later.':
+      'គ្មានអ៊ីនធឺណិត។ ការលក់បានរក្សាទុកលើថេប្លេតនេះ ហើយនឹងផ្ញើដោយស្វ័យប្រវត្តិ។ បោះពុម្ពវិក្កយបត្រពី ការបញ្ជាទិញ ពេលក្រោយ។',
   'Order summary': 'សង្ខេបការកម្ម៉ង់',
   'Cash received': 'សាច់ប្រាក់ទទួល',
   'Balance': 'សមតុល្យ',

@@ -4,6 +4,7 @@ import '../widgets/app_icon.dart';
 import 'package:provider/provider.dart';
 
 import '../core/api.dart';
+import '../core/money.dart';
 import '../core/staff_api.dart';
 import '../models/live_table.dart';
 import '../models/menu.dart';
@@ -286,6 +287,202 @@ class _TableDetailScreenState extends State<TableDetailScreen>
     );
   }
 
+  static const _soft = Color(0xFFF1F5F9);
+  static const _ink = Color(0xFF0F172A);
+  static const _slate = Color(0xFF64748B);
+  static const _green = Color(0xFF44A13D);
+
+  double _sum(Iterable<OrderLine> lines) => lines
+      .where((l) => l.status != 'cancelled')
+      .fold(0.0, (s, l) => s + l.price * l.quantity);
+
+  int _count(Iterable<OrderLine> lines) => lines
+      .where((l) => l.status != 'cancelled')
+      .fold(0, (s, l) => s + l.quantity);
+
+  Widget _header(OrderGroup g, Money money) {
+    final lines = g.orders.expand((o) => o.items);
+    final c = t.status.color;
+    return Container(
+      padding: const EdgeInsets.fromLTRB(16, 14, 16, 14),
+      decoration: BoxDecoration(
+          color: Colors.white, borderRadius: BorderRadius.circular(14)),
+      child: Row(children: [
+        Container(
+          width: 44,
+          height: 44,
+          alignment: Alignment.center,
+          decoration: BoxDecoration(
+              color: c.withValues(alpha: 0.12),
+              borderRadius: BorderRadius.circular(12)),
+          child: AppIcon(Icons.table_restaurant, color: c),
+        ),
+        const SizedBox(width: 12),
+        Expanded(
+          child:
+              Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Row(children: [
+              Container(
+                  width: 8,
+                  height: 8,
+                  decoration: BoxDecoration(color: c, shape: BoxShape.circle)),
+              const SizedBox(width: 6),
+              Flexible(
+                child: Text(tr(t.status.label),
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                        fontWeight: FontWeight.w800, fontSize: 15, color: c)),
+              ),
+            ]),
+            const SizedBox(height: 2),
+            Text(
+                [
+                  '${g.orders.length} ${tr('orders')}',
+                  '${_count(lines)} ${tr('items')}',
+                ].join(' · '),
+                style: const TextStyle(fontSize: 13, color: _slate)),
+          ]),
+        ),
+        Text(money.format(_sum(lines)),
+            style: const TextStyle(
+                fontWeight: FontWeight.w900, fontSize: 24, color: _ink)),
+      ]),
+    );
+  }
+
+  Widget _orderBlock(KitchenOrder o, Money money, StaffApi api) {
+    final paid = o.isPaid;
+    return Container(
+      padding: const EdgeInsets.fromLTRB(16, 10, 8, 10),
+      decoration: BoxDecoration(
+          color: Colors.white, borderRadius: BorderRadius.circular(14)),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        Row(children: [
+          Text('#${o.tokenNo}',
+              style: const TextStyle(
+                  fontWeight: FontWeight.w900, fontSize: 17, color: _ink)),
+          const SizedBox(width: 8),
+          Text('${_count(o.items)} ${tr('items')}',
+              style: const TextStyle(fontSize: 13, color: _slate)),
+          const SizedBox(width: 8),
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+            decoration: BoxDecoration(
+                color: paid ? const Color(0xFFDCFCE7) : const Color(0xFFFFF7ED),
+                borderRadius: BorderRadius.circular(20)),
+            child: Text(paid ? tr('Paid') : tr('Unpaid'),
+                style: TextStyle(
+                    fontSize: 12,
+                    fontWeight: FontWeight.w700,
+                    color: paid
+                        ? const Color(0xFF15803D)
+                        : const Color(0xFFB45309))),
+          ),
+          const Spacer(),
+          if (o.items.any((l) => l.status == 'completed'))
+            TextButton(
+              onPressed: () =>
+                  _run(() => api.serveAllReady(o.id), 'Marked as served'),
+              child: Text(tr('Serve all ready')),
+            ),
+          if (widget.cashier && !paid)
+            IconButton(
+              tooltip: tr('Cancel order'),
+              onPressed: () async {
+                if (await _confirm(
+                        'Cancel token #${o.tokenNo}?',
+                        'The kitchen will stop preparing this order.',
+                        tr('Cancel order'),
+                        danger: true) &&
+                    mounted) {
+                  await _run(() => api.cancelOrders([o.id]), 'Order cancelled');
+                }
+              },
+              icon: const AppIcon(Icons.close, size: 20, color: _slate),
+            ),
+        ]),
+        const SizedBox(height: 4),
+        for (final l in o.items)
+          Padding(
+            padding: const EdgeInsets.fromLTRB(0, 6, 8, 6),
+            child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              SizedBox(
+                width: 30,
+                child: Text('${l.quantity}×',
+                    style: const TextStyle(
+                        fontWeight: FontWeight.w700,
+                        fontSize: 14,
+                        color: _ink)),
+              ),
+              Expanded(
+                child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(l.title,
+                          style: TextStyle(
+                              fontSize: 14,
+                              fontWeight: FontWeight.w600,
+                              color: l.status == 'cancelled' ? _slate : _ink,
+                              decoration: l.status == 'cancelled'
+                                  ? TextDecoration.lineThrough
+                                  : null)),
+                      if (l.variant != null)
+                        Text(l.variant!,
+                            style:
+                                const TextStyle(fontSize: 12, color: _slate)),
+                      if (_subtitle(l) != null)
+                        DefaultTextStyle.merge(
+                            style: const TextStyle(fontSize: 12, color: _slate),
+                            child: _subtitle(l)!),
+                      const SizedBox(height: 3),
+                      Row(children: [
+                        Container(
+                            width: 7,
+                            height: 7,
+                            decoration: BoxDecoration(
+                                color: itemStatusColor(l.status),
+                                shape: BoxShape.circle)),
+                        const SizedBox(width: 5),
+                        Text(tr(l.statusLabel),
+                            style: TextStyle(
+                                fontSize: 12,
+                                fontWeight: FontWeight.w600,
+                                color: itemStatusColor(l.status))),
+                      ]),
+                    ]),
+              ),
+              Column(crossAxisAlignment: CrossAxisAlignment.end, children: [
+                Text(money.format(l.price * l.quantity),
+                    style: const TextStyle(
+                        fontSize: 14,
+                        fontWeight: FontWeight.w700,
+                        color: _ink)),
+                if (l.status == 'completed')
+                  Padding(
+                    padding: const EdgeInsets.only(top: 4),
+                    child: SizedBox(
+                      height: 32,
+                      child: FilledButton(
+                        style: FilledButton.styleFrom(
+                            backgroundColor: const Color(0xFFDCF2D8),
+                            foregroundColor: const Color(0xFF2E7D32),
+                            padding:
+                                const EdgeInsets.symmetric(horizontal: 12)),
+                        onPressed: () => _run(
+                            () => api.serveItem(l.id), '${l.title} served'),
+                        child: Text(tr('Serve'),
+                            style:
+                                const TextStyle(fontWeight: FontWeight.w800)),
+                      ),
+                    ),
+                  ),
+              ]),
+            ]),
+          ),
+      ]),
+    );
+  }
+
   Widget? _subtitle(OrderLine l) {
     final parts = [
       if (l.addons.isNotEmpty) l.addons.map((a) => '+ $a').join(', '),
@@ -389,141 +586,104 @@ class _TableDetailScreenState extends State<TableDetailScreen>
                           icon: Icons.event_seat_outlined,
                           text: tr(
                               'Ready for guests.\nTap “New order” to start.'))
-                      : ListView(padding: const EdgeInsets.all(12), children: [
-                          Card(
-                            color: t.status.color.withValues(alpha: 0.08),
-                            child: ListTile(
-                              leading: CircleAvatar(
-                                  backgroundColor: t.status.color,
-                                  child: const AppIcon(Icons.table_restaurant,
-                                      color: Colors.white)),
-                              title: Text(t.status.label,
-                                  style: TextStyle(
-                                      fontWeight: FontWeight.w800,
-                                      color: t.status.color)),
-                              subtitle: Text(
-                                  '${g.orders.length} order(s) · ${g.orders.expand((o) => o.items).where((l) => l.status != 'cancelled').fold(0, (s, l) => s + l.quantity)} items'),
-                              trailing: Text(
-                                money.format(g.orders
-                                    .expand((o) => o.items)
-                                    .where((l) => l.status != 'cancelled')
-                                    .fold(0.0,
-                                        (s, l) => s + l.price * l.quantity)),
-                                style: const TextStyle(
-                                    fontWeight: FontWeight.w800, fontSize: 18),
-                              ),
-                            ),
-                          ),
-                          for (final o in g.orders)
-                            Card(
-                              child: Padding(
-                                padding:
-                                    const EdgeInsets.fromLTRB(16, 12, 8, 8),
-                                child: Column(
-                                    crossAxisAlignment:
-                                        CrossAxisAlignment.start,
-                                    children: [
-                                      Row(children: [
-                                        Text('Token #${o.tokenNo}',
-                                            style: const TextStyle(
-                                                fontWeight: FontWeight.w800,
-                                                fontSize: 16)),
-                                        const SizedBox(width: 8),
-                                        Pill(
-                                            o.isPaid
-                                                ? tr('Paid')
-                                                : tr('Unpaid'),
-                                            color: o.isPaid
-                                                ? Colors.green
-                                                : Colors.orange),
-                                        const Spacer(),
-                                        if (o.items.any(
-                                            (l) => l.status == 'completed'))
-                                          TextButton(
-                                            onPressed: () => _run(
-                                                () => api.serveAllReady(o.id),
-                                                'Marked as served'),
-                                            child: Text(tr('Serve all ready')),
-                                          ),
-                                        if (widget.cashier && !o.isPaid)
-                                          IconButton(
-                                            tooltip: tr('Cancel order'),
-                                            onPressed: () async {
-                                              if (await _confirm(
-                                                      'Cancel token #${o.tokenNo}?',
-                                                      'The kitchen will stop preparing this order.',
-                                                      tr('Cancel order'),
-                                                      danger: true) &&
-                                                  mounted) {
-                                                await _run(
-                                                    () => api
-                                                        .cancelOrders([o.id]),
-                                                    'Order cancelled');
-                                              }
-                                            },
-                                            icon: const AppIcon(Icons.close),
-                                          ),
-                                      ]),
-                                      for (final l in o.items)
-                                        ListTile(
-                                          dense: true,
-                                          contentPadding: EdgeInsets.zero,
-                                          title: Text(
-                                              '${l.quantity} × ${l.title}${l.variant != null ? ' (${l.variant})' : ''}',
-                                              style: TextStyle(
-                                                  decoration:
-                                                      l.status == 'cancelled'
-                                                          ? TextDecoration
-                                                              .lineThrough
-                                                          : null)),
-                                          subtitle: _subtitle(l),
-                                          trailing: l.status == 'completed'
-                                              ? FilledButton.tonal(
-                                                  onPressed: () => _run(
-                                                      () => api.serveItem(l.id),
-                                                      '${l.title} served'),
-                                                  child: Text(tr('Serve')),
-                                                )
-                                              : Pill(l.statusLabel,
-                                                  color: itemStatusColor(
-                                                      l.status)),
-                                        ),
-                                    ]),
-                              ),
-                            ),
-                        ]),
+                      : ColoredBox(
+                          color: _soft,
+                          child: ListView(
+                              padding:
+                                  const EdgeInsets.fromLTRB(12, 12, 12, 20),
+                              children: [
+                                _header(g, money),
+                                const SizedBox(height: 10),
+                                for (final o in g.orders) ...[
+                                  _orderBlock(o, money, api),
+                                  const SizedBox(height: 8),
+                                ],
+                              ]),
+                        ),
                 ),
-      bottomNavigationBar: SafeArea(
-        child: Padding(
-          padding: const EdgeInsets.all(12),
-          child: Row(children: [
-            Expanded(
+      bottomNavigationBar: Container(
+        color: Colors.white,
+        padding: EdgeInsets.fromLTRB(
+            12, 10, 12, 10 + MediaQuery.paddingOf(context).bottom),
+        child: Row(children: [
+          Expanded(
+            child: SizedBox(
+              height: 52,
               child: (hasOrders && widget.cashier)
-                  ? OutlinedButton.icon(
-                      style: OutlinedButton.styleFrom(
-                          minimumSize: const Size(0, 52)),
+                  ? FilledButton.icon(
+                      style: FilledButton.styleFrom(
+                          backgroundColor: _soft,
+                          foregroundColor: _ink,
+                          shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(12))),
                       onPressed: session.canTakeOrders ? _addItems : null,
-                      icon: const AppIcon(Icons.add),
-                      label: Text(tr('Add items')),
+                      icon: const AppIcon(Icons.add, color: _ink),
+                      label: Text(tr('Add items'),
+                          style: const TextStyle(fontWeight: FontWeight.w700)),
                     )
                   : FilledButton.icon(
+                      style: FilledButton.styleFrom(
+                          backgroundColor: _green,
+                          shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(12))),
                       onPressed: session.canTakeOrders ? _addItems : null,
-                      icon: const AppIcon(Icons.add),
-                      label: Text(hasOrders ? tr('Add items') : 'New order'),
+                      icon: const AppIcon(Icons.add, color: Colors.white),
+                      label: Text(hasOrders ? tr('Add items') : tr('New order'),
+                          style: const TextStyle(fontWeight: FontWeight.w800)),
                     ),
             ),
-            if (hasOrders && widget.cashier) ...[
-              const SizedBox(width: 10),
-              Expanded(
-                child: FilledButton.icon(
-                  onPressed: () => _pay(g),
-                  icon: const AppIcon(Icons.payments_outlined),
-                  label: Text(tr('Pay / Settle')),
+          ),
+          if (hasOrders) ...[
+            const SizedBox(width: 8),
+            SizedBox(
+              width: 52,
+              height: 52,
+              child: Tooltip(
+                message: tr('Print bill'),
+                child: Material(
+                  color: _soft,
+                  borderRadius: BorderRadius.circular(12),
+                  child: InkWell(
+                    borderRadius: BorderRadius.circular(12),
+                    onTap: () => _printBill(g),
+                    child: const AppIcon(Icons.print_outlined, color: _ink),
+                  ),
                 ),
               ),
-            ],
-          ]),
-        ),
+            ),
+          ],
+          if (hasOrders && widget.cashier) ...[
+            const SizedBox(width: 8),
+            Expanded(
+              flex: 2,
+              child: SizedBox(
+                height: 52,
+                child: FilledButton(
+                  style: FilledButton.styleFrom(
+                      backgroundColor: _green,
+                      shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(12))),
+                  onPressed: () => _pay(g),
+                  child: Row(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        const AppIcon(Icons.payments_outlined,
+                            color: Colors.white),
+                        const SizedBox(width: 8),
+                        Flexible(
+                          child: Text(
+                              '${tr('Pay')} ${money.format(g.orders.expand((o) => o.items).where((l) => l.status != 'cancelled').fold(0.0, (s, l) => s + l.price * l.quantity))}',
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: const TextStyle(
+                                  fontSize: 16, fontWeight: FontWeight.w800)),
+                        ),
+                      ]),
+                ),
+              ),
+            ),
+          ],
+        ]),
       ),
     );
   }

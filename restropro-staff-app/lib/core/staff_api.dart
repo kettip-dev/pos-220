@@ -7,6 +7,7 @@ import '../models/pos_extras.dart';
 import '../models/orders.dart';
 import '../state/cart.dart';
 import 'api.dart';
+import 'offline_queue.dart';
 import 'money.dart';
 
 /// One tender line, as POSPaymentDrawer sends it in `payments`.
@@ -49,7 +50,15 @@ class PaymentLine {
 
 class OrderResult {
   OrderResult(
-      {required this.tokenNo, this.orderId, this.invoiceId, this.message});
+      {required this.tokenNo,
+      this.orderId,
+      this.invoiceId,
+      this.message,
+      this.offline = false});
+
+  /// Saved on the device because the server could not be reached; it is
+  /// sent automatically when the connection returns.
+  final bool offline;
   final String tokenNo;
   final int? orderId;
   final dynamic invoiceId;
@@ -113,6 +122,14 @@ class StaffApi {
           'promotionDiscountTotal': cart.promoDiscount,
         },
       };
+
+  String _offlineLabel(Cart cart) {
+    final n = cart.lines.fold<int>(0, (a, l) => a + l.quantity);
+    return [
+      cart.table?.title ?? cart.dining.label,
+      '$n items',
+    ].join(' · ');
+  }
 
   /// Same engine the web POS runs: which promotions apply to this ticket.
   Future<void> evaluatePromotions(Cart cart) async {
@@ -193,7 +210,16 @@ class StaffApi {
 
   /// Waiter / cashier "Send to kitchen": order now, pay later.
   Future<OrderResult> sendToKitchen(Cart cart) async {
-    final r = await api.post('/pos/create-order', _orderBody(cart));
+    final body = _orderBody(cart);
+    final dynamic r;
+    try {
+      r = await api.post('/pos/create-order', body);
+    } on ApiException catch (e) {
+      if (!e.isNetwork) rethrow;
+      await OfflineQueue.instance
+          .add('/pos/create-order', body, _offlineLabel(cart));
+      return OrderResult(tokenNo: '—', offline: true);
+    }
     return OrderResult(
         tokenNo: '${r['tokenNo']}',
         orderId: toInt(r['orderId']),
@@ -203,21 +229,38 @@ class StaffApi {
   /// Cashier "Pay now": order and invoice in one go.
   Future<OrderResult> payNewOrder(
       Cart cart, Totals t, List<PaymentLine> payments,
-      {int loyaltyPoints = 0}) async {
-    final r = await api.post('/pos/create-order-and-invoice', {
+      {int loyaltyPoints = 0, Map<String, dynamic>? payLater}) async {
+    final body = {
       ..._orderBody(cart),
       'netTotal': t.subtotal,
       'taxTotal': t.tax,
       'serviceChargeTotal': t.serviceCharge,
       'total': t.total,
-      'selectedPaymentType': payments.last.paymentTypeId,
+      'selectedPaymentType':
+          payments.isEmpty ? null : payments.last.paymentTypeId,
       'discountType': cart.discountPercent ? 'percentage' : 'fixed',
       'discountValue': cart.discountPercent ? cart.discount : t.discount,
       'discountTotal': t.discount,
       'promotionDiscountTotal': t.promo,
       'loyaltyPointsRedeemed': loyaltyPoints,
       'payments': payments.map((p) => p.toJson()).toList(),
-    });
+      if (payLater != null) 'payLater': payLater,
+    };
+    final dynamic r;
+    try {
+      r = await api.post('/pos/create-order-and-invoice', body);
+    } on ApiException catch (e) {
+      // Only plain sales are kept offline; gift cards, room charges, points
+      // and pay-later need the server to check them first.
+      final simple = payLater == null &&
+          cart.room == null &&
+          loyaltyPoints == 0 &&
+          payments.every((p) => p.giftCardCode == null);
+      if (!e.isNetwork || !simple) rethrow;
+      await OfflineQueue.instance
+          .add('/pos/create-order-and-invoice', body, _offlineLabel(cart));
+      return OrderResult(tokenNo: '—', offline: true);
+    }
     return OrderResult(
         tokenNo: '${r['tokenNo']}',
         orderId: toInt(r['orderId']),
@@ -249,7 +292,9 @@ class StaffApi {
   /// Settle open orders (e.g. a table's bill).
   Future<dynamic> payOrders(List<int> orderIds, PaymentSummary s,
       double discount, List<PaymentLine> payments,
-      {int loyaltyPoints = 0, Customer? customer}) async {
+      {int loyaltyPoints = 0,
+      Customer? customer,
+      Map<String, dynamic>? payLater}) async {
     final total =
         round2((s.total - discount).clamp(0, double.infinity).toDouble());
     final r = await api.post('/orders/complete-and-pay-order', {
@@ -258,7 +303,8 @@ class StaffApi {
       'taxTotal': s.tax,
       'serviceChargeTotal': s.serviceCharge,
       'total': total,
-      'selectedPaymentType': payments.last.paymentTypeId,
+      'selectedPaymentType':
+          payments.isEmpty ? null : payments.last.paymentTypeId,
       'discountType': 'fixed',
       'discountValue': discount,
       'discountTotal': discount,
@@ -266,8 +312,20 @@ class StaffApi {
       if (customer != null)
         'customerId': {'phone': customer.phone, 'name': customer.name},
       'payments': payments.map((p) => p.toJson()).toList(),
+      if (payLater != null) 'payLater': payLater,
     });
     return r['invoiceNo'] ?? r['invoiceId'];
+  }
+
+  /// Customer account: what they owe and their credit limit (null = none).
+  Future<({double outstanding, double? limit})> customerCredit(
+      String phone) async {
+    final r = await api.get('/customers/${Uri.encodeComponent(phone)}/credit');
+    final m = r is Map ? r : const {};
+    return (
+      outstanding: toDouble(m['outstanding']),
+      limit: m['credit_limit'] == null ? null : toDouble(m['credit_limit']),
+    );
   }
 
   Future<void> cancelOrders(List<int> orderIds) =>

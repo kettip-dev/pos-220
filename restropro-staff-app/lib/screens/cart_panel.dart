@@ -140,7 +140,13 @@ class _CartPanelState extends State<CartPanel> {
       final r = await api.sendToKitchen(cart);
       if (!mounted) return;
       final where = cart.table != null ? ' for ${cart.table!.title}' : '';
-      showMessage(context, 'Order sent$where · Token #${r.tokenNo}');
+      if (r.offline) {
+        showMessage(context,
+            tr('No connection. Order saved on this tablet and will be sent automatically.'),
+            error: true);
+      } else {
+        showMessage(context, 'Order sent$where · Token #${r.tokenNo}');
+      }
       cart.clear();
       _finish();
     } on ApiException catch (e) {

@@ -4,7 +4,9 @@ import '../widgets/app_icon.dart';
 import 'package:provider/provider.dart';
 
 import '../core/staff_api.dart';
+import '../core/offline_queue.dart';
 import '../state/alerts.dart';
+import '../widgets/offline_banner.dart';
 import '../state/background_alerts.dart';
 import '../state/cart.dart';
 import '../state/pos_data.dart';
@@ -61,6 +63,7 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
     )..start();
     WidgetsBinding.instance.addObserver(this);
     BackgroundAlerts.start();
+    OfflineQueue.instance.start(context.read<StaffApi>().api);
   }
 
   void _showAlert(StaffAlert a) {
@@ -164,6 +167,7 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
     WidgetsBinding.instance.removeObserver(this);
     _alerts?.dispose();
     BackgroundAlerts.stop();
+    OfflineQueue.instance.stop();
     _sale.dispose();
     super.dispose();
   }
@@ -333,23 +337,32 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
                     ],
                   ),
                 ),
-                Expanded(child: IndexedStack(index: _tab, children: pages)),
+                Expanded(
+                  child: Column(children: [
+                    const OfflineBanner(),
+                    Expanded(child: IndexedStack(index: _tab, children: pages)),
+                  ]),
+                ),
               ]),
             )
           : SafeArea(
               bottom: false,
-              child: ShellMenu(
-                menu: _menu(session),
-                child: IndexedStack(index: _tab, children: [
-                  for (var i = 0; i < pages.length; i++)
-                    ownHeader.contains(i)
-                        ? pages[i]
-                        : Column(children: [
-                            _slimTitle(titles[i], session),
-                            Expanded(child: pages[i]),
-                          ]),
-                ]),
-              ),
+              child: Column(children: [
+                const OfflineBanner(),
+                Expanded(
+                    child: ShellMenu(
+                  menu: _menu(session),
+                  child: IndexedStack(index: _tab, children: [
+                    for (var i = 0; i < pages.length; i++)
+                      ownHeader.contains(i)
+                          ? pages[i]
+                          : Column(children: [
+                              _slimTitle(titles[i], session),
+                              Expanded(child: pages[i]),
+                            ]),
+                  ]),
+                )),
+              ]),
             ),
       bottomNavigationBar: wide
           ? null
