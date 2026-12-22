@@ -23,10 +23,17 @@ import 'register_screen.dart';
 class PaymentScreen extends StatefulWidget {
   const PaymentScreen.newOrder({super.key, required Cart this.cart})
       : orderIds = null,
-        label = null;
+        label = null,
+        shares = null;
   const PaymentScreen.openOrders(
-      {super.key, required List<int> this.orderIds, required String this.label})
+      {super.key,
+      required List<int> this.orderIds,
+      required String this.label,
+      this.shares})
       : cart = null;
+
+  /// Equal-share split: pay one guest's share of the bill split [shares] ways.
+  final int? shares;
 
   final Cart? cart;
   final List<int>? orderIds;
@@ -163,6 +170,9 @@ class _PaymentScreenState extends State<PaymentScreen> {
       .clamp(0, double.infinity)
       .toDouble());
 
+  bool _shareApplied = false;
+  double? _share;
+
   void _resetAmount() {
     _replace = true;
     _amount.text = _remaining.toStringAsFixed(2);
@@ -170,6 +180,14 @@ class _PaymentScreenState extends State<PaymentScreen> {
     _receivedKhr.clear();
     _reference.clear();
     _gift = null;
+    final n = widget.shares;
+    if (n != null && n > 1 && !_shareApplied && _summary != null) {
+      _shareApplied = true;
+      _share = round2(_total / n);
+      final v = round2(_share! < _remaining ? _share! : _remaining);
+      _amount.text = v.toStringAsFixed(2);
+      _received.text = v.toStringAsFixed(2);
+    }
     if (mounted) setState(() {});
   }
 
@@ -1386,7 +1404,11 @@ class _PaymentScreenState extends State<PaymentScreen> {
             widget.cart!.dining.label,
             if (widget.cart!.table != null) widget.cart!.table!.title
           ].join(' · ')
-        : (widget.label ?? '');
+        : [
+            widget.label ?? '',
+            if (_share != null)
+              '${tr('1 share of')} ${widget.shares} · ${context.read<PosData>().money.format(_share!)}',
+          ].where((x) => x.isNotEmpty).join(' · ');
 
     final appBar = AppBar(
       backgroundColor: Colors.white,

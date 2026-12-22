@@ -1,6 +1,32 @@
 // Khmer wording; most entries reuse the web POS translations
 // (restropro-saas-frontend-main/public/locales/km).
 const Map<String, String> km = {
+  "Split bill": "បំបែកវិក្កយបត្រ",
+  "By items": "តាមមុខម្ហូប",
+  "By seat": "តាមកៅអី",
+  "Equal": "ចែកស្មើ",
+  "Choose items": "ជ្រើសមុខម្ហូប",
+  "Pick the items that go on a new check. The new check gets its own token and is paid on its own.":
+      "ជ្រើសមុខម្ហូបដែលដាក់ក្នុងវិក្កយបត្រថ្មី។ វិក្កយបត្រថ្មីមានលេខផ្ទាល់ខ្លួន ហើយបង់ដាច់ដោយឡែក។",
+  "No seats on these items yet. Set a seat on each item when ordering (tap the item in the ticket → Seat).":
+      "មុខម្ហូបទាំងនេះមិនទាន់មានកៅអីទេ។ កំណត់កៅអីពេលកម្ម៉ង់ (ចុចមុខម្ហូបក្នុងសំបុត្រ → កៅអី)។",
+  "Seat": "កៅអី",
+  "items without a seat stay on this check.":
+      "មុខដែលគ្មានកៅអី នៅលើវិក្កយបត្រនេះ។",
+  "Make a check for each seat": "បង្កើតវិក្កយបត្រតាមកៅអីនីមួយៗ",
+  "Split the total between guests": "ចែកសរុបក្នុងចំណោមភ្ញៀវ",
+  "guests": "ភ្ញៀវ",
+  "Each guest pays about": "ភ្ញៀវម្នាក់បង់ប្រហែល",
+  "Tax and service are shared too": "ពន្ធ និងសេវាក៏ចែកដែរ",
+  "Pay 1 share": "បង់ ១ ចំណែក",
+  "1 share of": "១ ចំណែកក្នុង",
+  "Nothing to split": "គ្មានអ្វីត្រូវបំបែក",
+  "new checks created": "វិក្កយបត្រថ្មីបានបង្កើត",
+  "Course": "វគ្គ",
+  "sent to the kitchen": "បានផ្ញើទៅផ្ទះបាយ",
+  "Nothing on hold": "គ្មានអ្វីកំពុងរង់ចាំ",
+  "Fire next course": "ផ្ញើវគ្គបន្ទាប់",
+  "On hold": "កំពុងរង់ចាំ",
   'Print web and app orders from this tablet':
       'បោះពុម្ពការកម្ម៉ង់ពីវេប និងកម្មវិធីតាមថេប្លេតនេះ',
   "Print agent": "ម៉ាស៊ីនបោះពុម្ពភ្នាក់ងារ",

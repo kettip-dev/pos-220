@@ -208,6 +208,346 @@ class _TableDetailScreenState extends State<TableDetailScreen>
     }
   }
 
+  // ── Split bill: by items, by seat, or equal shares (like the web) ──
+
+  Future<void> _splitBill(OrderGroup g) async {
+    final unpaid = g.orders.where((o) => !o.isPaid).toList();
+    if (unpaid.isEmpty) {
+      showMessage(context, tr('No unpaid orders on this table'));
+      return;
+    }
+    final money = context.read<PosData>().money;
+    final seatGroups = <int, List<OrderLine>>{};
+    var unseated = 0;
+    for (final o in unpaid) {
+      for (final l in o.items.where((l) => l.status != 'cancelled')) {
+        if (l.seat == null) {
+          unseated++;
+        } else {
+          seatGroups.putIfAbsent(l.seat!, () => []).add(l);
+        }
+      }
+    }
+    final seats = seatGroups.keys.toList()..sort();
+    final billTotal = _sum(unpaid.expand((o) => o.items));
+    var tab = 0;
+    var guests = (t.seats ?? 2).clamp(2, 20);
+    final choice = await showModalBottomSheet<String>(
+      context: context,
+      isScrollControlled: true,
+      useSafeArea: true,
+      backgroundColor: Colors.white,
+      shape: const RoundedRectangleBorder(
+          borderRadius: BorderRadius.vertical(top: Radius.circular(20))),
+      builder: (ctx) => StatefulBuilder(builder: (ctx, setSheet) {
+        Widget seg(int i, IconData icon, String label) => Expanded(
+              child: GestureDetector(
+                onTap: () => setSheet(() => tab = i),
+                child: AnimatedContainer(
+                  duration: const Duration(milliseconds: 150),
+                  height: 44,
+                  decoration: BoxDecoration(
+                      color: tab == i ? Colors.white : Colors.transparent,
+                      borderRadius: BorderRadius.circular(10)),
+                  child: Row(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        AppIcon(icon,
+                            size: 18, color: tab == i ? _green : _slate),
+                        const SizedBox(width: 6),
+                        Flexible(
+                          child: Text(tr(label),
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(
+                                  fontWeight: FontWeight.w800,
+                                  fontSize: 13,
+                                  color: tab == i ? _ink : _slate)),
+                        ),
+                      ]),
+                ),
+              ),
+            );
+        Widget primary(String label, VoidCallback? onTap) => SizedBox(
+              height: 52,
+              width: double.infinity,
+              child: FilledButton(
+                style: FilledButton.styleFrom(
+                    backgroundColor: _green,
+                    shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(12))),
+                onPressed: onTap,
+                child: Text(label,
+                    style: const TextStyle(
+                        fontWeight: FontWeight.w800, fontSize: 15)),
+              ),
+            );
+        final body = switch (tab) {
+          0 =>
+            Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+              Text(
+                  tr('Pick the items that go on a new check. The new check gets its own token and is paid on its own.'),
+                  style: const TextStyle(color: _slate)),
+              const SizedBox(height: 16),
+              primary(tr('Choose items'), () => Navigator.pop(ctx, 'items')),
+            ]),
+          1 =>
+            Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+              if (seats.isEmpty)
+                Text(
+                    tr('No seats on these items yet. Set a seat on each item when ordering (tap the item in the ticket → Seat).'),
+                    style: const TextStyle(color: _slate))
+              else ...[
+                for (final s in seats)
+                  Container(
+                    margin: const EdgeInsets.only(bottom: 6),
+                    padding: const EdgeInsets.symmetric(
+                        horizontal: 14, vertical: 12),
+                    decoration: BoxDecoration(
+                        color: _soft, borderRadius: BorderRadius.circular(12)),
+                    child: Row(children: [
+                      Text('${tr('Seat')} $s',
+                          style: const TextStyle(
+                              fontWeight: FontWeight.w800, color: _ink)),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: Text(
+                            seatGroups[s]!
+                                .map((l) => '${l.quantity}× ${l.title}')
+                                .join(', '),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style:
+                                const TextStyle(fontSize: 13, color: _slate)),
+                      ),
+                      Text(money.format(_sum(seatGroups[s]!)),
+                          style: const TextStyle(
+                              fontWeight: FontWeight.w800, color: _ink)),
+                    ]),
+                  ),
+                if (unseated > 0)
+                  Padding(
+                    padding: const EdgeInsets.only(top: 2, bottom: 6),
+                    child: Text(
+                        '$unseated ${tr('items without a seat stay on this check.')}',
+                        style: const TextStyle(fontSize: 12, color: _slate)),
+                  ),
+                const SizedBox(height: 10),
+                primary(
+                    '${tr('Make a check for each seat')} (${unseated > 0 ? seats.length + 1 : seats.length})',
+                    (seats.length + (unseated > 0 ? 1 : 0)) < 2
+                        ? null
+                        : () => Navigator.pop(ctx, 'seats')),
+              ],
+            ]),
+          _ => Column(children: [
+              Text(tr('Split the total between guests'),
+                  style: const TextStyle(color: _slate)),
+              const SizedBox(height: 14),
+              Row(mainAxisAlignment: MainAxisAlignment.center, children: [
+                IconButton.filled(
+                  style: IconButton.styleFrom(
+                      backgroundColor: _soft,
+                      foregroundColor: _ink,
+                      minimumSize: const Size(52, 52)),
+                  onPressed: guests > 2 ? () => setSheet(() => guests--) : null,
+                  icon: const AppIcon(Icons.remove, color: _ink),
+                ),
+                SizedBox(
+                  width: 110,
+                  child: Column(children: [
+                    Text('$guests',
+                        style: const TextStyle(
+                            fontSize: 36,
+                            fontWeight: FontWeight.w900,
+                            color: _ink)),
+                    Text(tr('guests'),
+                        style: const TextStyle(fontSize: 12, color: _slate)),
+                  ]),
+                ),
+                IconButton.filled(
+                  style: IconButton.styleFrom(
+                      backgroundColor: _soft,
+                      foregroundColor: _ink,
+                      minimumSize: const Size(52, 52)),
+                  onPressed:
+                      guests < 20 ? () => setSheet(() => guests++) : null,
+                  icon: const AppIcon(Icons.add, color: _ink),
+                ),
+              ]),
+              const SizedBox(height: 14),
+              Container(
+                width: double.infinity,
+                padding: const EdgeInsets.symmetric(vertical: 14),
+                decoration: BoxDecoration(
+                    color: const Color(0xFFEAF6E8),
+                    borderRadius: BorderRadius.circular(14)),
+                child: Column(children: [
+                  Text(tr('Each guest pays about'),
+                      style: const TextStyle(fontSize: 12, color: _slate)),
+                  Text(money.format(billTotal / guests),
+                      style: const TextStyle(
+                          fontSize: 28,
+                          fontWeight: FontWeight.w900,
+                          color: Color(0xFF2E7D32))),
+                  Text(tr('Tax and service are shared too'),
+                      style: const TextStyle(fontSize: 11, color: _slate)),
+                ]),
+              ),
+              const SizedBox(height: 14),
+              primary(tr('Pay 1 share'), () => Navigator.pop(ctx, 'equal')),
+            ]),
+        };
+        return Padding(
+          padding: EdgeInsets.fromLTRB(
+              16, 10, 16, 16 + MediaQuery.paddingOf(ctx).bottom),
+          child: Column(mainAxisSize: MainAxisSize.min, children: [
+            Container(
+                width: 40,
+                height: 4,
+                decoration: BoxDecoration(
+                    color: const Color(0xFFCBD5E1),
+                    borderRadius: BorderRadius.circular(2))),
+            const SizedBox(height: 12),
+            Row(children: [
+              Text(tr('Split bill'),
+                  style: const TextStyle(
+                      fontSize: 18, fontWeight: FontWeight.w900, color: _ink)),
+              const Spacer(),
+              Text(money.format(billTotal),
+                  style: const TextStyle(
+                      fontSize: 18, fontWeight: FontWeight.w900, color: _ink)),
+            ]),
+            const SizedBox(height: 12),
+            Container(
+              padding: const EdgeInsets.all(4),
+              decoration: BoxDecoration(
+                  color: _soft, borderRadius: BorderRadius.circular(12)),
+              child: Row(children: [
+                seg(0, Icons.receipt_long, 'By items'),
+                seg(1, Icons.event_seat_outlined, 'By seat'),
+                seg(2, Icons.people_alt_outlined, 'Equal'),
+              ]),
+            ),
+            const SizedBox(height: 16),
+            body,
+          ]),
+        );
+      }),
+    );
+    if (!mounted || choice == null) return;
+    switch (choice) {
+      case 'items':
+        await _splitCheck(g);
+      case 'seats':
+        await _splitBySeat(unpaid);
+      case 'equal':
+        final done = await Navigator.of(context).push<bool>(MaterialPageRoute(
+            builder: (_) => PaymentScreen.openOrders(
+                orderIds: g.unpaidOrderIds, label: t.title, shares: guests)));
+        if (mounted) {
+          if (done == true) {
+            refresh(silent: true);
+          }
+        }
+    }
+  }
+
+  /// One check per seat: every seat's items move to a new check, except the
+  /// first seat when all items have a seat (it keeps the original check).
+  Future<void> _splitBySeat(List<KitchenOrder> unpaid) async {
+    final api = context.read<StaffApi>();
+    var made = 0;
+    try {
+      for (final o in unpaid) {
+        final lines = o.items.where((l) => l.status != 'cancelled').toList();
+        final bySeat = <int, Map<int, int>>{};
+        for (final l in lines.where((l) => l.seat != null)) {
+          bySeat.putIfAbsent(l.seat!, () => {})[l.id] = l.quantity;
+        }
+        final seats = bySeat.keys.toList()..sort();
+        final allSeated = lines.every((l) => l.seat != null);
+        for (final s in allSeated ? seats.skip(1) : seats) {
+          await api.splitCheck(o.id, bySeat[s]!);
+          made++;
+        }
+      }
+      if (mounted) {
+        showMessage(
+            context,
+            made == 0
+                ? tr('Nothing to split')
+                : '$made ${tr('new checks created')}');
+      }
+    } on ApiException catch (e) {
+      if (mounted) showMessage(context, e.message, error: true);
+    }
+    refresh(silent: true);
+  }
+
+  Future<void> _fire(KitchenOrder o) async {
+    final held = o.items.where((l) => l.held).map((l) => l.course ?? 2);
+    if (held.isEmpty) return;
+    final next = held.reduce((a, b) => a < b ? a : b);
+    try {
+      final n = await context.read<StaffApi>().fireCourse(o.id, course: next);
+      if (mounted) {
+        showMessage(
+            context,
+            n > 0
+                ? '${tr('Course')} $next ${tr('sent to the kitchen')}'
+                : tr('Nothing on hold'));
+      }
+    } on ApiException catch (e) {
+      if (mounted) showMessage(context, e.message, error: true);
+    }
+    refresh(silent: true);
+  }
+
+  Widget _tag(String text, Color c) => Container(
+        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1),
+        decoration: BoxDecoration(
+            color: c.withValues(alpha: 0.1),
+            borderRadius: BorderRadius.circular(6)),
+        child: Text(text,
+            style:
+                TextStyle(fontSize: 11, fontWeight: FontWeight.w800, color: c)),
+      );
+
+  Widget _quickActions(OrderGroup g) {
+    Widget chip(IconData icon, String label, VoidCallback onTap) => Padding(
+          padding: const EdgeInsets.only(right: 8),
+          child: Material(
+            color: Colors.white,
+            borderRadius: BorderRadius.circular(12),
+            child: InkWell(
+              borderRadius: BorderRadius.circular(12),
+              onTap: onTap,
+              child: Padding(
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 14, vertical: 11),
+                child: Row(mainAxisSize: MainAxisSize.min, children: [
+                  AppIcon(icon, size: 18, color: _ink),
+                  const SizedBox(width: 6),
+                  Text(tr(label),
+                      style: const TextStyle(
+                          fontWeight: FontWeight.w700, color: _ink)),
+                ]),
+              ),
+            ),
+          ),
+        );
+    return SingleChildScrollView(
+      scrollDirection: Axis.horizontal,
+      child: Row(children: [
+        chip(Icons.call_split, 'Split bill', () => _splitBill(g)),
+        chip(Icons.open_with, 'Move table', _moveTable),
+        if (!t.isLinked) chip(Icons.merge_type, 'Merge table', _mergeTable),
+        if (t.isLinked) chip(Icons.link_off, 'Unlink tables', _unlink),
+        chip(Icons.swap_horiz, 'Move items', () => _moveItems(g)),
+      ]),
+    );
+  }
+
   Future<void> _printBill(OrderGroup g) =>
       printBill(context, g.unpaidOrderIds, t.title);
 
@@ -379,6 +719,15 @@ class _TableDetailScreenState extends State<TableDetailScreen>
                         : const Color(0xFFB45309))),
           ),
           const Spacer(),
+          if (o.items.any((l) => l.held))
+            TextButton.icon(
+              onPressed: () => _fire(o),
+              icon: const AppIcon(Icons.local_fire_department,
+                  size: 18, color: Color(0xFFEA580C)),
+              label: Text(tr('Fire next course'),
+                  style: const TextStyle(
+                      color: Color(0xFFEA580C), fontWeight: FontWeight.w800)),
+            ),
           if (o.items.any((l) => l.status == 'completed'))
             TextButton(
               onPressed: () =>
@@ -435,20 +784,35 @@ class _TableDetailScreenState extends State<TableDetailScreen>
                             style: const TextStyle(fontSize: 12, color: _slate),
                             child: _subtitle(l)!),
                       const SizedBox(height: 3),
-                      Row(children: [
-                        Container(
-                            width: 7,
-                            height: 7,
-                            decoration: BoxDecoration(
-                                color: itemStatusColor(l.status),
-                                shape: BoxShape.circle)),
-                        const SizedBox(width: 5),
-                        Text(tr(l.statusLabel),
-                            style: TextStyle(
-                                fontSize: 12,
-                                fontWeight: FontWeight.w600,
-                                color: itemStatusColor(l.status))),
-                      ]),
+                      Wrap(
+                          spacing: 8,
+                          crossAxisAlignment: WrapCrossAlignment.center,
+                          children: [
+                            Row(mainAxisSize: MainAxisSize.min, children: [
+                              Container(
+                                  width: 7,
+                                  height: 7,
+                                  decoration: BoxDecoration(
+                                      color: l.held
+                                          ? _slate
+                                          : itemStatusColor(l.status),
+                                      shape: BoxShape.circle)),
+                              const SizedBox(width: 5),
+                              Text(l.held ? tr('On hold') : tr(l.statusLabel),
+                                  style: TextStyle(
+                                      fontSize: 12,
+                                      fontWeight: FontWeight.w600,
+                                      color: l.held
+                                          ? _slate
+                                          : itemStatusColor(l.status))),
+                            ]),
+                            if (l.course != null && l.course! > 1 || l.held)
+                              _tag(
+                                  'C${l.course ?? 2}', const Color(0xFFEA580C)),
+                            if (l.seat != null)
+                              _tag('${tr('Seat')} ${l.seat}',
+                                  const Color(0xFF4F46E5)),
+                          ]),
                     ]),
               ),
               Column(crossAxisAlignment: CrossAxisAlignment.end, children: [
@@ -529,7 +893,7 @@ class _TableDetailScreenState extends State<TableDetailScreen>
                   case 'items':
                     if (g != null) _moveItems(g);
                   case 'split':
-                    if (g != null) _splitCheck(g);
+                    if (g != null) _splitBill(g);
                   case 'bill':
                     if (g != null) _printBill(g);
                 }
@@ -564,7 +928,7 @@ class _TableDetailScreenState extends State<TableDetailScreen>
                       value: 'split',
                       child: ListTile(
                           leading: AppIcon(Icons.call_split),
-                          title: Text(tr('Split check')))),
+                          title: Text(tr('Split bill')))),
                 if (hasOrders)
                   PopupMenuItem(
                       value: 'bill',
@@ -594,6 +958,11 @@ class _TableDetailScreenState extends State<TableDetailScreen>
                               children: [
                                 _header(g, money),
                                 const SizedBox(height: 10),
+                                if (canManage &&
+                                    g.orders.any((o) => !o.isPaid)) ...[
+                                  _quickActions(g),
+                                  const SizedBox(height: 10),
+                                ],
                                 for (final o in g.orders) ...[
                                   _orderBlock(o, money, api),
                                   const SizedBox(height: 8),
