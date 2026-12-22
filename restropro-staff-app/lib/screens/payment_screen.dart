@@ -1065,7 +1065,7 @@ class _PaymentScreenState extends State<PaymentScreen> {
     Widget stat(String label, String big, String? small, {Color? color}) =>
         Expanded(
           child: Container(
-            height: 72,
+            constraints: const BoxConstraints(minHeight: 72),
             padding: const EdgeInsets.fromLTRB(12, 8, 12, 8),
             decoration: BoxDecoration(
                 color: _soft, borderRadius: BorderRadius.circular(12)),
@@ -1143,45 +1143,51 @@ class _PaymentScreenState extends State<PaymentScreen> {
       padding: EdgeInsets.fromLTRB(
           12, 10, 12, 10 + MediaQuery.paddingOf(context).bottom),
       child: wide
-          ? Row(children: [
-              if (cash) ...[
-                stat(
-                    tr('Cash received'),
-                    m.format(received),
-                    usdStore
-                        ? '≈ ${m.khr((received * data.usdToKhr / 100).round() * 100)}'
-                        : null),
-                const SizedBox(width: 8),
-                stat(
-                    tr('Change due'),
-                    change > 0 ? m.format(change) : '—',
-                    change > 0 && usdStore
-                        ? '${tr('or')} ${m.khr((change * data.usdToKhr / 100).round() * 100)}'
-                        : null,
-                    color: change > 0 ? _greenDark : null),
-                const SizedBox(width: 8),
-              ] else
-                const Spacer(),
-              Expanded(flex: 2, child: button),
-            ])
+          ? IntrinsicHeight(
+              child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                  if (cash) ...[
+                    stat(
+                        tr('Cash received'),
+                        m.format(received),
+                        usdStore
+                            ? '≈ ${m.khr((received * data.usdToKhr / 100).round() * 100)}'
+                            : null),
+                    const SizedBox(width: 8),
+                    stat(
+                        tr('Change due'),
+                        change > 0 ? m.format(change) : '—',
+                        change > 0 && usdStore
+                            ? '${tr('or')} ${m.khr((change * data.usdToKhr / 100).round() * 100)}'
+                            : null,
+                        color: change > 0 ? _greenDark : null),
+                    const SizedBox(width: 8),
+                  ] else
+                    const Spacer(),
+                  Expanded(flex: 2, child: Center(child: button)),
+                ]))
           : Column(mainAxisSize: MainAxisSize.min, children: [
               if (cash)
-                Row(children: [
-                  stat(
-                      tr('Cash received'),
-                      m.format(received),
-                      usdStore
-                          ? '≈ ${m.khr((received * data.usdToKhr / 100).round() * 100)}'
-                          : null),
-                  const SizedBox(width: 8),
-                  stat(
-                      tr('Change due'),
-                      change > 0 ? m.format(change) : '—',
-                      change > 0 && usdStore
-                          ? '${tr('or')} ${m.khr((change * data.usdToKhr / 100).round() * 100)}'
-                          : null,
-                      color: change > 0 ? _greenDark : null),
-                ]),
+                IntrinsicHeight(
+                    child: Row(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                      stat(
+                          tr('Cash received'),
+                          m.format(received),
+                          usdStore
+                              ? '≈ ${m.khr((received * data.usdToKhr / 100).round() * 100)}'
+                              : null),
+                      const SizedBox(width: 8),
+                      stat(
+                          tr('Change due'),
+                          change > 0 ? m.format(change) : '—',
+                          change > 0 && usdStore
+                              ? '${tr('or')} ${m.khr((change * data.usdToKhr / 100).round() * 100)}'
+                              : null,
+                          color: change > 0 ? _greenDark : null),
+                    ])),
               if (cash) const SizedBox(height: 8),
               button,
             ]),

@@ -254,7 +254,7 @@ const Map<String, String> km = {
   'Paid with': 'បង់ដោយ',
   'Password': 'ពាក្យសម្ងាត់',
   'Pay': 'គិតលុយ',
-  'Pay / Settle': 'ទូទាត់ / គិតលុយ',
+  'Pay / Settle': 'គិតលុយ',
   'Payable Total': 'សរុបត្រូវទូទាត់',
   'Payment complete': 'ការទូទាត់បានបញ្ចប់',
   'Payment method': 'វិធីសាស្ត្រទូទាត់',

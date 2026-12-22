@@ -153,7 +153,8 @@ class TableCard extends StatelessWidget {
                   children: [
                     Text(
                         [
-                          if (table.tokens != null) '#${table.tokens}',
+                          if (table.tokens != null)
+                            '#${table.tokens!.replaceAll(RegExp(r'[\[\]"]'), '')}',
                           '${table.itemsCount} ${tr('items')}',
                         ].join(' · '),
                         maxLines: 1,
@@ -275,9 +276,13 @@ class _ActionButton extends StatelessWidget {
           child: Row(mainAxisSize: MainAxisSize.min, children: [
             AppIcon(icon, size: 18, color: fg),
             const SizedBox(width: 6),
-            Text(label,
-                style: TextStyle(
-                    color: fg, fontWeight: FontWeight.w800, fontSize: 14)),
+            Flexible(
+              child: Text(label,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                      color: fg, fontWeight: FontWeight.w800, fontSize: 14)),
+            ),
           ]),
         ),
       ),

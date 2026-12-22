@@ -163,7 +163,11 @@ class LiveTable {
       rotation: toDouble(j['rotation']),
       activeOrderId: active,
       activeOrderIds: allIds.isEmpty && active != null ? [active] : allIds,
-      tokens: (j['active_order_tokens'] ?? j['active_order_token'])?.toString(),
+      // The server may send a JSON-ish list like "[1]" or "[1,2]".
+      tokens: (j['active_order_tokens'] ?? j['active_order_token'])
+          ?.toString()
+          .replaceAll(RegExp(r'[\[\]"\s]'), '')
+          .replaceAll(',', ', '),
       orderDate: DateTime.tryParse((j['active_order_date'] ?? '').toString())
           ?.toLocal(),
       orderStatus: j['active_order_status']?.toString(),
