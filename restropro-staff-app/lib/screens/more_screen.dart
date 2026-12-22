@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import '../l10n/l10n.dart';
 import '../widgets/app_icon.dart';
 import 'print_agent_screen.dart';
+import 'owner_screen.dart';
 import 'package:provider/provider.dart';
 
 import '../core/api.dart';
@@ -26,6 +27,15 @@ class MoreScreen extends StatelessWidget {
     return ListView(
       padding: EdgeInsets.only(bottom: MediaQuery.paddingOf(context).bottom),
       children: [
+        if (session.canSeeOwner)
+          ListTile(
+            leading: const AppIcon(Icons.insights),
+            title: Text(tr('Owner view')),
+            subtitle:
+                Text(tr('Today\'s sales, open bills, top items, cash drawers')),
+            trailing: const AppIcon(Icons.chevron_right),
+            onTap: () => open(const OwnerScreen()),
+          ),
         ListTile(
           leading: const AppIcon(Icons.point_of_sale),
           title: Text(tr('Register')),

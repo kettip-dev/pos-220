@@ -10,6 +10,7 @@ import 'dart:async';
 import '../core/print_agent.dart';
 import '../widgets/staff_pin.dart';
 import 'print_agent_screen.dart';
+import 'owner_screen.dart';
 import '../state/alerts.dart';
 import '../widgets/offline_banner.dart';
 import '../state/background_alerts.dart';
@@ -442,6 +443,9 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
           case 'refresh':
             await context.read<PosData>().load(force: true);
             if (mounted) showMessage(context, tr('Menu and tables refreshed'));
+          case 'owner':
+            await Navigator.of(context)
+                .push(MaterialPageRoute(builder: (_) => const OwnerScreen()));
           case 'lock':
             if (!session.hasPin) {
               final ok = await setPinFlow(context, firstTime: true);
@@ -486,6 +490,13 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
               subtitle: Text('$who')),
         ),
         const PopupMenuDivider(),
+        if (session.canSeeOwner)
+          PopupMenuItem(
+              value: 'owner',
+              child: ListTile(
+                  leading: const AppIcon(Icons.insights),
+                  title: Text(tr('Owner view')),
+                  subtitle: Text(tr('Today at a glance')))),
         PopupMenuItem(
             value: 'lock',
             child: ListTile(

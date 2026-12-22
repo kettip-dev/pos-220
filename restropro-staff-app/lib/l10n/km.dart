@@ -1,6 +1,37 @@
 // Khmer wording; most entries reuse the web POS translations
 // (restropro-saas-frontend-main/public/locales/km).
 const Map<String, String> km = {
+  "Owner view": "ទិដ្ឋភាពម្ចាស់",
+  "Today's sales, open bills, top items, cash drawers":
+      "ការលក់ថ្ងៃនេះ វិក្កយបត្រមិនទាន់បង់ មុខលក់ដាច់ ថតលុយ",
+  "Today at a glance": "ថ្ងៃនេះមួយភ្លែត",
+  "Today": "ថ្ងៃនេះ",
+  "updated": "ធ្វើបច្ចុប្បន្នភាព",
+  "Your account needs the Dashboard permission to see this.":
+      "គណនីរបស់អ្នកត្រូវការសិទ្ធិ Dashboard ដើម្បីមើល។",
+  "Sales today": "លក់ថ្ងៃនេះ",
+  "Open bills": "វិក្កយបត្រមិនទាន់បង់",
+  "Average bill": "វិក្កយបត្រមធ្យម",
+  "not paid yet": "មិនទាន់បង់",
+  "paid bills": "វិក្កយបត្របានបង់",
+  "cancelled": "បានបោះបង់",
+  "New today": "ថ្មីថ្ងៃនេះ",
+  "vs yesterday": "ធៀបម្សិលមិញ",
+  "Sales by hour": "លក់តាមម៉ោង",
+  "No sales yet today": "មិនទាន់មានការលក់ថ្ងៃនេះ",
+  "Top items today": "មុខលក់ដាច់ថ្ងៃនេះ",
+  "No items sold yet": "មិនទាន់លក់មុខណាទេ",
+  "sold": "បានលក់",
+  "Payments": "ការបង់ប្រាក់",
+  "No payments yet today": "មិនទាន់មានការបង់ប្រាក់ថ្ងៃនេះ",
+  "Cash drawers today": "ថតលុយថ្ងៃនេះ",
+  "No register sessions today, or no permission to see them.":
+      "គ្មានវេនថតលុយថ្ងៃនេះ ឬគ្មានសិទ្ធិមើល។",
+  "Closed": "បិទ",
+  "Sales": "លក់",
+  "Not counted yet": "មិនទាន់រាប់",
+  "over": "លើស",
+  "short": "ខ្វះ",
   "Switch staff": "ប្តូរបុគ្គលិក",
   "Lock and pick a person": "ចាក់សោ ហើយជ្រើសអ្នកប្រើ",
   "Staff PIN": "លេខ PIN បុគ្គលិក",

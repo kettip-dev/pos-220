@@ -41,6 +41,9 @@ class Session extends ChangeNotifier {
       profiles.where((p) => p.username == username).firstOrNull;
   bool get hasPin => me?.pinHash != null;
 
+  /// Owner view needs the Dashboard permission (admins always).
+  bool get canSeeOwner => isAdmin || scopes.contains('DASHBOARD');
+
   /// Managers can approve voids, refunds and big discounts themselves.
   bool get isManager => isAdmin || scopes.contains('SETTINGS');
   String? username;
