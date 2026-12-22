@@ -1,6 +1,36 @@
 // Khmer wording; most entries reuse the web POS translations
 // (restropro-saas-frontend-main/public/locales/km).
 const Map<String, String> km = {
+  'Print web and app orders from this tablet':
+      'បោះពុម្ពការកម្ម៉ង់ពីវេប និងកម្មវិធីតាមថេប្លេតនេះ',
+  "Print agent": "ម៉ាស៊ីនបោះពុម្ពភ្នាក់ងារ",
+  "Connected · printing": "បានភ្ជាប់ · កំពុងបោះពុម្ព",
+  "Connecting…": "កំពុងភ្ជាប់…",
+  "Token rejected": "Token មិនត្រឹមត្រូវ",
+  "Cannot reach the server": "មិនអាចភ្ជាប់ម៉ាស៊ីនមេ",
+  "Off": "បិទ",
+  "Use this tablet as print agent": "ប្រើថេប្លេតនេះជាភ្នាក់ងារបោះពុម្ព",
+  "Printed": "បានបោះពុម្ព",
+  "Failed": "បរាជ័យ",
+  "Agent token": "Token ភ្នាក់ងារ",
+  "Saved": "បានរក្សាទុក",
+  "Paste": "បិទភ្ជាប់",
+  "Save and connect": "រក្សាទុក និងភ្ជាប់",
+  "Printers on this Wi-Fi": "ម៉ាស៊ីនបោះពុម្ពក្នុង Wi-Fi នេះ",
+  "Scan": "ស្វែងរក",
+  "Looking for printers…": "កំពុងស្វែងរកម៉ាស៊ីនបោះពុម្ព…",
+  "No network printers found yet. Tap Scan.":
+      "មិនទាន់រកឃើញម៉ាស៊ីនបោះពុម្ពទេ។ ចុច ស្វែងរក។",
+  "Test print": "សាកល្បងបោះពុម្ព",
+  "Drawer": "ថតលុយ",
+  "Drawer opened": "បានបើកថតលុយ",
+  "Test page sent": "បានផ្ញើទំព័រសាកល្បង",
+  "Recent print jobs": "ការបោះពុម្ពថ្មីៗ",
+  "An agent token starts with rpa_": "Token ភ្នាក់ងារចាប់ផ្តើមដោយ rpa_",
+  "On the web POS open Settings → Thermal Printers → Print Agents, tap Add Agent and copy the token. Use a separate agent for this tablet; one token works on one device at a time.":
+      "នៅលើ POS វេប បើក ការកំណត់ → ម៉ាស៊ីនបោះពុម្ព → Print Agents ចុច Add Agent ហើយចម្លង token។ ប្រើភ្នាក់ងារដាច់ដោយឡែកសម្រាប់ថេប្លេតនេះ។ token មួយប្រើបានលើឧបករណ៍មួយក្នុងពេលតែមួយ។",
+  "Keep the tablet charging and on the same Wi-Fi as the printers. It keeps printing with the screen off. If it is offline, jobs wait on the server for up to 15 minutes.":
+      "ទុកថេប្លេតឱ្យសាកថ្ម និងនៅ Wi-Fi ដូចម៉ាស៊ីនបោះពុម្ព។ វានៅតែបោះពុម្ពពេលបិទអេក្រង់។ បើវាដាច់ ការបោះពុម្ពរង់ចាំលើម៉ាស៊ីនមេរហូតដល់ ១៥ នាទី។",
   'orders': 'ការកម្ម៉ង់',
   'Cancelled': 'បានបោះបង់',
   'Pending': 'កំពុងរង់ចាំ',

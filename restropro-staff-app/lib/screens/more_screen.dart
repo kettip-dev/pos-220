@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import '../l10n/l10n.dart';
 import '../widgets/app_icon.dart';
+import 'print_agent_screen.dart';
 import 'package:provider/provider.dart';
 
 import '../core/api.dart';
@@ -52,6 +53,13 @@ class MoreScreen extends StatelessWidget {
           subtitle: Text(tr('Tile size, photos, price, ticket side')),
           trailing: const AppIcon(Icons.chevron_right),
           onTap: () => open(const PosLayoutScreen()),
+        ),
+        ListTile(
+          leading: const AppIcon(Icons.print_outlined),
+          title: Text(tr('Print agent')),
+          subtitle: Text(tr('Print web and app orders from this tablet')),
+          trailing: const AppIcon(Icons.chevron_right),
+          onTap: () => open(const PrintAgentScreen()),
         ),
         const Divider(),
         if (session.canCashier && session.canWaiter)

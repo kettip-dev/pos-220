@@ -5,6 +5,8 @@ import 'package:provider/provider.dart';
 
 import '../core/staff_api.dart';
 import '../core/offline_queue.dart';
+import '../core/print_agent.dart';
+import 'print_agent_screen.dart';
 import '../state/alerts.dart';
 import '../widgets/offline_banner.dart';
 import '../state/background_alerts.dart';
@@ -64,6 +66,7 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
     WidgetsBinding.instance.addObserver(this);
     BackgroundAlerts.start();
     OfflineQueue.instance.start(context.read<StaffApi>().api);
+    PrintAgent.instance.load(context.read<StaffApi>().api.baseUrl);
   }
 
   void _showAlert(StaffAlert a) {
@@ -168,6 +171,7 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
     _alerts?.dispose();
     BackgroundAlerts.stop();
     OfflineQueue.instance.stop();
+    PrintAgent.instance.disconnect();
     _sale.dispose();
     super.dispose();
   }
@@ -405,6 +409,10 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
           case 'refresh':
             await context.read<PosData>().load(force: true);
             if (mounted) showMessage(context, tr('Menu and tables refreshed'));
+          case 'agent':
+            await Navigator.of(context).push(
+                MaterialPageRoute(builder: (_) => const PrintAgentScreen()));
+            if (mounted) setState(() {});
           case 'alerts':
             await _alertSettings();
           case 'lang':
@@ -449,6 +457,16 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
                 title: Text(tr('Alerts')),
                 subtitle: Text(
                     AlertWatcher.sound ? tr('Sound on') : tr('Sound off')))),
+        PopupMenuItem(
+            value: 'agent',
+            child: ListTile(
+                leading: const AppIcon(Icons.print_outlined),
+                title: Text(tr('Print agent')),
+                subtitle: Text(tr(PrintAgent.instance.enabled
+                    ? (PrintAgent.instance.status.value == 'connected'
+                        ? 'Connected · printing'
+                        : 'Connecting…')
+                    : 'Off')))),
         PopupMenuItem(
             value: 'refresh',
             child: ListTile(
