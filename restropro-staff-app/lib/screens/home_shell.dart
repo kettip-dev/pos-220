@@ -5,7 +5,10 @@ import 'package:provider/provider.dart';
 
 import '../core/staff_api.dart';
 import '../core/offline_queue.dart';
+import 'dart:async';
+
 import '../core/print_agent.dart';
+import '../widgets/staff_pin.dart';
 import 'print_agent_screen.dart';
 import '../state/alerts.dart';
 import '../widgets/offline_banner.dart';
@@ -21,6 +24,9 @@ import 'order_screen.dart';
 import 'pickup_screen.dart';
 import 'requests_screen.dart';
 import 'tables_screen.dart';
+
+/// Last time anyone touched the screen (for auto-lock).
+DateTime lastStaffTouch = DateTime.now();
 
 class HomeShell extends StatefulWidget {
   const HomeShell({super.key, required this.mode});
@@ -67,6 +73,32 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
     BackgroundAlerts.start();
     OfflineQueue.instance.start(context.read<StaffApi>().api);
     PrintAgent.instance.load(context.read<StaffApi>().api.baseUrl);
+    _idleTimer =
+        Timer.periodic(const Duration(seconds: 15), (_) => _checkIdle());
+    _maybeAskPin();
+  }
+
+  // ── Staff PIN: ask once after a password sign-in; lock when idle ──
+  static final _askedPin = <String>{};
+  Timer? _idleTimer;
+
+  Future<void> _maybeAskPin() async {
+    final s = context.read<Session>();
+    if (s.hasPin || s.username == null || _askedPin.contains(s.username)) {
+      return;
+    }
+    _askedPin.add(s.username!);
+    await Future.delayed(const Duration(milliseconds: 600));
+    if (mounted) await setPinFlow(context, firstTime: true);
+  }
+
+  void _checkIdle() {
+    final s = context.read<Session>();
+    if (s.autoLockMinutes <= 0 || !s.hasPin) return;
+    if (DateTime.now().difference(lastStaffTouch).inMinutes >=
+        s.autoLockMinutes) {
+      s.lock();
+    }
   }
 
   void _showAlert(StaffAlert a) {
@@ -172,6 +204,7 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
     BackgroundAlerts.stop();
     OfflineQueue.instance.stop();
     PrintAgent.instance.disconnect();
+    _idleTimer?.cancel();
     _sale.dispose();
     super.dispose();
   }
@@ -409,6 +442,15 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
           case 'refresh':
             await context.read<PosData>().load(force: true);
             if (mounted) showMessage(context, tr('Menu and tables refreshed'));
+          case 'lock':
+            if (!session.hasPin) {
+              final ok = await setPinFlow(context, firstTime: true);
+              if (!ok) return;
+            }
+            session.lock();
+          case 'pin':
+            await staffPinSettings(context);
+            if (mounted) setState(() {});
           case 'agent':
             await Navigator.of(context).push(
                 MaterialPageRoute(builder: (_) => const PrintAgentScreen()));
@@ -444,6 +486,20 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
               subtitle: Text('$who')),
         ),
         const PopupMenuDivider(),
+        PopupMenuItem(
+            value: 'lock',
+            child: ListTile(
+                leading: const AppIcon(Icons.switch_account),
+                title: Text(tr('Switch staff')),
+                subtitle: Text(tr('Lock and pick a person')))),
+        PopupMenuItem(
+            value: 'pin',
+            child: ListTile(
+                leading: const AppIcon(Icons.pin),
+                title: Text(tr('Staff PIN')),
+                subtitle: Text(session.autoLockMinutes > 0
+                    ? '${tr('Auto-lock')} ${session.autoLockMinutes} ${tr('min')}'
+                    : (session.hasPin ? tr('PIN is set') : tr('No PIN yet'))))),
         PopupMenuItem(
             value: 'lang',
             child: ListTile(

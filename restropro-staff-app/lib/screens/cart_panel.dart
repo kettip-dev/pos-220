@@ -6,6 +6,7 @@ import 'package:provider/provider.dart';
 import '../core/api.dart';
 import '../core/staff_api.dart';
 import '../widgets/print_helpers.dart';
+import '../widgets/staff_pin.dart';
 import '../models/cart.dart';
 import '../models/menu.dart';
 import '../state/cart.dart';
@@ -246,7 +247,15 @@ class _CartPanelState extends State<CartPanel> {
         ),
       ),
     );
-    if (v != null) cart.setDiscount(v, percent: percent);
+    if (v == null || !mounted) return;
+    final sub = cart.totals(context.read<PosData>().serviceChargePct).subtotal;
+    final pct = percent ? v : (sub > 0 ? v / sub * 100 : 0);
+    if (pct >= bigDiscountPct &&
+        !await managerApproves(context,
+            '${tr('A discount of')} ${pct.round()}% ${tr('needs a manager PIN.')}')) {
+      return;
+    }
+    cart.setDiscount(v, percent: percent);
   }
 
   Future<void> _hold() async {

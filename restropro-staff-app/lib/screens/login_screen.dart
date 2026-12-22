@@ -85,7 +85,19 @@ class _LoginScreenState extends State<LoginScreen> {
   @override
   Widget build(BuildContext context) {
     final brand = Theme.of(context).colorScheme.primary;
+    final session = context.watch<Session>();
     return Scaffold(
+      appBar: session.profiles.isEmpty
+          ? null
+          : AppBar(
+              backgroundColor: Colors.white,
+              surfaceTintColor: Colors.white,
+              leading: IconButton(
+                  tooltip: tr('Back'),
+                  onPressed: session.backToStaff,
+                  icon: const AppIcon(Icons.arrow_back)),
+              title: Text(tr('Add staff')),
+            ),
       body: SafeArea(
         child: Center(
           child: SingleChildScrollView(

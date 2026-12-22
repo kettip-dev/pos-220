@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import '../widgets/print_helpers.dart';
+import '../widgets/staff_pin.dart';
 import '../l10n/l10n.dart';
 import '../widgets/app_icon.dart';
 import 'package:provider/provider.dart';
@@ -581,7 +582,14 @@ class _PaymentScreenState extends State<PaymentScreen> {
         ],
       ),
     );
-    if (v != null) {
+    if (v != null && mounted) {
+      final sub = _summary?.subtotal ?? 0;
+      final pct = sub > 0 ? v / sub * 100 : 0;
+      if (pct >= bigDiscountPct &&
+          !await managerApproves(context,
+              '${tr('A discount of')} ${pct.round()}% ${tr('needs a manager PIN.')}')) {
+        return;
+      }
       setState(
           () => _discount = v.clamp(0, _summary?.subtotal ?? 0).toDouble());
       _resetAmount();

@@ -1,6 +1,41 @@
 // Khmer wording; most entries reuse the web POS translations
 // (restropro-saas-frontend-main/public/locales/km).
 const Map<String, String> km = {
+  "Switch staff": "ប្តូរបុគ្គលិក",
+  "Lock and pick a person": "ចាក់សោ ហើយជ្រើសអ្នកប្រើ",
+  "Staff PIN": "លេខ PIN បុគ្គលិក",
+  "Auto-lock": "ចាក់សោស្វ័យប្រវត្តិ",
+  "min": "នាទី",
+  "PIN is set": "បានកំណត់ PIN",
+  "No PIN yet": "មិនទាន់មាន PIN",
+  "Who is working?": "តើនរណាកំពុងធ្វើការ?",
+  "Tap your name and enter your PIN": "ចុចឈ្មោះរបស់អ្នក ហើយបញ្ចូល PIN",
+  "Manager": "អ្នកគ្រប់គ្រង",
+  "Add staff": "បន្ថែមបុគ្គលិក",
+  "Sign in with password": "ចូលដោយពាក្យសម្ងាត់",
+  "No PIN is set for this person on this tablet. Sign in with the password once, then set a PIN.":
+      "មិនទាន់មាន PIN សម្រាប់អ្នកនេះលើថេប្លេតនេះទេ។ ចូលដោយពាក្យសម្ងាត់ម្តង រួចកំណត់ PIN។",
+  "They will need their password to sign in on this tablet again.":
+      "គេនឹងត្រូវការពាក្យសម្ងាត់ដើម្បីចូលម្តងទៀត។",
+  "Enter your PIN": "បញ្ចូល PIN របស់អ្នក",
+  "Too many wrong PINs. Sign in with the password.":
+      "PIN ខុសច្រើនដងពេក។ ចូលដោយពាក្យសម្ងាត់។",
+  "Wrong PIN": "PIN ខុស",
+  "Not you? Choose another person": "មិនមែនអ្នក? ជ្រើសអ្នកផ្សេង",
+  "Set your staff PIN": "កំណត់ PIN បុគ្គលិករបស់អ្នក",
+  "Enter a new PIN": "បញ្ចូល PIN ថ្មី",
+  "Enter the same PIN again": "បញ្ចូល PIN ដដែលម្តងទៀត",
+  "4 digits. Use it to switch staff on this tablet. Managers also use it to approve voids, refunds and discounts.":
+      "៤ ខ្ទង់។ ប្រើដើម្បីប្តូរបុគ្គលិកលើថេប្លេតនេះ។ អ្នកគ្រប់គ្រងក៏ប្រើវាដើម្បីអនុម័តការលុប ការសងប្រាក់ និងការបញ្ចុះតម្លៃ។",
+  "PINs did not match. Try again.": "PIN មិនដូចគ្នា។ សាកម្តងទៀត។",
+  "PIN saved": "បានរក្សាទុក PIN",
+  "Change my PIN": "ប្តូរ PIN របស់ខ្ញុំ",
+  "Set my PIN": "កំណត់ PIN របស់ខ្ញុំ",
+  "Set": "កំណត់",
+  "Lock the tablet when idle": "ចាក់សោថេប្លេតពេលមិនប្រើ",
+  "Never": "កុំ",
+  "A discount of": "ការបញ្ចុះតម្លៃ",
+  "needs a manager PIN.": "ត្រូវការ PIN អ្នកគ្រប់គ្រង។",
   "Split bill": "បំបែកវិក្កយបត្រ",
   "By items": "តាមមុខម្ហូប",
   "By seat": "តាមកៅអី",

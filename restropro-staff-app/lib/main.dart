@@ -7,6 +7,7 @@ import 'core/app_config.dart';
 import 'core/staff_api.dart';
 import 'screens/home_shell.dart';
 import 'screens/login_screen.dart';
+import 'screens/lock_screen.dart';
 import 'screens/mode_picker_screen.dart';
 import 'state/pos_data.dart';
 import 'state/pos_layout.dart';
@@ -101,8 +102,15 @@ class _Root extends StatelessWidget {
     if (!s.ready) {
       return const Scaffold(body: Center(child: CircularProgressIndicator()));
     }
+    final picker = s.profiles.isNotEmpty && !s.wantPassword;
+    if (picker && (s.locked || !s.isSignedIn)) return const LockScreen();
     if (!s.isSignedIn) return const LoginScreen();
     if (s.mode == null) return const ModePickerScreen();
-    return HomeShell(key: ValueKey(s.mode), mode: s.mode!);
+    lastStaffTouch = DateTime.now();
+    return Listener(
+      behavior: HitTestBehavior.translucent,
+      onPointerDown: (_) => lastStaffTouch = DateTime.now(),
+      child: HomeShell(key: ValueKey('${s.username}-${s.mode}'), mode: s.mode!),
+    );
   }
 }
