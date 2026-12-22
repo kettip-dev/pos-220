@@ -106,7 +106,8 @@ class PrintService {
           reference: reference,
           idempotencyKey: '$jobType:$batch:$id');
       final status = r['status']?.toString() ?? 'printed';
-      debugPrint('[print] $jobType "$reference" -> $name: $status ${r['message'] ?? ''}');
+      debugPrint(
+          '[print] $jobType "$reference" -> $name: $status ${r['message'] ?? ''}');
       if (autoCut && r['duplicate'] != true) {
         try {
           await api.printJob(id, base64Encode(Ticket.cutJob),
@@ -159,6 +160,7 @@ class PrintService {
         t.left('   ${l.detail}', size: 19);
     }
     t.rule();
+    t.lr('Total items', '${r.lines.fold(0, (n, l) => n + l.qty)}', bold: true);
     t.lr('Subtotal', m.format(r.subtotal));
     if (r.tax > 0) t.lr('Tax', m.format(r.tax));
     if (r.serviceCharge > 0) t.lr('Service charge', m.format(r.serviceCharge));
@@ -249,11 +251,12 @@ class PrintService {
       }
       t.gap(4);
     }
+    t.rule();
+    t.lr('Total items', '${lines.fold(0, (n, l) => n + l.qty)}', bold: true);
     if (notes != null && notes.isNotEmpty) {
       t.rule();
       t.left('Order note: $notes', size: 22, bold: true);
     }
-    t.rule();
     t.center('*** END OF TICKET ***', size: 18, bold: true);
     return t;
   }

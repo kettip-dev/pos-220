@@ -78,14 +78,15 @@ class Ticket {
               ..color = const Color(0xFF000000)
               ..strokeWidth = h;
             if (r.thickLine) {
-              c.drawLine(Offset(pad, y + 6), Offset(width - pad, y + 6), paint);
+              c.drawLine(
+                  Offset(pad, y + 11), Offset(width - pad, y + 11), paint);
             } else {
               for (var x = pad; x < width - pad; x += 10) {
-                c.drawLine(Offset(x, y + 6), Offset(x + 5, y + 6), paint);
+                c.drawLine(Offset(x, y + 11), Offset(x + 5, y + 11), paint);
               }
             }
           });
-          heights.add(14);
+          heights.add(24);
         case _Kind.gap:
           ops.add((c, y) {});
           heights.add(r.size);
