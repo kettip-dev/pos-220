@@ -227,7 +227,7 @@ class TableCard extends StatelessWidget {
         // Busy tables are filled with a light tint of their status colour.
         color: busy
             ? Color.alphaBlend(c.withValues(alpha: 0.10), Colors.white)
-            : Colors.white,
+            : _slate100,
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(14),
           side: selected
@@ -338,7 +338,7 @@ class TableGrid extends StatelessWidget {
         (t.isOccupied ? 128 : 76) +
         (t.isOccupied && (t.isLinked || t.itemsReady > 0) ? 24 : 0);
     return ColoredBox(
-      color: const Color(0xFFF1F5F9),
+      color: Colors.white,
       child: LayoutBuilder(builder: (context, box) {
         const gap = 8.0;
         final cols =
