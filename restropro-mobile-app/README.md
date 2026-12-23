@@ -1,6 +1,6 @@
-# Bong POS — White-Label Customer Mobile App (Flutter iOS & Android)
+# POS AllKh — White-Label Customer Mobile App (Flutter iOS & Android)
 
-A single white-label Flutter codebase that compiles a branded **Pickup & Delivery** ordering app for any restaurant running **Bong POS**.
+A single white-label Flutter codebase that compiles a branded **Pickup & Delivery** ordering app for any restaurant running **POS AllKh**.
 
 ## Features Included (v1)
 - **White-Label Branding**: Configured per restaurant via `--dart-define-from-file=brands/<store>.json` (app name, API base URL, store code, accent color, Google Maps key).
@@ -10,7 +10,7 @@ A single white-label Flutter codebase that compiles a branded **Pickup & Deliver
   - Delivery via **Google Maps** pin-drop + saved customer addresses + server-side distance fee tiers & max radius enforcement.
 - **Phone + OTP Auth**: Guest browsing freely; phone OTP verification at checkout via tenant PlasGate SMS (auto-links to POS `customers` record).
 - **Payments**: Pay on Pickup / Cash on Delivery (COD) + **ABA PayWay KHQR** & ABA Mobile deeplink (with Sandbox test confirm).
-- **Live Order Tracking**: Real-time **Socket.IO** + **Firebase (FCM)** push notifications synced directly with Bong POS & Kitchen Display System (KDS).
+- **Live Order Tracking**: Real-time **Socket.IO** + **Firebase (FCM)** push notifications synced directly with POS AllKh & Kitchen Display System (KDS).
 
 ---
 
@@ -34,11 +34,11 @@ A single white-label Flutter codebase that compiles a branded **Pickup & Deliver
      ```swift
      GMSServices.provideAPIKey("YOUR_GOOGLE_MAPS_API_KEY")
      ```
-4. **Configure Firebase Push Notifications (FCM)** (same Firebase project configured in Bong POS Super Admin):
+4. **Configure Firebase Push Notifications (FCM)** (same Firebase project configured in POS AllKh Super Admin):
    - Place `google-services.json` in `android/app/`
    - Place `GoogleService-Info.plist` in `ios/Runner/`
 5. **Configure Restaurant Brand JSON**:
-   - In Bong POS Web → **Settings → Mobile App Ordering**, copy the **Store Code**, enable Mobile App Ordering, set store coordinates (`lat`/`lng`), and save.
+   - In POS AllKh Web → **Settings → Mobile App Ordering**, copy the **Store Code**, enable Mobile App Ordering, set store coordinates (`lat`/`lng`), and save.
    - Update `brands/demo_restaurant.json` (or create `brands/my_brand.json`):
      ```json
      {

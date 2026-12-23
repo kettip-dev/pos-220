@@ -27,7 +27,7 @@ export function getSafeNextPath(search) {
   return next.startsWith("/") && !next.startsWith("//") && !next.startsWith("/\\") ? next : null;
 }
 
-/** The Bong POS desktop app (Electron) exposes window.bongDesktop. */
+/** The POS AllKh desktop app (Electron) exposes window.bongDesktop. */
 export function getDesktopBridge() {
   return typeof window !== "undefined" && window.bongDesktop?.isDesktop ? window.bongDesktop : null;
 }

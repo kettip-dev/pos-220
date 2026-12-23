@@ -251,7 +251,7 @@ exports.testSms = async (req, res) => {
         sender: req.body.sender || saved.sender,
       },
       phone,
-      `Test SMS from ${store?.store_name || "Bong POS"}: your waitlist messages are set up.`
+      `Test SMS from ${store?.store_name || "POS AllKh"}: your waitlist messages are set up.`
     );
     return res.status(200).json({ success: true, message: "Test SMS sent. Check the phone." });
   } catch (error) {

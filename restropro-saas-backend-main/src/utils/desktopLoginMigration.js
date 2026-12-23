@@ -1,5 +1,5 @@
 /**
- * One-time codes for "Sign in with your browser" in the Bong POS desktop app.
+ * One-time codes for "Sign in with your browser" in the POS AllKh desktop app.
  * Idempotent: safe to run on every startup.
  */
 exports.ensureDesktopLoginSchema = async (pool) => {

@@ -853,10 +853,10 @@ export default function QBONavigation({ children }) {
         {/* Top: Logo & + Create */}
         <div className="w-full flex flex-col items-center shrink-0">
           {/* Circular Store Logo / Monogram */}
-          <RailTooltip label={storeName || "Bong POS Home"} className="mb-2.5 shrink-0">
+          <RailTooltip label={storeName || "POS AllKh Home"} className="mb-2.5 shrink-0">
           <Link
             to="/dashboard/home"
-            aria-label={storeName || "Bong POS Home"}
+            aria-label={storeName || "POS AllKh Home"}
             className="w-10 h-10 rounded-full bg-[#2CA01C] hover:bg-[#258717] flex items-center justify-center text-white shadow-xs transition-transform active:scale-95 shrink-0 overflow-hidden ring-1 ring-black/5 dark:ring-white/10"
           >
             {storeLogo ? (
@@ -1459,7 +1459,7 @@ export default function QBONavigation({ children }) {
                   </div>
                   <div className="min-w-0">
                     <h3 className="font-bold text-sm text-gray-900 dark:text-white truncate">
-                      {storeName || "Bong POS"}
+                      {storeName || "POS AllKh"}
                     </h3>
                   </div>
                 </div>

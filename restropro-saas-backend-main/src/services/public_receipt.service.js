@@ -238,7 +238,7 @@ exports.getPublicReceiptByTokenDB = async (token) => {
         tokens: orders.map((o) => o.token_no).filter(Boolean).join(", "),
       },
       store: storeRows[0] || {
-        storeName: "Bong POS",
+        storeName: "POS AllKh",
         address: "",
         phone: "",
         currency: "$",

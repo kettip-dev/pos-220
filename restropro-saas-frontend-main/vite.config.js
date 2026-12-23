@@ -430,8 +430,8 @@ export default defineConfig({
       },
 
       manifest: {
-        name: "Bong POS",
-        short_name: "Bong POS",
+        name: "POS AllKh",
+        short_name: "POS AllKh",
         description: "Manage Your Restaurant, Cafe, Hotel, Bar, Food Truck, Stall, any food store.",
         theme_color: "#ECF1EB",
         icons: [

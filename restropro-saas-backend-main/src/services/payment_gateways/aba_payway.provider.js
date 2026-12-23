@@ -1,7 +1,7 @@
 /**
  * ABA PayWay Payment Gateway Provider (Cambodia KHQR + ABA Mobile + Cards).
  *
- * Implements the standard Bong POS payment gateway interface so additional
+ * Implements the standard POS AllKh payment gateway interface so additional
  * regional gateways (Bakong Open API KHQR, Wing, ACLEDA) can be added cleanly
  * without touching order checkout logic.
  */

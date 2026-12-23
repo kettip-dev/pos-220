@@ -75,7 +75,7 @@ export default function LoginPage() {
   const { t } = useTranslation();
   const navigate = useNavigate();
   const location = useLocation();
-  // Inside the Bong POS desktop app, sign-in can happen in the system browser
+  // Inside the POS AllKh desktop app, sign-in can happen in the system browser
   // (Google, saved passwords, password managers) like VS Code.
   const desktop = getDesktopBridge();
   const canUseBrowserSignIn = typeof desktop?.signInWithBrowser === "function";
@@ -293,7 +293,7 @@ export default function LoginPage() {
 
         <div className="relative z-10">
           <p className="text-xs font-semibold uppercase tracking-wider text-zinc-400">
-            {t("login.rail_label", "Bong POS")}
+            {t("login.rail_label", "POS AllKh")}
           </p>
           <h2 className="mt-2 text-2xl xl:text-3xl font-black leading-tight tracking-tight">
             {t("login.rail_title", "Everything your shift needs, in one place")}
@@ -331,7 +331,7 @@ export default function LoginPage() {
       <main className="flex-1 min-h-screen flex flex-col">
         <header className="w-full px-5 sm:px-8 lg:px-12 pt-5 flex items-center justify-between gap-3">
           <Link to="/" className="shrink-0 hover:opacity-90 transition">
-            <img src={Logo} alt="Bong POS" className="h-8 sm:h-9 w-auto dark:invert" />
+            <img src={Logo} alt="POS AllKh" className="h-8 sm:h-9 w-auto dark:invert" />
           </Link>
           <div className="flex items-center gap-2">
             <LanguageChanger className="min-h-[42px] px-3 text-sm font-semibold rounded-full border border-slate-200 dark:border-[#30363D] bg-white dark:bg-[#161B22] text-slate-700 dark:text-zinc-300 outline-none cursor-pointer hover:border-slate-300 transition" />
@@ -377,7 +377,7 @@ export default function LoginPage() {
               </button>
               <p className="mt-2 text-xs text-center text-slate-500 dark:text-zinc-400 leading-relaxed">
                 {browserSignInStarted
-                  ? t("login.desktop_browser_waiting", "Finish signing in in your browser. Bong POS opens again by itself.")
+                  ? t("login.desktop_browser_waiting", "Finish signing in in your browser. POS AllKh opens again by itself.")
                   : t("login.desktop_browser_hint", "Opens your web browser to sign in with Google or email, then returns here.")}
               </p>
 
@@ -527,7 +527,7 @@ export default function LoginPage() {
           </form>
 
           <p className="mt-8 text-center text-sm text-slate-500 dark:text-zinc-400">
-            {t("login.new_here", "New to Bong POS?")}{" "}
+            {t("login.new_here", "New to POS AllKh?")}{" "}
             <Link to="/register" className="font-semibold text-slate-900 dark:text-white underline-offset-4 hover:underline">
               {t("login.create_account")}
             </Link>
@@ -535,7 +535,7 @@ export default function LoginPage() {
         </div>
 
         <footer className="w-full py-5 text-center text-xs text-slate-400 dark:text-zinc-600">
-          © {new Date().getFullYear()} Bong POS
+          © {new Date().getFullYear()} POS AllKh
         </footer>
       </main>
 
