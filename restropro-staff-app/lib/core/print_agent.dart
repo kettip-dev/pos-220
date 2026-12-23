@@ -276,7 +276,7 @@ class PrintAgent {
       ..add(utf8.encode('TEST PRINT\n'))
       ..add([0x1d, 0x21, 0x00])
       ..add(utf8.encode(
-          'Bong POS tablet print agent\n$address\n${DateTime.now()}\n\n\n\n'))
+          'POS AllKh tablet print agent\n$address\n${DateTime.now()}\n\n\n\n'))
       ..add([0x1d, 0x56, 0x42, 0x00]);
     return printRaw(address, b.toBytes());
   }

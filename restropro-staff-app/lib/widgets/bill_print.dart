@@ -18,7 +18,7 @@ Future<void> printBill(
   final session = context.read<Session>();
   if (data.printers.isEmpty) {
     return showMessage(context,
-        tr('No receipt printer is set up. Add one in Bong POS → Settings → Printers.'),
+        tr('No receipt printer is set up. Add one in POS AllKh → Settings → Printers.'),
         error: true);
   }
   if (ids.isEmpty) return showMessage(context, tr('Nothing unpaid to print'));

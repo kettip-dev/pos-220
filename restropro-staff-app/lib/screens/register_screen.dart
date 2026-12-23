@@ -255,7 +255,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
                         ),
                       if (st.registers.isEmpty)
                         Text(tr(
-                            'No registers set up. Add one in Bong POS → Settings → Register.')),
+                            'No registers set up. Add one in POS AllKh → Settings → Register.')),
                       if (session.registerId != null)
                         TextButton(
                             onPressed: () => session.setRegister(null),

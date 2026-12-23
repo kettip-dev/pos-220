@@ -12,7 +12,7 @@ class ApiException implements Exception {
   String toString() => message;
 }
 
-/// Thin wrapper over Dio that talks to the Bong POS backend (`/api/v1`).
+/// Thin wrapper over Dio that talks to the POS AllKh backend (`/api/v1`).
 ///
 /// Uses a Bearer access token and refreshes it once on a 401 with the
 /// refresh token (`/auth/refresh-token` reads `x-refresh-token`).

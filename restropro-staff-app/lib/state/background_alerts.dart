@@ -62,7 +62,7 @@ class BackgroundAlerts {
       await FlutterForegroundTask.startService(
         serviceId: 220,
         serviceTypes: [ForegroundServiceTypes.remoteMessaging],
-        notificationTitle: 'Bong POS Staff',
+        notificationTitle: 'POS AllKh',
         notificationText: 'Listening for guest requests and QR orders',
         callback: _startCallback,
       );

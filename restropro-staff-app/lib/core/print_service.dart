@@ -193,7 +193,7 @@ class PrintService {
     final out = PrintOutcome();
     final printer = data.defaultPrinter;
     if (printer == null) {
-      out.failed.add('No printer is set up in Bong POS → Settings → Printers');
+      out.failed.add('No printer is set up in POS AllKh → Settings → Printers');
       return out;
     }
     final drawer = cashSale &&
@@ -272,7 +272,7 @@ class PrintService {
     final out = PrintOutcome();
     if (!data.kitchenEnabled || lines.isEmpty) return out;
     if (data.printers.isEmpty) {
-      out.failed.add('No printer is set up in Bong POS → Settings → Printers');
+      out.failed.add('No printer is set up in POS AllKh → Settings → Printers');
       return out;
     }
     final groups = <int, List<KotLine>>{};

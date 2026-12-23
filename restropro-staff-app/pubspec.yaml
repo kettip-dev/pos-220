@@ -1,5 +1,5 @@
 name: restropro_staff_app
-description: Bong POS staff app for cashiers and waiters (tables, ordering, checkout, receipts).
+description: POS AllKh staff app for cashiers and waiters (tables, ordering, checkout, receipts).
 publish_to: "none"
 version: 1.0.0+1
 

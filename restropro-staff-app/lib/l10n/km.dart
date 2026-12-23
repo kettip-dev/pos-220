@@ -1,6 +1,11 @@
 // Khmer wording; most entries reuse the web POS translations
 // (restropro-saas-frontend-main/public/locales/km).
 const Map<String, String> km = {
+  "Welcome back": "សូមស្វាគមន៍ការត្រឡប់មកវិញ",
+  "Take orders, print and get paid.": "ទទួលការកម្ម៉ង់ បោះពុម្ព និងទទួលប្រាក់។",
+  "Cashier and waiter app for your store.":
+      "កម្មវិធីអ្នកគិតលុយ និងអ្នករត់តុ សម្រាប់ហាងរបស់អ្នក។",
+  "Enter your username and password.": "បញ្ចូលឈ្មោះអ្នកប្រើ និងពាក្យសម្ងាត់។",
   "Owner view": "ទិដ្ឋភាពម្ចាស់",
   "Today's sales, open bills, top items, cash drawers":
       "ការលក់ថ្ងៃនេះ វិក្កយបត្រមិនទាន់បង់ មុខលក់ដាច់ ថតលុយ",
@@ -359,15 +364,15 @@ const Map<String, String> km = {
   'No payment methods are active. Add one in Settings → Payment types.':
       'មិនមានវិធីទូទាត់សកម្មទេ។ បន្ថែមនៅក្នុង ការកំណត់ → ប្រភេទទូទាត់។',
   'No receipt printer is set up.': 'មិនទាន់បានកំណត់ម៉ាស៊ីនបោះពុម្ពវិក្កយបត្រ។',
-  'No receipt printer is set up. Add one in Bong POS → Settings → Printers.':
-      'មិនទាន់បានកំណត់ម៉ាស៊ីនបោះពុម្ពវិក្កយបត្រ។ បន្ថែមនៅ Bong POS → ការកំណត់ → ម៉ាស៊ីនបោះពុម្ព។',
-  'No registers set up. Add one in Bong POS → Settings → Register.':
-      'មិនទាន់មានម៉ាស៊ីនគិតលុយ។ បន្ថែមនៅ Bong POS → ការកំណត់ → ម៉ាស៊ីនគិតលុយ។',
+  'No receipt printer is set up. Add one in POS AllKh → Settings → Printers.':
+      'មិនទាន់បានកំណត់ម៉ាស៊ីនបោះពុម្ពវិក្កយបត្រ។ បន្ថែមនៅ POS AllKh → ការកំណត់ → ម៉ាស៊ីនបោះពុម្ព។',
+  'No registers set up. Add one in POS AllKh → Settings → Register.':
+      'មិនទាន់មានម៉ាស៊ីនគិតលុយ។ បន្ថែមនៅ POS AllKh → ការកំណត់ → ម៉ាស៊ីនគិតលុយ។',
   'No suggestions yet': 'មិនទាន់មានការណែនាំ',
   'No tables': 'មិនមានតុ',
   'No tables match these filters': 'គ្មានតុត្រូវនឹងតម្រងទាំងនេះ',
-  'No tables yet.\nAdd them in Bong POS → Tables.':
-      'មិនទាន់មានតុ។\nបន្ថែមនៅ Bong POS → តុ។',
+  'No tables yet.\nAdd them in POS AllKh → Tables.':
+      'មិនទាន់មានតុ។\nបន្ថែមនៅ POS AllKh → តុ។',
   'No unpaid orders on this table': 'មិនមានការកម្ម៉ង់មិនទាន់ទូទាត់នៅតុនេះ',
   'None': 'គ្មាន',
   'Note (optional)': 'កំណត់ចំណាំ (ស្រេចចិត្ត)',
@@ -484,8 +489,8 @@ const Map<String, String> km = {
   'Show price': 'បង្ហាញតម្លៃ',
   'Shown under the item name in All.': 'បង្ហាញនៅក្រោមឈ្មោះមុខម្ហូប។',
   'Sign in': 'ចូលប្រព័ន្ធ',
-  'Sign in with your Bong POS staff account':
-      'ចូលដោយគណនីបុគ្គលិក Bong POS របស់អ្នក',
+  'Sign in with your POS AllKh staff account':
+      'ចូលដោយគណនីបុគ្គលិក POS AllKh របស់អ្នក',
   'Sign out': 'ចាកចេញ',
   'Sold-out board': 'បញ្ជីអស់ស្តុក',
   'Sold-out items. Long-press any menu item to 86 it.':

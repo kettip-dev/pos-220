@@ -125,7 +125,7 @@ class _TablesScreenState extends State<TablesScreen>
         onRefresh: refresh,
         child: EmptyView(
             icon: Icons.table_restaurant_outlined,
-            text: tr('No tables yet.\nAdd them in Bong POS → Tables.')),
+            text: tr('No tables yet.\nAdd them in POS AllKh → Tables.')),
       );
     }
     final zones = <String>{for (final t in all) t.floor}.toList();

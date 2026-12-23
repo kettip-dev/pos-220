@@ -1,11 +1,11 @@
-# Bong POS — Staff App (Cashier & Waiter), Flutter
+# POS AllKh — Staff App (Cashier & Waiter), Flutter
 
 Android/iOS app for restaurant staff. It talks to the same backend as the web POS
 (`restropro-saas-backend-main`, `/api/v1`) and signs in with the same staff accounts.
 
 ## What it does
 
-**Sign in** with a Bong POS username/password. The app reads the account's permissions:
+**Sign in** with a POS AllKh username/password. The app reads the account's permissions:
 - `POS` scope (or admin) → **Cashier** mode
 - `WAITER` scope → **Waiter** mode
 - both → pick a mode after sign-in (switch any time from the ⋮ menu)

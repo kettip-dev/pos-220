@@ -5,7 +5,7 @@ import 'package:flutter/material.dart';
 /// The server address can also be changed on the login screen.
 class AppConfig {
   static const String appName =
-      String.fromEnvironment('APP_NAME', defaultValue: 'Bong POS Staff');
+      String.fromEnvironment('APP_NAME', defaultValue: 'POS AllKh');
 
   static const String defaultApiBaseUrl = String.fromEnvironment('API_BASE_URL',
       defaultValue: 'http://10.0.2.2:3000');
