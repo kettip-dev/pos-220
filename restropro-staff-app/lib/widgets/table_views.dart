@@ -37,7 +37,7 @@ class TableCard extends StatelessWidget {
   final LiveTable table;
   final VoidCallback onTap;
 
-  /// "+ New order" on a free table, "Pay / Settle" (cashier) or
+  /// "+ New order" on a free table, "Pay Bill" (cashier) or
   /// "Add items" (waiter) on a busy one. Hidden when null (picker mode).
   final VoidCallback? onPrimary;
   final VoidCallback? onMore;
@@ -47,6 +47,11 @@ class TableCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    return LayoutBuilder(
+        builder: (context, box) => _card(context, box.maxWidth < 200));
+  }
+
+  Widget _card(BuildContext context, bool narrow) {
     final money = context.read<PosData>().money;
     final st = table.status;
     final c = st.color;
@@ -56,15 +61,18 @@ class TableCard extends StatelessWidget {
     final timer = table.elapsed == null
         ? null
         : Container(
-            padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
+            padding:
+                EdgeInsets.symmetric(horizontal: narrow ? 6 : 7, vertical: 3),
             decoration: BoxDecoration(
                 color: _slate100, borderRadius: BorderRadius.circular(8)),
             child: Row(mainAxisSize: MainAxisSize.min, children: [
-              const AppIcon(Icons.schedule, size: 13, color: _slate500),
-              const SizedBox(width: 3),
+              if (!narrow) ...[
+                const AppIcon(Icons.schedule, size: 13, color: _slate500),
+                const SizedBox(width: 3),
+              ],
               Text(table.elapsed!,
-                  style: const TextStyle(
-                      fontSize: 12,
+                  style: TextStyle(
+                      fontSize: narrow ? 11 : 12,
                       fontWeight: FontWeight.w700,
                       color: _slate500)),
             ]),
@@ -103,7 +111,7 @@ class TableCard extends StatelessWidget {
             onTap: onPrimary);
       }
       return _ActionButton(
-        label: paid ? tr('Paid') : tr('Pay / Settle'),
+        label: paid ? tr('Paid') : tr('Pay Bill'),
         icon: Icons.payments_outlined,
         fg: Colors.white,
         bg: paid ? _free : c,
@@ -111,20 +119,28 @@ class TableCard extends StatelessWidget {
       );
     }
 
+    final tokens = table.tokens?.replaceAll(RegExp(r'[\[\]"]'), '');
+    final chips = <Widget>[
+      if (table.itemsReady > 0)
+        _chip('${table.itemsReady} ${tr('ready')}', Colors.green),
+      if (table.isLinked)
+        _chip('🔗 ${table.linkedTableTitle ?? ''}', Colors.blueGrey),
+    ];
+
     final body = Padding(
-      padding: const EdgeInsets.fromLTRB(14, 12, 12, 12),
+      padding: EdgeInsets.fromLTRB(narrow ? 12 : 14, 12, narrow ? 10 : 12, 12),
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         Row(children: [
           Expanded(
             child: Text(table.title,
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
-                style: const TextStyle(
+                style: TextStyle(
                     fontWeight: FontWeight.w800,
-                    fontSize: 16,
+                    fontSize: narrow ? 15 : 16,
                     color: _slate900)),
           ),
-          if (timer != null) ...[const SizedBox(width: 6), timer],
+          if (timer != null) ...[const SizedBox(width: 4), timer],
         ]),
         const SizedBox(height: 6),
         Row(children: [
@@ -146,38 +162,39 @@ class TableCard extends StatelessWidget {
         ]),
         const Spacer(),
         if (busy) ...[
-          Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
-            Expanded(
-              child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                        [
-                          if (table.tokens != null)
-                            '#${table.tokens!.replaceAll(RegExp(r'[\[\]"]'), '')}',
-                          '${table.itemsCount} ${tr('items')}',
-                        ].join(' · '),
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(
-                            fontSize: 12,
-                            fontWeight: FontWeight.w600,
-                            color: _slate500)),
-                    Text(money.format(tableAmount(table)),
-                        style: TextStyle(
-                            fontWeight: FontWeight.w900,
-                            fontSize: 18,
-                            color: paid ? _free : _slate900)),
-                  ]),
+          if (chips.isNotEmpty) ...[
+            SizedBox(
+              height: 20,
+              child: ListView.separated(
+                scrollDirection: Axis.horizontal,
+                physics: const NeverScrollableScrollPhysics(),
+                itemCount: chips.length,
+                separatorBuilder: (_, __) => const SizedBox(width: 4),
+                itemBuilder: (_, i) => Center(child: chips[i]),
+              ),
             ),
-            if (table.itemsReady > 0)
-              _chip('${table.itemsReady} ${tr('ready')}', Colors.green),
-            if (table.isLinked) ...[
-              const SizedBox(width: 4),
-              _chip('🔗 ${table.linkedTableTitle ?? ''}', Colors.blueGrey),
-            ],
-          ]),
-          const SizedBox(height: 10),
+            const SizedBox(height: 4),
+          ],
+          Text(
+              [
+                if (tokens != null && tokens.isNotEmpty) '#$tokens',
+                '${table.itemsCount} ${tr('items')}',
+              ].join(' · '),
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: const TextStyle(
+                  fontSize: 12, fontWeight: FontWeight.w600, color: _slate500)),
+          FittedBox(
+            fit: BoxFit.scaleDown,
+            alignment: Alignment.centerLeft,
+            child: Text(money.format(tableAmount(table)),
+                maxLines: 1,
+                style: TextStyle(
+                    fontWeight: FontWeight.w900,
+                    fontSize: 20,
+                    color: paid ? _free : _slate900)),
+          ),
+          const SizedBox(height: 8),
         ],
         if (onPrimary != null)
           SizedBox(
@@ -187,7 +204,7 @@ class TableCard extends StatelessWidget {
               if (busy && onMore != null) ...[
                 const SizedBox(width: 6),
                 SizedBox(
-                  width: 46,
+                  width: narrow ? 40 : 46,
                   child: Material(
                     color: _slate100,
                     borderRadius: BorderRadius.circular(10),
@@ -314,32 +331,59 @@ class TableGrid extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final withActions = onPrimary != null;
-    final anyBusy = tables.any((t) => t.isOccupied);
+    // Each card is only as tall as it needs: free tables are short, busy
+    // ones show the amount (and chips when linked or food is ready).
+    // Cards flow into the shortest column, like a masonry board.
+    double heightOf(LiveTable t) =>
+        (withActions ? 54.0 : 0) +
+        (t.isOccupied ? 128 : 76) +
+        (t.isOccupied && (t.isLinked || t.itemsReady > 0) ? 24 : 0);
     return ColoredBox(
       color: const Color(0xFFF1F5F9),
-      child: GridView.builder(
-        padding: EdgeInsets.fromLTRB(10, 10, 10, bottomPadding),
-        gridDelegate: SliverGridDelegateWithMaxCrossAxisExtent(
-          maxCrossAxisExtent: 260,
-          // Shorter cards when no table on screen needs the amount row.
-          mainAxisExtent: (withActions ? 54.0 : 0) + (anyBusy ? 128 : 84),
-          crossAxisSpacing: 8,
-          mainAxisSpacing: 8,
-        ),
-        itemCount: tables.length,
-        itemBuilder: (_, i) {
-          final t = tables[i];
-          return TableCard(
-            table: t,
-            cashier: cashier,
-            selected: t.id == selectedId,
-            dimmed: isDimmed?.call(t) ?? false,
-            onTap: () => onTap(t),
-            onPrimary: onPrimary == null ? null : () => onPrimary!(t),
-            onMore: onMore == null ? null : () => onMore!(t),
-          );
-        },
-      ),
+      child: LayoutBuilder(builder: (context, box) {
+        const gap = 8.0;
+        final cols =
+            ((box.maxWidth - 20 + gap) / (260 + gap)).ceil().clamp(1, 8);
+        final columns = List.generate(cols, (_) => <Widget>[]);
+        final heights = List.filled(cols, 0.0);
+        for (final t in tables) {
+          var c = 0;
+          for (var i = 1; i < cols; i++) {
+            if (heights[i] < heights[c] - 0.5) c = i;
+          }
+          final h = heightOf(t);
+          if (columns[c].isNotEmpty) {
+            columns[c].add(const SizedBox(height: gap));
+          }
+          columns[c].add(SizedBox(
+            height: h,
+            child: TableCard(
+              table: t,
+              cashier: cashier,
+              selected: t.id == selectedId,
+              dimmed: isDimmed?.call(t) ?? false,
+              onTap: () => onTap(t),
+              onPrimary: onPrimary == null ? null : () => onPrimary!(t),
+              onMore: onMore == null ? null : () => onMore!(t),
+            ),
+          ));
+          heights[c] += h + gap;
+        }
+        final scroll = SingleChildScrollView(
+          padding: EdgeInsets.fromLTRB(10, 10, 10, bottomPadding),
+          child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            for (var i = 0; i < cols; i++) ...[
+              if (i > 0) const SizedBox(width: gap),
+              Expanded(child: Column(children: columns[i])),
+            ],
+          ]),
+        );
+        // Fill the page with the grey background, not just the cards.
+        return box.hasBoundedHeight
+            ? SizedBox(
+                width: box.maxWidth, height: box.maxHeight, child: scroll)
+            : scroll;
+      }),
     );
   }
 }
