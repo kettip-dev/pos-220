@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import '../l10n/l10n.dart';
 import '../widgets/app_icon.dart';
 import 'package:provider/provider.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import '../core/api.dart';
 import '../core/staff_api.dart';
@@ -51,11 +52,47 @@ class _TablesScreenState extends State<TablesScreen>
   String? _zone; // null = all zones
   String _query = '';
   TableFilter _filter = TableFilter.all;
-  bool _floorPlan = true; // like the web, the map opens first
+  // Remembered on this device: the last view (floor plan or grid) and zone.
+  // Kept in statics too so reopening the tab doesn't flash the default.
+  static bool _savedFloorPlan = true;
+  static String? _savedZone;
+  static bool _prefsLoaded = false;
+  bool _floorPlan = _savedFloorPlan; // like the web, the map opens first
   bool _mineOnly = false;
   bool _editing = false; // Edit Layout (managers)
   final Map<int, Offset> _moved = {};
   bool _saving = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _zone = _savedZone;
+    if (!_prefsLoaded) _loadView();
+  }
+
+  Future<void> _loadView() async {
+    final p = await SharedPreferences.getInstance();
+    _prefsLoaded = true;
+    _savedFloorPlan = p.getBool('tables_floor_plan') ?? true;
+    _savedZone = p.getString('tables_zone');
+    if (!mounted) return;
+    setState(() {
+      _floorPlan = _savedFloorPlan;
+      _zone = _savedZone;
+    });
+  }
+
+  Future<void> _saveView() async {
+    _savedFloorPlan = _floorPlan;
+    _savedZone = _zone;
+    final p = await SharedPreferences.getInstance();
+    await p.setBool('tables_floor_plan', _floorPlan);
+    if (_zone == null) {
+      await p.remove('tables_zone');
+    } else {
+      await p.setString('tables_zone', _zone!);
+    }
+  }
 
   Future<void> _saveLayout(String floor) async {
     if (_moved.isEmpty) return setState(() => _editing = false);
@@ -163,7 +200,12 @@ class _TablesScreenState extends State<TablesScreen>
                 selected: _zone == null,
                 selectedColor: Colors.white,
                 selectedText: const Color(0xFF0F172A),
-                onTap: _floorPlan ? null : () => setState(() => _zone = null)),
+                onTap: _floorPlan
+                    ? null
+                    : () {
+                        setState(() => _zone = null);
+                        _saveView();
+                      }),
           for (final z in zones)
             _TabPill(
                 label: z,
@@ -171,7 +213,10 @@ class _TablesScreenState extends State<TablesScreen>
                 selected: _zone == z,
                 selectedColor: primary,
                 selectedText: Colors.white,
-                onTap: () => setState(() => _zone = z)),
+                onTap: () {
+                  setState(() => _zone = z);
+                  _saveView();
+                }),
         ]),
       ),
     );
@@ -208,10 +253,13 @@ class _TablesScreenState extends State<TablesScreen>
             message: fp ? 'Floor plan' : 'Grid view',
             child: InkWell(
               borderRadius: BorderRadius.circular(9),
-              onTap: () => setState(() {
-                _floorPlan = fp;
-                if (_floorPlan && _zone == null) _zone = zones.first;
-              }),
+              onTap: () {
+                setState(() {
+                  _floorPlan = fp;
+                  if (_floorPlan && _zone == null) _zone = zones.first;
+                });
+                _saveView();
+              },
               child: Container(
                 padding:
                     const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
