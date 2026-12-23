@@ -2,6 +2,7 @@
  * Staff / POS Controller for Online Ordering Settings & Incoming Pickup/Delivery Queue
  * Mounted at `/api/v1/online-orders`
  */
+const { resolveSessionForRequestDB } = require("../services/register.service");
 const {
   getOnlineOrderingSettingsDB,
   upsertOnlineOrderingSettingsDB,
@@ -141,6 +142,12 @@ exports.updateStatus = async (req, res) => {
       driverName: driver_name,
       driverPhone: driver_phone,
       paymentStatus: payment_status,
+      session: await resolveSessionForRequestDB(
+        tenantId,
+        parseInt(req.headers["x-register-id"], 10) || null,
+        req.user.username
+      ),
+      username: req.user.username,
     });
     return res.status(200).json({ success: true, order });
   } catch (error) {

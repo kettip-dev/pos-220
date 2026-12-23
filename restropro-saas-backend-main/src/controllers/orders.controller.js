@@ -1,5 +1,6 @@
 const { translateError } = require("./customer_credit.controller");
 const { getOrdersDB, updateOrderItemStatusDB, cancelOrderDB, completeOrderDB, getOrdersPaymentSummaryDB, createInvoiceDB, completeOrdersAndSaveInvoiceIdDB, getInvoiceIdFromOrderIdsDB, getEncryptedInvoiceIdDB, getCustomerPhoneFromOrderIdsDB, updateOrderCustomerDB, transferTableOrderDB, moveOrderItemsDB, splitCheckByItemsDB, createSplitSubInvoicesDB, getOrderSubInvoicesDB, settleSubInvoiceDB, cancelSplitPlanDB, mergeTablesDB, unlinkTablesDB } = require("../services/orders.service");
+const { hasUnbilledAppOrderDB } = require("../services/online_order_benefits.service");
 const {
   getPaymentTypesDB,
   getPrintSettingDB,
@@ -233,6 +234,14 @@ exports.getOrdersPaymentSummary = async (req, res) => {
       });
     }
 
+    if (await hasUnbilledAppOrderDB(tenantId, orderIds)) {
+      return res.status(409).json({
+        success: false,
+        code: "APP_ORDER",
+        message: "This order came from the customer app. Finish it on the Online Orders page.",
+      });
+    }
+
     const orderIdsParams = orderIds.join(",");
 
     const [ordersPaymentSummaryData, applicableServiceChargePercentage] = await Promise.all([
@@ -366,6 +375,14 @@ exports.payAndCompleteKitchenOrder = async (req, res) => {
       return res.status(400).json({
         success: false,
         message: req.__("invalid_request") // Translate message
+      });
+    }
+
+    if (await hasUnbilledAppOrderDB(tenantId, orderIds)) {
+      return res.status(409).json({
+        success: false,
+        code: "APP_ORDER",
+        message: "This order came from the customer app. Finish it on the Online Orders page.",
       });
     }
 

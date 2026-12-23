@@ -2,7 +2,7 @@ const { Router } = require("express");
 const { rateLimit } = require("express-rate-limit");
 const { normalizePhone } = require("../utils/phone");
 const { createRateLimitStore } = require("../utils/rate_limit.util");
-const { resolveMobileTenant, requireCustomerAuth } = require("../middlewares/mobile_auth.middleware");
+const { resolveMobileTenant, requireCustomerAuth, optionalCustomerAuth } = require("../middlewares/mobile_auth.middleware");
 const {
   getMobileStoreInit,
   requestOtp,
@@ -22,6 +22,7 @@ const {
   listBranches,
   exchangeBranchToken,
   cancelOrder,
+  rateOrder,
   deleteAccount,
 } = require("../controllers/mobile_ordering.controller");
 
@@ -79,7 +80,7 @@ router.post("/webhooks/:provider", paymentGatewayWebhook);
 // Public store catalog + quote (guest browsing supported)
 router.get("/:storeCode/init", resolveMobileTenant, getMobileStoreInit);
 router.get("/:storeCode/branches", resolveMobileTenant, listBranches);
-router.post("/:storeCode/quote", resolveMobileTenant, getOrderQuote);
+router.post("/:storeCode/quote", resolveMobileTenant, optionalCustomerAuth, getOrderQuote);
 
 // Customer Phone + OTP Auth
 router.post("/:storeCode/auth/request-otp", resolveMobileTenant, otpRequestLimiter, otpStoreLimiter, requestOtp);
@@ -101,6 +102,7 @@ router.post("/:storeCode/orders", resolveMobileTenant, requireCustomerAuth, orde
 router.get("/:storeCode/orders", resolveMobileTenant, requireCustomerAuth, listCustomerOrders);
 router.get("/:storeCode/orders/:orderId", resolveMobileTenant, requireCustomerAuth, getCustomerOrderDetail);
 router.post("/:storeCode/orders/:orderId/cancel", resolveMobileTenant, requireCustomerAuth, cancelOrder);
+router.post("/:storeCode/orders/:orderId/rating", resolveMobileTenant, requireCustomerAuth, rateOrder);
 router.post(
   "/:storeCode/orders/:orderId/simulate-payment",
   resolveMobileTenant,

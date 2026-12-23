@@ -11,6 +11,20 @@ const determineTier = (lifetimePoints) => {
 };
 
 /**
+ * How many of the requested points a bill can take, and what they are worth.
+ * Never takes more points than the discount limit needs.
+ */
+exports.pointsForDiscount = (settings, { balance, requested, payable }) => {
+  const value = Number(settings.dollar_value_per_point);
+  const wanted = Math.min(Math.max(0, parseInt(requested, 10) || 0), Number(balance) || 0);
+  if (wanted <= 0 || wanted < Number(settings.min_points_to_redeem) || !(value > 0)) return { points: 0, discount: 0 };
+  const limit = Math.floor(payable * Number(settings.max_discount_percentage) + 1e-6) / 100;
+  const points = Math.min(wanted, Math.ceil(Number((limit / value).toFixed(6))));
+  const discount = Number(Math.min(points * value, limit).toFixed(2));
+  return discount > 0 ? { points, discount } : { points: 0, discount: 0 };
+};
+
+/**
  * Get tenant loyalty settings (or return default if not customized yet)
  */
 exports.getTenantLoyaltySettingsDB = async (tenantId) => {
@@ -302,10 +316,11 @@ exports.processLoyaltyOnCheckoutTx = async (conn, {
 
   const pointsToRedeem = Math.max(0, parseInt(requestedPointsRedeemed, 10) || 0);
   if (pointsToRedeem > 0 && pointsToRedeem >= Number(settings.min_points_to_redeem)) {
-    actualPointsRedeemed = Math.min(pointsToRedeem, currentBalance);
-    const rawDiscount = actualPointsRedeemed * Number(settings.dollar_value_per_point);
-    const maxDiscountAllowed = (payableTotal * Number(settings.max_discount_percentage)) / 100;
-    loyaltyDiscountAmount = Number(Math.min(rawDiscount, maxDiscountAllowed).toFixed(2));
+    ({ points: actualPointsRedeemed, discount: loyaltyDiscountAmount } = exports.pointsForDiscount(settings, {
+      balance: currentBalance,
+      requested: pointsToRedeem,
+      payable: payableTotal,
+    }));
 
     if (actualPointsRedeemed > 0) {
       currentBalance -= actualPointsRedeemed;

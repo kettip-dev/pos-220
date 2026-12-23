@@ -22,6 +22,15 @@ const { getStoreSettingDB } = require("./settings.service");
 const { createOrderDB } = require("./pos.service");
 const { getOrSetCache } = require("../utils/cache.util");
 const { getPaymentGateway, listPaymentGateways } = require("./payment_gateways");
+const { getComboGroupsDB } = require("./combo.service");
+const {
+  calculateDiscountsTx,
+  calculatePointsDB,
+  holdPointsTx,
+  releasePointsDB,
+  retakePointsAfterLatePaymentDB,
+  settleOnlineOrderDB,
+} = require("./online_order_benefits.service");
 
 const DEFAULT_DELIVERY_FEE_TIERS = [
   { max_km: 2, fee: 0 },
@@ -131,20 +140,22 @@ const resolveDeliveryFee = (distanceKm, tiers, maxRadiusKm) => {
 exports.resolveDeliveryFee = resolveDeliveryFee;
 
 /** Evaluate whether store is currently open for ASAP orders & compute upcoming scheduled slots. */
+/** Closing time itself counts only for a pickup or delivery slot. */
+const isOpenAt = (settings, date, { includeClosing = false } = {}) => {
+  const at = getCambodiaNow(date);
+  const cfg = (settings.operating_hours || DEFAULT_OPERATING_HOURS)[at.dayKey];
+  const open = parseHHMM(cfg?.open);
+  const close = parseHHMM(cfg?.close);
+  if (!cfg?.enabled || open === null || close === null) return false;
+  const beforeClosing = at.minutesOfDay < close || (includeClosing && at.minutesOfDay === close);
+  return close >= open ? at.minutesOfDay >= open && beforeClosing : at.minutesOfDay >= open || beforeClosing;
+};
+
 const evaluateStoreAvailability = (settings, now = new Date()) => {
   const hoursMap = settings.operating_hours || DEFAULT_OPERATING_HOURS;
   const khNow = getCambodiaNow(now);
   const todayCfg = hoursMap[khNow.dayKey] || { enabled: false };
-  const openMin = parseHHMM(todayCfg.open);
-  const closeMin = parseHHMM(todayCfg.close);
-
-  const isWithinHours =
-    Boolean(todayCfg.enabled) &&
-    openMin !== null &&
-    closeMin !== null &&
-    (closeMin >= openMin
-      ? khNow.minutesOfDay >= openMin && khNow.minutesOfDay < closeMin
-      : khNow.minutesOfDay >= openMin || khNow.minutesOfDay < closeMin);
+  const isWithinHours = isOpenAt(settings, now);
 
   const isAcceptingOrders = Boolean(settings.is_enabled) && !Boolean(settings.is_paused);
   const canOrderAsap = isAcceptingOrders && isWithinHours;
@@ -752,9 +763,36 @@ exports.deleteCustomerAddressDB = async (tenantId, customerPhone, addressId) => 
 // 4. Server-Side Quote & Delivery Fee Calculation
 // ============================================================================
 
+/** The options picked for one combo, checked against each group's minimum and maximum. */
+const chooseComboOptions = (menuItem, groups = [], optionIds = []) => {
+  const wanted = (Array.isArray(optionIds) ? optionIds : []).map(Number);
+  const chosen = [];
+  for (const group of groups) {
+    const picked = group.options.filter((o) => wanted.includes(Number(o.id)));
+    if (picked.length < group.min_select || picked.length > group.max_select) {
+      const err = new Error(`Please choose the items for "${menuItem.title}" again.`);
+      err.statusCode = 400;
+      throw err;
+    }
+    for (const o of picked) {
+      if (Number(o.is_enabled) === 0 || Number(o.is_sold_out) === 1) {
+        const err = new Error(`"${o.title}" is sold out or has insufficient stock.`);
+        err.statusCode = 409;
+        throw err;
+      }
+      chosen.push({
+        option_id: Number(o.id),
+        title: o.variant_title ? `${o.title} (${o.variant_title})` : o.title,
+        extra_price: roundMoney(o.extra_price || 0),
+      });
+    }
+  }
+  return chosen;
+};
+
 exports.calculateOnlineOrderQuoteDB = async (
   tenantId,
-  { items = [], fulfillmentType = "pickup", deliveryAddress = null }
+  { items = [], fulfillmentType = "pickup", deliveryAddress = null, promoCode = null, redeemPoints = false, customerPhone = null }
 ) => {
   if (!Array.isArray(items) || items.length === 0) {
     const err = new Error("Cart is empty.");
@@ -788,10 +826,13 @@ exports.calculateOnlineOrderQuoteDB = async (
     throw err;
   }
 
+  const comboGroups = await getComboGroupsDB(tenantId, itemIds);
+
+  let quote;
   const conn = await getMySqlPromiseConnection();
   try {
     const [menuRows] = await conn.query(
-      `SELECT mi.id, mi.title, mi.price, mi.is_enabled, mi.is_sold_out, mi.stock_limit, mi.is_combo,
+      `SELECT mi.id, mi.title, mi.price, mi.is_enabled, mi.is_sold_out, mi.stock_limit, mi.is_combo, mi.category,
               t.rate AS tax_rate, t.type AS tax_type
        FROM menu_items mi
        LEFT JOIN taxes t ON mi.tax_id = t.id AND t.tenant_id = mi.tenant_id
@@ -866,6 +907,12 @@ exports.calculateOnlineOrderQuoteDB = async (
         selectedAddons.push({ id: Number(addon.id), title: addon.title, price: roundMoney(aPrice) });
       }
 
+      let comboChoices = null;
+      if (Number(menuItem.is_combo) === 1) {
+        comboChoices = chooseComboOptions(menuItem, comboGroups[itemId], raw.combo_option_ids);
+        addonsSum += comboChoices.reduce((sum, c) => sum + c.extra_price, 0);
+      }
+
       const unitPrice = roundMoney(basePrice + addonsSum);
       const lineTotal = roundMoney(unitPrice * qty);
       subtotal += lineTotal;
@@ -885,6 +932,8 @@ exports.calculateOnlineOrderQuoteDB = async (
         quantity: qty,
         line_total: lineTotal,
         addons: selectedAddons,
+        combo: comboChoices,
+        category_id: menuItem.category,
         notes: raw.notes ? String(raw.notes).trim().slice(0, 500) : null,
         tax_rate: taxRate,
         tax_type: taxType || null,
@@ -935,9 +984,17 @@ exports.calculateOnlineOrderQuoteDB = async (
       }
     }
 
-    const grandTotal = roundMoney(subtotal + taxTotal + deliveryFee);
+    const discounts = await calculateDiscountsTx(conn, tenantId, {
+      lines: pricedItems,
+      fulfillmentType: safeFulfillment,
+      promoCode,
+      customerPhone,
+    });
+    const beforePoints = roundMoney(
+      subtotal + taxTotal + deliveryFee - discounts.promotion_discount - discounts.group_discount
+    );
 
-    return {
+    quote = {
       fulfillment_type: safeFulfillment,
       items: pricedItems,
       subtotal,
@@ -946,12 +1003,16 @@ exports.calculateOnlineOrderQuoteDB = async (
       delivery_fee: deliveryFee,
       deliverable,
       delivery_error: deliveryError,
-      grand_total: grandTotal,
+      ...discounts,
+      grand_total: beforePoints,
       min_order_amount: Number(settings.min_order_amount || 0),
     };
   } finally {
     conn.release();
   }
+
+  const points = await calculatePointsDB(tenantId, { customerPhone, payable: quote.grand_total, redeem: redeemPoints });
+  return { ...quote, points, grand_total: roundMoney(quote.grand_total - (points?.discount || 0)) };
 };
 
 // ============================================================================
@@ -1107,6 +1168,7 @@ const hydrateOnlineOrders = async (conn, tenantId, orderRows) => {
       line_total: Number(item.line_total),
       tax_rate: Number(item.tax_rate || 0),
       addons: safeParseJson(item.addons_json, []),
+      combo: safeParseJson(item.combo_json, null),
     });
     itemsByOrder.set(item.online_order_id, list);
   }
@@ -1118,6 +1180,10 @@ const hydrateOnlineOrders = async (conn, tenantId, orderRows) => {
     subtotal: Number(o.subtotal || 0),
     tax_total: Number(o.tax_total || 0),
     grand_total: Number(o.grand_total || 0),
+    promotion_discount: Number(o.promotion_discount || 0),
+    group_discount: Number(o.group_discount || 0),
+    points_discount: Number(o.points_discount || 0),
+    applied_promotions: safeParseJson(o.applied_promotions_json, []),
     delivery_address: safeParseJson(o.delivery_address_json, null),
     payment_payload: safeParseJson(o.payment_payload_json, null),
     items: itemsByOrder.get(o.id) || [],
@@ -1235,6 +1301,9 @@ exports.createOnlineOrderDB = async (
     delivery_address = null,
     notes = null,
     payment_method = "cod",
+    promo_code = null,
+    redeem_points = false,
+    expected_total = null,
     callbackBaseUrl = null,
   }
 ) => {
@@ -1257,7 +1326,14 @@ exports.createOnlineOrderDB = async (
     }
   } else {
     const dt = new Date(scheduled_for);
-    if (!scheduled_for || Number.isNaN(dt.getTime()) || dt.getTime() < Date.now() + 5 * 60 * 1000) {
+    const maxDays = Math.max(1, Math.min(7, Number(settings.max_schedule_days || 2)));
+    if (
+      !scheduled_for ||
+      Number.isNaN(dt.getTime()) ||
+      dt.getTime() < Date.now() + 5 * 60 * 1000 ||
+      dt.getTime() > Date.now() + maxDays * 24 * 60 * 60 * 1000 ||
+      !isOpenAt(settings, dt, { includeClosing: true })
+    ) {
       const err = new Error("Please select a valid future pickup/delivery time slot.");
       err.statusCode = 400;
       throw err;
@@ -1269,7 +1345,17 @@ exports.createOnlineOrderDB = async (
     items,
     fulfillmentType: fulfillment_type,
     deliveryAddress: delivery_address,
+    promoCode: promo_code,
+    redeemPoints: Boolean(redeem_points),
+    customerPhone: customer.phone,
   });
+
+  // A price, offer or point balance changed since the customer saw the total.
+  if (expected_total !== null && Math.abs(Number(expected_total) - quote.grand_total) > 0.009) {
+    const err = new Error("The total has changed. Please check your order again.");
+    err.statusCode = 409;
+    throw err;
+  }
 
   if (quote.fulfillment_type === "delivery" && !quote.deliverable) {
     const err = new Error(quote.delivery_error || "Address is outside the store's delivery radius.");
@@ -1278,13 +1364,16 @@ exports.createOnlineOrderDB = async (
   }
 
   const normalizedMethod = String(payment_method || "cod").toLowerCase();
-  const isOnlinePay = normalizedMethod === "online" || normalizedMethod === settings.payment_provider || normalizedMethod === "aba_payway";
+  const wantsOnlinePay = normalizedMethod === "online" || normalizedMethod === settings.payment_provider || normalizedMethod === "aba_payway";
+  // Nothing left to pay (points covered it all), so there is nothing to scan.
+  const isFree = quote.grand_total <= 0;
+  const isOnlinePay = wantsOnlinePay && !isFree;
   if (isOnlinePay && !settings.online_payment_enabled) {
     const err = new Error("Online payment is not enabled for this restaurant.");
     err.statusCode = 400;
     throw err;
   }
-  if (!isOnlinePay && !settings.cod_enabled) {
+  if (!isOnlinePay && !isFree && !settings.cod_enabled) {
     const err = new Error("Cash on Delivery / Pay on Pickup is not enabled for this restaurant.");
     err.statusCode = 400;
     throw err;
@@ -1310,8 +1399,11 @@ exports.createOnlineOrderDB = async (
         fulfillment_type, schedule_type, scheduled_for, status,
         eta_minutes, delivery_address_json, distance_km, delivery_fee,
         subtotal, tax_total, grand_total, notes,
-        payment_method, payment_status, payment_provider
-      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'unpaid', ?)`,
+        payment_method, payment_status, payment_provider,
+        promo_code, applied_promotions_json, promotion_discount,
+        customer_group_id, customer_group_name, group_discount,
+        points_redeemed, points_discount, points_held
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       [
         tenantId,
         orderNumber,
@@ -1330,16 +1422,27 @@ exports.createOnlineOrderDB = async (
         quote.grand_total,
         notes ? String(notes).trim().slice(0, 500) : null,
         resolvedMethod,
+        isFree ? "paid" : "unpaid",
         isOnlinePay ? settings.payment_provider : null,
+        quote.promo_code,
+        quote.applied_promotions.length > 0 ? JSON.stringify(quote.applied_promotions) : null,
+        quote.promotion_discount,
+        quote.customer_group_id,
+        quote.customer_group_name,
+        quote.group_discount,
+        quote.points?.points_used || 0,
+        quote.points?.discount || 0,
+        quote.points?.points_used > 0 ? 1 : 0,
       ]
     );
     onlineOrderId = orderRes.insertId;
+    await holdPointsTx(conn, tenantId, { phone: customer.phone, points: quote.points?.points_used, orderNumber });
 
     await conn.query(
       `INSERT INTO online_order_items (
         online_order_id, tenant_id, item_id, item_title,
         variant_id, variant_title, unit_price, quantity,
-        line_total, addons_json, notes, tax_rate, tax_type
+        line_total, addons_json, notes, tax_rate, tax_type, combo_json
       ) VALUES ?`,
       [
         quote.items.map((it) => [
@@ -1356,6 +1459,7 @@ exports.createOnlineOrderDB = async (
           it.notes,
           it.tax_rate,
           it.tax_type,
+          it.combo ? JSON.stringify(it.combo) : null,
         ]),
       ]
     );
@@ -1454,6 +1558,7 @@ exports.approveOnlineOrderDB = async (io, tenantId, onlineOrderId, { username = 
       .filter(Boolean)
       .join(" | ") || null,
     addons_ids: (it.addons || []).map((a) => a.id).filter(Boolean),
+    ...(it.combo ? { combo: { options: it.combo.map((c) => c.option_id) } } : {}),
   }));
 
   const posResult = await createOrderDB(
@@ -1525,6 +1630,7 @@ exports.rejectOnlineOrderDB = async (io, tenantId, onlineOrderId, { reason = "De
     conn.release();
   }
 
+  await releasePointsDB(tenantId, onlineOrderId);
   const updated = await exports.getOnlineOrderByIdDB(tenantId, onlineOrderId);
   if (io) io.to(String(tenantId)).emit("online_order_updated", updated);
   await notifyCustomerOnlineOrderStatus(io, tenantId, updated);
@@ -1539,7 +1645,7 @@ exports.cancelOnlineOrderByCustomerDB = async (io, tenantId, onlineOrderId, cust
       `UPDATE online_orders
        SET status = 'cancelled', rejection_reason = 'Cancelled by customer'
        WHERE id = ? AND tenant_id = ? AND customer_phone = ?
-         AND status = 'pending_approval' AND payment_status <> 'paid' AND approved_order_id IS NULL`,
+         AND status = 'pending_approval' AND (payment_status <> 'paid' OR grand_total = 0) AND approved_order_id IS NULL`,
       [Number(onlineOrderId), tenantId, customerPhone]
     );
     if (res.affectedRows === 0) {
@@ -1551,6 +1657,7 @@ exports.cancelOnlineOrderByCustomerDB = async (io, tenantId, onlineOrderId, cust
     conn.release();
   }
 
+  await releasePointsDB(tenantId, onlineOrderId);
   const updated = await exports.getOnlineOrderByIdDB(tenantId, onlineOrderId);
   if (io) io.to(String(tenantId)).emit("online_order_updated", updated);
   await notifyCustomerOnlineOrderStatus(io, tenantId, updated);
@@ -1606,12 +1713,20 @@ exports.updateOnlineOrderStatusDB = async (
   io,
   tenantId,
   onlineOrderId,
-  { status, etaMinutes, driverName, driverPhone, paymentStatus } = {}
+  { status, etaMinutes, driverName, driverPhone, paymentStatus, session = null, username = null } = {}
 ) => {
   if (!ALLOWED_POS_STATUS_UPDATES.has(status)) {
     const err = new Error(`Invalid status: ${status}`);
     err.statusCode = 400;
     throw err;
+  }
+
+  // Handed over and paid: bill it first, so a failure leaves the order open to try again.
+  if (status === "completed" || status === "delivered") {
+    const order = await exports.getOnlineOrderByIdDB(tenantId, onlineOrderId);
+    if (order && (paymentStatus === "paid" || (order.payment_status === "paid" && !paymentStatus))) {
+      await settleOnlineOrderDB(tenantId, order, { session, username });
+    }
   }
 
   const conn = await getMySqlPromiseConnection();
@@ -1652,6 +1767,7 @@ exports.updateOnlineOrderStatusDB = async (
     conn.release();
   }
 
+  if (status === "cancelled") await releasePointsDB(tenantId, onlineOrderId);
   const updated = await exports.getOnlineOrderByIdDB(tenantId, onlineOrderId);
   if (io) io.to(String(tenantId)).emit("online_order_updated", updated);
   await notifyCustomerOnlineOrderStatus(io, tenantId, updated);
@@ -1744,6 +1860,7 @@ exports.handlePaymentWebhookDB = async (io, providerId, { body, headers, isSandb
   } finally {
     uConn.release();
   }
+  await retakePointsAfterLatePaymentDB(tenantId, orderRow.id);
 
   if (settings.auto_accept_to_kitchen) {
     const approved = await exports.approveOnlineOrderDB(io, tenantId, orderRow.id, {

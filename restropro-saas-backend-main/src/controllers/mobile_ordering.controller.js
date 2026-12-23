@@ -6,7 +6,7 @@ const { getAllMenuItemsDB, getAllAddonsDB, getAllVariantsDB } = require("../serv
 const { getCategoriesDB, getStoreSettingDB } = require("../services/settings.service");
 const { getSuperAdminImageStorageConfigDB } = require("../services/image_storage.service");
 const { signCustomerToken, verifyCustomerToken } = require("../middlewares/mobile_auth.middleware");
-const { getTenantLoyaltySettingsDB, getCustomerLoyaltySummaryDB } = require("../services/loyalty.service");
+const { getTenantLoyaltySettingsDB, getCustomerLoyaltySummaryDB, getCustomerLoyaltyHistoryDB } = require("../services/loyalty.service");
 const {
   getOnlineOrderingSettingsDB,
   evaluateStoreAvailability,
@@ -28,12 +28,14 @@ const {
   deleteCustomerAppDataDB,
   getPopularItemIdsDB,
 } = require("../services/online_ordering.service");
+const { getComboGroupsDB } = require("../services/combo.service");
+const { getMobileOffersDB, rateOnlineOrderDB, releaseUnpaidHoldsDB } = require("../services/online_order_benefits.service");
 const { getMobileBranchesDB, areSiblingBranchesDB } = require("../services/mobile_branches.service");
 
 exports.getMobileStoreInit = async (req, res) => {
   try {
     const tenantId = req.mobileTenantId;
-    const [store, onlineSettings, categories, menuItems, addons, variants, storageConfig, popularItemIds] =
+    const [store, onlineSettings, categories, menuItems, addons, variants, storageConfig, popularItemIds, comboGroups, offers] =
       await Promise.all([
         getStoreSettingDB(tenantId),
         getOnlineOrderingSettingsDB(tenantId),
@@ -43,13 +45,15 @@ exports.getMobileStoreInit = async (req, res) => {
         getAllVariantsDB(tenantId),
         getSuperAdminImageStorageConfigDB(),
         getPopularItemIdsDB(tenantId),
+        getComboGroupsDB(tenantId),
+        getMobileOffersDB(tenantId),
       ]);
 
     const availability = evaluateStoreAvailability(onlineSettings);
 
-    // Filter out disabled items & POS-only combos for v1
+    // A combo with nothing to choose from cannot be ordered.
     const formattedItems = (menuItems || [])
-      .filter((item) => Number(item.is_enabled) !== 0 && Number(item.is_combo) !== 1)
+      .filter((item) => Number(item.is_enabled) !== 0 && (Number(item.is_combo) !== 1 || comboGroups[item.id]))
       .map((item) => ({
         id: item.id,
         title: item.title,
@@ -64,6 +68,23 @@ exports.getMobileStoreInit = async (req, res) => {
         tax_rate: Number(item.tax_rate || 0),
         tax_type: item.tax_type || null,
         translations: item.translations || null,
+        dietary_tags: item.dietary_tags ? String(item.dietary_tags).split(",") : [],
+        combo_groups: (Number(item.is_combo) === 1 ? comboGroups[item.id] : []).map((g) => ({
+          id: g.id,
+          title: g.title,
+          min_select: g.min_select,
+          max_select: g.max_select,
+          options: g.options
+            .filter((o) => Number(o.is_enabled) !== 0)
+            .map((o) => ({
+              id: o.id,
+              title: o.title,
+              variant_title: o.variant_title || null,
+              translations: o.translations || null,
+              extra_price: Number(o.extra_price || 0),
+              is_sold_out: Boolean(o.is_sold_out),
+            })),
+        })),
         variants: (variants || [])
           .filter((v) => Number(v.item_id) === Number(item.id))
           .map((v) => ({ id: v.id, title: v.title, price: Number(v.price || 0) })),
@@ -113,6 +134,7 @@ exports.getMobileStoreInit = async (req, res) => {
       categories: (categories || []).filter((c) => Number(c.is_enabled) !== 0),
       menuItems: formattedItems,
       popularItemIds,
+      offers,
       imageStorage,
     });
   } catch (error) {
@@ -297,11 +319,14 @@ exports.deleteAddress = async (req, res) => {
 
 exports.getOrderQuote = async (req, res) => {
   try {
-    const { items, fulfillment_type, delivery_address } = req.body || {};
+    const { items, fulfillment_type, delivery_address, promo_code, redeem_points } = req.body || {};
     const quote = await calculateOnlineOrderQuoteDB(req.mobileTenantId, {
       items,
       fulfillmentType: fulfillment_type,
       deliveryAddress: delivery_address,
+      promoCode: promo_code,
+      redeemPoints: Boolean(redeem_points),
+      customerPhone: req.customer?.phone || null,
     });
     return res.status(200).json({ success: true, quote });
   } catch (error) {
@@ -359,9 +384,11 @@ exports.listCustomerOrders = async (req, res) => {
 
 exports.getCustomerLoyalty = async (req, res) => {
   try {
-    const [settings, summary] = await Promise.all([
+    await releaseUnpaidHoldsDB(req.mobileTenantId, req.customer.phone);
+    const [settings, summary, history] = await Promise.all([
       getTenantLoyaltySettingsDB(req.mobileTenantId),
       getCustomerLoyaltySummaryDB(req.customer.phone, req.mobileTenantId),
+      getCustomerLoyaltyHistoryDB(req.customer.phone, req.mobileTenantId, 1, 50),
     ]);
     return res.status(200).json({
       success: true,
@@ -373,11 +400,30 @@ exports.getCustomerLoyalty = async (req, res) => {
         points_per_dollar_spent: Number(settings?.points_per_dollar_spent || 0),
         dollar_value_per_point: Number(settings?.dollar_value_per_point || 0),
         min_points_to_redeem: Number(settings?.min_points_to_redeem || 0),
+        history: history.transactions.map((t) => ({
+          id: t.id,
+          type: t.transaction_type,
+          points: Number(t.points),
+          created_at: t.created_at,
+        })),
       },
     });
   } catch (error) {
     console.error("[mobile_ordering] getCustomerLoyalty error:", error);
     return res.status(500).json({ success: false, message: "Could not load loyalty points." });
+  }
+};
+
+exports.rateOrder = async (req, res) => {
+  try {
+    await rateOnlineOrderDB(req.mobileTenantId, req.params.orderId, req.customer.phone, req.body || {});
+    return res.status(200).json({ success: true });
+  } catch (error) {
+    console.error("[mobile_ordering] rateOrder error:", error);
+    return res.status(error.statusCode || 500).json({
+      success: false,
+      message: error.statusCode ? error.message : "Could not save your rating.",
+    });
   }
 };
 

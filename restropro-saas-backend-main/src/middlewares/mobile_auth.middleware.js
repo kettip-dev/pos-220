@@ -77,6 +77,12 @@ exports.resolveMobileTenant = async (req, res, next) => {
   }
 };
 
+/** Set `req.customer` when a valid token for this store is sent; guests pass too. */
+exports.optionalCustomerAuth = (req, res, next) => {
+  if (!req.headers.authorization) return next();
+  return exports.requireCustomerAuth(req, res, next);
+};
+
 /**
  * Require a valid Customer Bearer JWT bound to `req.mobileTenantId`.
  */
