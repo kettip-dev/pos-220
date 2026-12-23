@@ -10,6 +10,9 @@ class StoreInitResponse {
   /// Best sellers of the last 30 days, most ordered first.
   final List<int> popularItemIds;
 
+  /// Discounts the server gives by itself, without a code.
+  final List<Offer> offers;
+
   StoreInitResponse({
     required this.store,
     required this.ordering,
@@ -17,6 +20,7 @@ class StoreInitResponse {
     required this.menuItems,
     required this.imageBaseUrl,
     this.popularItemIds = const [],
+    this.offers = const [],
   });
 
   factory StoreInitResponse.fromJson(Map<String, dynamic> json, String apiBaseUrl) {
@@ -36,6 +40,7 @@ class StoreInitResponse {
           .toList(),
       imageBaseUrl: publicUrl,
       popularItemIds: ((json['popularItemIds'] as List?) ?? []).map((e) => (e as num).toInt()).toList(),
+      offers: ((json['offers'] as List?) ?? []).map((e) => Offer.fromJson(e as Map<String, dynamic>)).toList(),
     );
   }
 
@@ -45,6 +50,15 @@ class StoreInitResponse {
     final clean = rawPath.startsWith('/') ? rawPath.substring(1) : rawPath;
     return '$imageBaseUrl/$clean';
   }
+}
+
+class Offer {
+  final String title;
+  final String description;
+
+  Offer.fromJson(Map<String, dynamic> json)
+      : title = (json['title'] ?? '').toString(),
+        description = (json['description'] ?? '').toString();
 }
 
 class StoreInfo {
@@ -236,6 +250,8 @@ class LoyaltyInfo {
   final String membershipTier;
   final double dollarValuePerPoint;
   final int minPointsToRedeem;
+  final double pointsPerDollar;
+  final List<PointsChange> history;
 
   LoyaltyInfo({
     required this.enabled,
@@ -243,6 +259,8 @@ class LoyaltyInfo {
     required this.membershipTier,
     required this.dollarValuePerPoint,
     required this.minPointsToRedeem,
+    required this.pointsPerDollar,
+    required this.history,
   });
 
   factory LoyaltyInfo.fromJson(Map<String, dynamic> json) => LoyaltyInfo(
@@ -251,9 +269,25 @@ class LoyaltyInfo {
         membershipTier: (json['membership_tier'] ?? 'Standard').toString(),
         dollarValuePerPoint: (json['dollar_value_per_point'] as num?)?.toDouble() ?? 0,
         minPointsToRedeem: (json['min_points_to_redeem'] as num?)?.toInt() ?? 0,
+        pointsPerDollar: (json['points_per_dollar_spent'] as num?)?.toDouble() ?? 0,
+        history: ((json['history'] as List?) ?? [])
+            .map((e) => PointsChange.fromJson(e as Map<String, dynamic>))
+            .toList(),
       );
 
   double get redeemableValue => pointsBalance * dollarValuePerPoint;
+}
+
+/// One line of the points history.
+class PointsChange {
+  final String type; // EARNED | REDEEMED | VOID_REVERSAL | MANUAL_ADJUSTMENT
+  final int points;
+  final DateTime? createdAt;
+
+  PointsChange.fromJson(Map<String, dynamic> json)
+      : type = (json['type'] ?? '').toString(),
+        points = (json['points'] as num?)?.toInt() ?? 0,
+        createdAt = DateTime.tryParse((json['created_at'] ?? '').toString());
 }
 
 class MenuItemModel {
@@ -270,11 +304,17 @@ class MenuItemModel {
   final List<MenuVariant> variants;
   final List<MenuAddon> addons;
 
+  /// Filled for a set menu: what the customer picks from.
+  final List<ComboGroup> comboGroups;
+
+  /// Food labels, e.g. peanuts, halal, spicy.
+  final List<String> dietaryTags;
+
   String get title => localized(translations, 'title', _title);
   String get description => localized(translations, 'description', _description);
 
   /// The customer has something to choose before adding it.
-  bool get hasOptions => variants.isNotEmpty || addons.isNotEmpty;
+  bool get hasOptions => variants.isNotEmpty || addons.isNotEmpty || comboGroups.isNotEmpty;
 
   double get fromPrice =>
       variants.isEmpty ? price : variants.map((v) => v.price).reduce((a, b) => a < b ? a : b);
@@ -303,6 +343,8 @@ class MenuItemModel {
     required this.stockLimit,
     required this.variants,
     required this.addons,
+    this.comboGroups = const [],
+    this.dietaryTags = const [],
   })  : _title = title,
         _description = description;
 
@@ -323,7 +365,55 @@ class MenuItemModel {
         addons: ((json['addons'] as List?) ?? [])
             .map((e) => MenuAddon.fromJson(e as Map<String, dynamic>))
             .toList(),
+        comboGroups: ((json['combo_groups'] as List?) ?? [])
+            .map((e) => ComboGroup.fromJson(e as Map<String, dynamic>))
+            .toList(),
+        dietaryTags: ((json['dietary_tags'] as List?) ?? []).map((e) => e.toString()).toList(),
       );
+}
+
+/// One choice in a set menu, e.g. "Main": pick between [min] and [max].
+class ComboGroup {
+  final String title;
+  final int min;
+  final int max;
+  final List<ComboOption> options;
+
+  ComboGroup.fromJson(Map<String, dynamic> json)
+      : title = (json['title'] ?? '').toString(),
+        min = (json['min_select'] as num?)?.toInt() ?? 1,
+        max = (json['max_select'] as num?)?.toInt() ?? 1,
+        options = ((json['options'] as List?) ?? [])
+            .map((e) => ComboOption.fromJson(e as Map<String, dynamic>))
+            .toList();
+
+  /// Whether these picks (from any group) are enough for this one.
+  bool isComplete(Iterable<int> picked) {
+    final count = options.where((o) => picked.contains(o.id)).length;
+    return count >= min && count <= max;
+  }
+}
+
+class ComboOption {
+  final int id;
+  final String _title;
+  final String? variantTitle;
+  final Map<String, dynamic>? translations;
+  final double extraPrice;
+  final bool isSoldOut;
+
+  String get title {
+    final name = localized(translations, 'title', _title);
+    return variantTitle == null ? name : '$name ($variantTitle)';
+  }
+
+  ComboOption.fromJson(Map<String, dynamic> json)
+      : id = (json['id'] as num?)?.toInt() ?? 0,
+        _title = (json['title'] ?? '').toString(),
+        variantTitle = json['variant_title']?.toString(),
+        translations = json['translations'] as Map<String, dynamic>?,
+        extraPrice = (json['extra_price'] as num?)?.toDouble() ?? 0,
+        isSoldOut = json['is_sold_out'] == true;
 }
 
 class MenuVariant {

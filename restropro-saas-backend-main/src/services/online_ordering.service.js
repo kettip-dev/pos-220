@@ -764,7 +764,7 @@ exports.deleteCustomerAddressDB = async (tenantId, customerPhone, addressId) => 
 // ============================================================================
 
 /** The options picked for one combo, checked against each group's minimum and maximum. */
-const chooseComboOptions = (menuItem, groups = [], optionIds = []) => {
+const chooseComboOptions = exports.chooseComboOptions = (menuItem, groups = [], optionIds = []) => {
   const wanted = (Array.isArray(optionIds) ? optionIds : []).map(Number);
   const chosen = [];
   for (const group of groups) {

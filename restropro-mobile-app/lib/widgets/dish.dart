@@ -19,8 +19,18 @@ void addOrChoose(BuildContext context, WidgetRef ref, MenuItemModel item, String
   }
 }
 
-String dishPrice(MenuItemModel item) =>
-    item.variants.length > 1 ? tr('from {price}', {'price': money(item.fromPrice)}) : money(item.fromPrice);
+class DishPrice extends StatelessWidget {
+  const DishPrice(this.item, {super.key, required this.style});
+  final MenuItemModel item;
+  final TextStyle style;
+
+  @override
+  Widget build(BuildContext context) => PriceText(
+        item.fromPrice,
+        prefix: item.variants.length > 1 ? '${tr('from')} ' : '',
+        style: style,
+      );
+}
 
 class _AddButton extends ConsumerWidget {
   const _AddButton({required this.item, required this.imageUrl});
@@ -82,7 +92,7 @@ class DishTile extends StatelessWidget {
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
                 style: const TextStyle(fontSize: 15.5, fontWeight: FontWeight.w600)),
-            Text(dishPrice(item), style: const TextStyle(fontSize: 14.5, color: AppTheme.muted)),
+            DishPrice(item, style: const TextStyle(fontSize: 14.5)),
           ],
         ),
       );
@@ -118,11 +128,10 @@ class DishRow extends StatelessWidget {
                         style: const TextStyle(fontSize: 14, height: 1.35, color: AppTheme.muted)),
                   ],
                   const SizedBox(height: 6),
-                  Text(off ? tr('Sold out today') : dishPrice(item),
-                      style: TextStyle(
-                          fontSize: 15,
-                          fontWeight: FontWeight.w600,
-                          color: off ? AppTheme.muted : AppTheme.ink)),
+                  off
+                      ? Text(tr('Sold out today'),
+                          style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600, color: AppTheme.muted))
+                      : DishPrice(item, style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600)),
                 ],
               ),
             ),

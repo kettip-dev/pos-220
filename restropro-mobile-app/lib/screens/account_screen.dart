@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:url_launcher/url_launcher.dart';
+import '../config/brand_config.dart';
 import '../l10n/l10n.dart';
 import '../providers/app_providers.dart';
 import '../theme/app_theme.dart';
@@ -104,6 +105,10 @@ class AccountScreen extends ConsumerWidget {
             if (store != null && store.phone.isNotEmpty)
               _Item(Solar.phone, tr('Call the restaurant'),
                   value: store.phone, onTap: () => launchUrl(Uri(scheme: 'tel', path: store.phone))),
+            if (BrandConfig.privacyPolicyUrl.isNotEmpty)
+              _Item(Solar.document, tr('Privacy policy'),
+                  onTap: () => launchUrl(Uri.parse(BrandConfig.privacyPolicyUrl),
+                      mode: LaunchMode.externalApplication)),
             if (customer != null) ...[
               _Item(Solar.logout, tr('Sign out'), onTap: () => _signOut(context, ref)),
               _Item(Solar.trash, tr('Delete account'), color: AppTheme.danger, onTap: () => _delete(context, ref)),

@@ -8,6 +8,8 @@ import '../models/store_models.dart';
 /// Server messages are fixed texts, except those that quote a dish name.
 String _translate(String message) {
   final dish = RegExp(r'^"(.+)" is sold out').firstMatch(message)?[1];
+  final combo = RegExp(r'^Please choose the items for "(.+)" again').firstMatch(message)?[1];
+  if (combo != null) return tr('Please choose the items for "{name}" again.', {'name': combo});
   return dish == null ? tr(message) : tr('"{name}" is sold out or has insufficient stock.', {'name': dish});
 }
 
@@ -123,11 +125,16 @@ class MobileApiClient {
     required List<CartItem> items,
     required String fulfillmentType,
     CustomerAddress? deliveryAddress,
+    String? promoCode,
+    bool usePoints = false,
   }) async {
-    final res = await _send('POST', storeCode, '/quote', data: {
+    // Signed in, the server also counts points and member discounts.
+    final res = await _send('POST', storeCode, '/quote', token: await tokenFor(storeCode), data: {
       'items': items.map((i) => i.toApiJson()).toList(),
       'fulfillment_type': fulfillmentType,
       if (fulfillmentType == 'delivery') 'delivery_address': deliveryAddress?.toJson(),
+      if (promoCode != null) 'promo_code': promoCode,
+      'redeem_points': usePoints,
     });
     return OrderQuote.fromJson(res['quote'] as Map<String, dynamic>);
   }
@@ -180,6 +187,9 @@ class MobileApiClient {
     CustomerAddress? deliveryAddress,
     String? notes,
     required String paymentMethod,
+    String? promoCode,
+    bool usePoints = false,
+    required double expectedTotal,
   }) async {
     final res = await _auth('POST', '/orders', data: {
       'items': items.map((i) => i.toApiJson()).toList(),
@@ -189,6 +199,10 @@ class MobileApiClient {
       if (fulfillmentType == 'delivery') 'delivery_address': deliveryAddress?.toJson(),
       if (notes != null && notes.isNotEmpty) 'notes': notes,
       'payment_method': paymentMethod,
+      if (promoCode != null) 'promo_code': promoCode,
+      'redeem_points': usePoints,
+      // Refused when the price changed since the customer saw it.
+      'expected_total': expectedTotal,
     });
     final payment = res['paymentSession'];
     return (
@@ -203,6 +217,8 @@ class MobileApiClient {
 
   Future<OnlineOrder> fetchOrder(String store, int id) => _order('GET', store, '/orders/$id');
   Future<OnlineOrder> cancelOrder(String store, int id) => _order('POST', store, '/orders/$id/cancel');
+  Future<void> rateOrder(String store, int id, int stars, String comment) => _auth('POST', '/orders/$id/rating',
+      store: store, data: {'rating': stars, if (comment.isNotEmpty) 'comment': comment});
   Future<OnlineOrder> simulateSandboxPayment(String store, int id) =>
       _order('POST', store, '/orders/$id/simulate-payment');
 

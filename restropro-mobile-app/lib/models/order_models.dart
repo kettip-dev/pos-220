@@ -1,3 +1,5 @@
+import 'cart_models.dart' show AppliedDiscount;
+
 class CustomerProfile {
   final String phone;
   final String name;
@@ -107,6 +109,8 @@ class OnlineOrderItem {
   final int quantity;
   final double lineTotal;
   final List<String> addonTitles;
+  final List<int> comboOptionIds;
+  final List<String> comboTitles;
   final String? notes;
 
   OnlineOrderItem({
@@ -120,8 +124,12 @@ class OnlineOrderItem {
     required this.quantity,
     required this.lineTotal,
     this.addonTitles = const [],
+    this.comboOptionIds = const [],
+    this.comboTitles = const [],
     this.notes,
   });
+
+  String get choices => [if (variantTitle != null) variantTitle!, ...comboTitles, ...addonTitles].join(', ');
 
   factory OnlineOrderItem.fromJson(Map<String, dynamic> json) => OnlineOrderItem(
         id: (json['id'] as num?)?.toInt() ?? 0,
@@ -140,6 +148,11 @@ class OnlineOrderItem {
             .map((a) => a is Map ? (a['title'] ?? '').toString() : a.toString())
             .where((t) => t.isNotEmpty)
             .toList(),
+        comboOptionIds: ((json['combo'] as List?) ?? [])
+            .whereType<Map>()
+            .map((c) => (c['option_id'] as num?)?.toInt() ?? 0)
+            .toList(),
+        comboTitles: ((json['combo'] as List?) ?? []).whereType<Map>().map((c) => '${c['title']}').toList(),
         notes: json['notes']?.toString(),
       );
 }
@@ -159,6 +172,11 @@ class OnlineOrder {
   final double deliveryFee;
   final double subtotal;
   final double taxTotal;
+  final List<AppliedDiscount> discounts;
+  final double groupDiscount;
+  final double pointsDiscount;
+  final int pointsUsed;
+  final int pointsEarned;
   final double grandTotal;
   final String paymentMethod;
   final String paymentStatus;
@@ -168,6 +186,10 @@ class OnlineOrder {
   final PaymentSession? paymentPayload;
   final String? notes;
 
+  /// 1 to 5 stars from the customer; null until they rate it.
+  final int? rating;
+  final String? ratingComment;
+
   /// Branch the order was placed at (order history covers every branch).
   final String? storeCode;
   final String? storeName;
@@ -175,6 +197,7 @@ class OnlineOrder {
   static const _finished = {'delivered', 'completed', 'rejected', 'cancelled'};
   bool get isActive => !_finished.contains(status);
   bool get isStopped => status == 'rejected' || status == 'cancelled';
+  bool get canRate => (status == 'delivered' || status == 'completed') && rating == null;
   bool get isDelivery => fulfillmentType == 'delivery';
 
   /// Only before the restaurant accepts it, and before any money moved.
@@ -195,6 +218,11 @@ class OnlineOrder {
     required this.deliveryFee,
     required this.subtotal,
     required this.taxTotal,
+    this.discounts = const [],
+    this.groupDiscount = 0,
+    this.pointsDiscount = 0,
+    this.pointsUsed = 0,
+    this.pointsEarned = 0,
     required this.grandTotal,
     required this.paymentMethod,
     required this.paymentStatus,
@@ -203,6 +231,8 @@ class OnlineOrder {
     required this.items,
     this.paymentPayload,
     this.notes,
+    this.rating,
+    this.ratingComment,
     this.storeCode,
     this.storeName,
   });
@@ -226,6 +256,11 @@ class OnlineOrder {
         deliveryFee: (json['delivery_fee'] as num?)?.toDouble() ?? 0,
         subtotal: (json['subtotal'] as num?)?.toDouble() ?? 0,
         taxTotal: (json['tax_total'] as num?)?.toDouble() ?? 0,
+        discounts: AppliedDiscount.list(json['applied_promotions']),
+        groupDiscount: (json['group_discount'] as num?)?.toDouble() ?? 0,
+        pointsDiscount: (json['points_discount'] as num?)?.toDouble() ?? 0,
+        pointsUsed: (json['points_redeemed'] as num?)?.toInt() ?? 0,
+        pointsEarned: (json['points_earned'] as num?)?.toInt() ?? 0,
         grandTotal: (json['grand_total'] as num?)?.toDouble() ?? 0,
         paymentMethod: (json['payment_method'] ?? 'cod').toString(),
         paymentStatus: (json['payment_status'] ?? 'unpaid').toString(),
@@ -240,6 +275,8 @@ class OnlineOrder {
             ? PaymentSession.fromJson(json['payment_payload'] as Map<String, dynamic>)
             : null,
         notes: json['notes']?.toString(),
+        rating: (json['rating'] as num?)?.toInt(),
+        ratingComment: json['rating_comment']?.toString(),
         storeCode: json['store_code']?.toString(),
         storeName: json['store_name']?.toString(),
       );

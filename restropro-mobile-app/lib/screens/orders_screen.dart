@@ -227,7 +227,7 @@ class _PastOrder extends ConsumerWidget {
                       style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w600)),
                 ),
                 const SizedBox(width: 12),
-                Text(money(o.grandTotal), style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w600)),
+                Text(riel(o.grandTotal), style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w600)),
               ],
             ),
             const SizedBox(height: 2),
@@ -302,7 +302,6 @@ class _OrderScreenState extends ConsumerState<OrderScreen> {
         .valueOrNull
         ?.where((b) => b.storeCode == widget.store)
         .firstOrNull;
-    final rate = ref.watch(storeInitProvider).valueOrNull?.store.exchangeRateUsdToKhr;
 
     return Scaffold(
       appBar: AppBar(title: Text(tr('Order'))),
@@ -324,12 +323,38 @@ class _OrderScreenState extends ConsumerState<OrderScreen> {
                             color: o.isStopped ? AppTheme.danger : AppTheme.ink)),
                     const SizedBox(height: 4),
                     Text(_detail(o), style: const TextStyle(fontSize: 16, height: 1.45, color: AppTheme.muted)),
+                    if (o.isStopped && o.paymentStatus == 'paid') ...[
+                      const SizedBox(height: 14),
+                      Panel(
+                        color: const Color(0xFFFFF4DC),
+                        child: Text(tr('You already paid for this order. Call the restaurant to get your money back.'),
+                            style: const TextStyle(fontSize: 15.5, height: 1.45, color: AppTheme.warning)),
+                      ),
+                    ],
                     if (!o.isStopped) ...[const SizedBox(height: 20), _ProgressBar(order: o)],
+                    if (o.canRate) ...[
+                      const SizedBox(height: 20),
+                      _RatePanel(
+                        onSend: (stars, comment) async {
+                          await ref.read(apiClientProvider).rateOrder(widget.store, o.id, stars, comment);
+                          ref.invalidate(provider);
+                        },
+                      ),
+                    ] else if (o.rating != null) ...[
+                      const SizedBox(height: 20),
+                      _Stars(value: o.rating!),
+                      if (o.ratingComment?.isNotEmpty ?? false)
+                        Padding(
+                          padding: const EdgeInsets.only(top: 4, left: 6),
+                          child: Text('“${o.ratingComment}”',
+                              style: const TextStyle(fontSize: 15, color: AppTheme.muted)),
+                        ),
+                    ],
                     if (o.status == 'pending_payment') ...[
                       const SizedBox(height: 20),
                       PrimaryButton(
                         label: tr('Pay now'),
-                        trailing: money(o.grandTotal),
+                        trailing: riel(o.grandTotal),
                         onPressed: () =>
                             context.push('/payment/${o.id}?store=${widget.store}', extra: o.paymentPayload),
                       ),
@@ -406,15 +431,15 @@ class _OrderScreenState extends ConsumerState<OrderScreen> {
                                 crossAxisAlignment: CrossAxisAlignment.start,
                                 children: [
                                   Text(i.itemTitle, style: const TextStyle(fontSize: 16)),
-                                  if (i.variantTitle != null || i.addonTitles.isNotEmpty)
-                                    Text([if (i.variantTitle != null) i.variantTitle!, ...i.addonTitles].join(', '),
+                                  if (i.choices.isNotEmpty)
+                                    Text(i.choices,
                                         style: const TextStyle(fontSize: 14, color: AppTheme.muted)),
                                   if (i.notes?.isNotEmpty ?? false)
                                     Text('“${i.notes}”', style: const TextStyle(fontSize: 14, color: AppTheme.muted)),
                                 ],
                               ),
                             ),
-                            Text(money(i.lineTotal), style: const TextStyle(fontSize: 16)),
+                            Text(riel(i.lineTotal), style: const TextStyle(fontSize: 16)),
                           ],
                         ),
                       ),
@@ -424,11 +449,17 @@ class _OrderScreenState extends ConsumerState<OrderScreen> {
                         child: Text('“${o.notes}”', style: const TextStyle(fontSize: 15, color: AppTheme.muted)),
                       ),
                     const SizedBox(height: 10),
-                    if (o.taxTotal > 0) AmountRow(tr('Tax'), money(o.taxTotal)),
+                    if (o.taxTotal > 0) AmountRow.price(tr('Tax'), o.taxTotal),
                     if (o.isDelivery)
-                      AmountRow(tr('Delivery'), o.deliveryFee == 0 ? tr('Free') : money(o.deliveryFee)),
-                    AmountRow(tr('Total'), money(o.grandTotal), strong: true),
-                    if (rate != null) AmountRow('', riel(o.grandTotal, rate)),
+                      o.deliveryFee == 0
+                          ? AmountRow(tr('Delivery'), tr('Free'))
+                          : AmountRow.price(tr('Delivery'), o.deliveryFee),
+                    for (final d in o.discounts) AmountRow.price(d.title, -d.amount),
+                    if (o.groupDiscount > 0) AmountRow.price(tr('Member discount'), -o.groupDiscount),
+                    if (o.pointsDiscount > 0)
+                      AmountRow.price(tr('{n} points used', {'n': o.pointsUsed}), -o.pointsDiscount),
+                    AmountRow.price(tr('Total'), o.grandTotal, strong: true),
+                    if (o.pointsEarned > 0) AmountRow(tr('Points earned'), '+${o.pointsEarned}'),
                     AmountRow(
                       tr('Payment'),
                       o.paymentStatus == 'paid'
@@ -476,4 +507,96 @@ class _OrderScreenState extends ConsumerState<OrderScreen> {
     if (o.status == 'ready' || o.etaMinutes == null) return '';
     return tr('Takes about {n} min', {'n': o.etaMinutes!});
   }
+}
+
+class _Stars extends StatelessWidget {
+  const _Stars({required this.value, this.onTap});
+  final int value;
+  final void Function(int stars)? onTap;
+
+  @override
+  Widget build(BuildContext context) => Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          for (var i = 1; i <= 5; i++)
+            Semantics(
+              button: onTap != null,
+              selected: i <= value,
+              label: tr('{n} of 5 stars', {'n': i}),
+              child: InkResponse(
+                radius: 24,
+                onTap: onTap == null ? null : () => onTap!(i),
+                child: SizedBox.square(
+                  dimension: onTap == null ? 32 : 48,
+                  child: Center(
+                    child: AppIcon(Solar.star,
+                        size: onTap == null ? 26 : 36,
+                        color: i <= value ? const Color(0xFFF2A516) : const Color(0xFFC9D0CB)),
+                  ),
+                ),
+              ),
+            ),
+        ],
+      );
+}
+
+/// Asks for stars first; the comment appears once some are chosen.
+class _RatePanel extends StatefulWidget {
+  const _RatePanel({required this.onSend});
+  final Future<void> Function(int stars, String comment) onSend;
+
+  @override
+  State<_RatePanel> createState() => _RatePanelState();
+}
+
+class _RatePanelState extends State<_RatePanel> {
+  final _comment = TextEditingController();
+  int _stars = 0;
+  bool _sending = false;
+
+  @override
+  void dispose() {
+    _comment.dispose();
+    super.dispose();
+  }
+
+  Future<void> _send() async {
+    setState(() => _sending = true);
+    try {
+      await widget.onSend(_stars, _comment.text.trim());
+      if (mounted) showMessage(context, tr('Thank you for rating your order.'));
+    } catch (e) {
+      if (mounted) showMessage(context, '$e');
+    } finally {
+      if (mounted) setState(() => _sending = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) => Panel(
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(tr('How was your order?'), style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w700)),
+            const SizedBox(height: 6),
+            _Stars(value: _stars, onTap: (n) => setState(() => _stars = n)),
+            if (_stars > 0) ...[
+              const SizedBox(height: 10),
+              TextField(
+                controller: _comment,
+                maxLength: 300,
+                minLines: 1,
+                maxLines: 4,
+                decoration: InputDecoration(
+                  hintText: tr('Tell the restaurant more (optional)'),
+                  counterText: '',
+                  fillColor: Colors.white,
+                ),
+              ),
+              const SizedBox(height: 12),
+              PrimaryButton(label: tr('Send rating'), busy: _sending, onPressed: _send),
+            ],
+          ],
+        ),
+      );
 }

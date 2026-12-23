@@ -96,6 +96,11 @@ class _HomeBody extends ConsumerWidget {
                   child: NetImage(data.resolveImageUrl(data.store.bannerUrl), radius: AppTheme.radius),
                 ),
               ),
+            for (final offer in data.offers.take(3))
+              Padding(
+                padding: const EdgeInsets.fromLTRB(20, 12, 20, 0),
+                child: _OfferPanel(offer: offer),
+              ),
             const SizedBox(height: 22),
             _Categories(data: data),
             if (last != null)
@@ -328,6 +333,37 @@ class _Categories extends ConsumerWidget {
   }
 }
 
+class _OfferPanel extends StatelessWidget {
+  const _OfferPanel({required this.offer});
+  final Offer offer;
+
+  @override
+  Widget build(BuildContext context) {
+    final brand = Theme.of(context).colorScheme.primary;
+    return Panel(
+      color: AppTheme.tint(brand),
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+      child: Row(
+        children: [
+          AppIcon(Solar.ticket, size: 32, color: brand),
+          const SizedBox(width: 14),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(offer.title, style: const TextStyle(fontSize: 16.5, fontWeight: FontWeight.w700)),
+                if (offer.description.isNotEmpty)
+                  Text(offer.description,
+                      style: const TextStyle(fontSize: 14.5, height: 1.35, color: AppTheme.muted)),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
 class _OrderAgain extends ConsumerWidget {
   const _OrderAgain({required this.order});
   final OnlineOrder order;
@@ -354,8 +390,11 @@ class _OrderAgain extends ConsumerWidget {
 }
 
 class PointsPanel extends StatelessWidget {
-  const PointsPanel({super.key, required this.loyalty});
+  const PointsPanel({super.key, required this.loyalty, this.link = true});
   final LoyaltyInfo loyalty;
+
+  /// Opens the points page when tapped.
+  final bool link;
 
   @override
   Widget build(BuildContext context) {
@@ -363,6 +402,7 @@ class PointsPanel extends StatelessWidget {
     final left = loyalty.minPointsToRedeem - loyalty.pointsBalance;
     return Panel(
       color: AppTheme.tint(brand),
+      onTap: link ? () => context.push('/points') : null,
       child: Row(
         children: [
           AppIcon(Solar.gift, size: 34, color: brand),
@@ -376,12 +416,13 @@ class PointsPanel extends StatelessWidget {
                 Text(
                   left > 0
                       ? tr('{n} more points until you can use them', {'n': left})
-                      : tr('Worth {amount} at the counter', {'amount': money(loyalty.redeemableValue)}),
+                      : tr('Worth {amount} on your order', {'amount': riel(loyalty.redeemableValue)}),
                   style: const TextStyle(fontSize: 14.5, color: AppTheme.muted),
                 ),
               ],
             ),
           ),
+          if (link) const AppIcon(Solar.next, size: 18, color: AppTheme.muted),
         ],
       ),
     );

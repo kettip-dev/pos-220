@@ -11,6 +11,7 @@ import '../models/store_models.dart';
 import '../services/api_client.dart';
 import '../services/push_service.dart';
 import '../services/socket_service.dart';
+import '../widgets/common.dart' show rielPerDollar;
 
 /// Loaded in main() before the app starts.
 final prefsProvider = Provider<SharedPreferences>((ref) => throw UnimplementedError());
@@ -73,9 +74,11 @@ class LocationNotifier extends Notifier<LatLng?> {
 final locationProvider = NotifierProvider<LocationNotifier, LatLng?>(LocationNotifier.new);
 
 /// Store details and menu of the chosen branch.
-final storeInitProvider = FutureProvider<StoreInitResponse>((ref) {
+final storeInitProvider = FutureProvider<StoreInitResponse>((ref) async {
   ref.watch(branchProvider);
-  return ref.watch(apiClientProvider).fetchStoreInit();
+  final data = await ref.watch(apiClientProvider).fetchStoreInit();
+  rielPerDollar = data.store.exchangeRateUsdToKhr;
+  return data;
 });
 
 // Sign-in -------------------------------------------------------------------
@@ -197,6 +200,7 @@ class CartNotifier extends Notifier<CartState> {
             itemId: l['item_id'] as int,
             variantId: l['variant_id'] as int?,
             addonIds: (l['addon_ids'] as List).cast<int>(),
+            comboOptionIds: ((l['combo_option_ids'] as List?) ?? const []).cast<int>(),
             quantity: l['quantity'] as int,
             notes: l['notes'] as String?,
           ),
@@ -265,6 +269,7 @@ class CartNotifier extends Notifier<CartState> {
           itemId: i.itemId,
           variantId: i.variantId,
           addonIds: i.addonIds,
+          comboOptionIds: i.comboOptionIds,
           quantity: i.quantity,
           notes: i.notes,
         ),
@@ -321,9 +326,12 @@ final customerOrdersProvider = FutureProvider<List<OnlineOrder>>((ref) async {
   return orders;
 });
 
-/// Loyalty points for the signed-in customer; null when signed out.
+/// Loyalty points for the signed-in customer; null when signed out. Refreshes
+/// when an order changes, because finishing one earns points.
 final customerLoyaltyProvider = FutureProvider<LoyaltyInfo?>((ref) async {
   ref.watch(branchProvider);
   if (!ref.watch(authProvider).isLoggedIn) return null;
+  final updates = ref.watch(socketServiceProvider).statusUpdates.listen((_) => ref.invalidateSelf());
+  ref.onDispose(updates.cancel);
   return ref.watch(apiClientProvider).fetchLoyalty();
 });

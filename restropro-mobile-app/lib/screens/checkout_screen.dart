@@ -22,12 +22,15 @@ class CheckoutScreen extends ConsumerStatefulWidget {
 
 class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
   final _notes = TextEditingController();
+  final _code = TextEditingController();
   ScheduledSlot? _slot; // null: as soon as possible
   String? _payment; // null: the store's first payment option
   OrderQuote? _quote;
   String? _quoteError;
   int _quoteRun = 0;
   bool _placing = false;
+  String? _promo; // code the customer applied
+  bool _usePoints = false;
 
   @override
   void initState() {
@@ -38,6 +41,7 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
   @override
   void dispose() {
     _notes.dispose();
+    _code.dispose();
     super.dispose();
   }
 
@@ -53,10 +57,13 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
             items: cart.items,
             fulfillmentType: cart.fulfillmentType,
             deliveryAddress: cart.deliveryAddress,
+            promoCode: _promo,
+            usePoints: _usePoints,
           );
       if (!mounted || run != _quoteRun) return;
       setState(() {
         _quote = quote;
+        if ((quote.points?.canUse ?? 0) == 0) _usePoints = false;
         _quoteError = quote.deliverable
             ? null
             : tr('This address is {km} km away, outside the delivery area.',
@@ -73,8 +80,20 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
   }
 
   Future<void> _placeOrder(OrderingConfig ordering, String payment) async {
-    if (!ref.read(authProvider).isLoggedIn && !await signIn(context)) return;
-    if (!mounted) return;
+    if (!ref.read(authProvider).isLoggedIn) {
+      final before = _quote!.grandTotal;
+      if (!await signIn(context) || !mounted) return;
+      await _refreshQuote();
+      final quote = _quote;
+      if (!mounted || quote == null) return;
+      // Let them see their points or new price before the order goes out.
+      final hasPoints = (quote.points?.canUse ?? 0) > 0;
+      if (hasPoints || quote.grandTotal != before) {
+        showMessage(
+            context, hasPoints ? tr('You can use your points on this order.') : tr('Your price has changed. Please check it.'));
+        return;
+      }
+    }
     final cart = ref.read(cartProvider);
     setState(() => _placing = true);
     try {
@@ -85,10 +104,14 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
             deliveryAddress: cart.isDelivery ? cart.deliveryAddress : null,
             notes: _notes.text.trim(),
             paymentMethod: payment,
+            promoCode: _promo,
+            usePoints: _usePoints,
+            expectedTotal: _quote!.grandTotal,
           );
       final store = ref.read(branchProvider)!;
       ref.read(cartProvider.notifier).clear();
       ref.invalidate(customerOrdersProvider);
+      ref.invalidate(customerLoyaltyProvider);
       if (!mounted) return;
       context.go('/orders');
       res.payment != null
@@ -98,14 +121,33 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
       if (mounted) showMessage(context, '$e');
       // The menu or opening hours may have changed while the cart was open.
       ref.invalidate(storeInitProvider);
+      if (mounted) _refreshQuote();
     } finally {
       if (mounted) setState(() => _placing = false);
     }
   }
 
+  void _setPromo(String? code) {
+    final clean = code?.trim() ?? '';
+    setState(() => _promo = clean.isEmpty ? null : clean);
+    if (_promo == null) _code.clear();
+    FocusScope.of(context).unfocus();
+    _refreshQuote();
+  }
+
+  String? _promoMessage(PromoProblem? problem) => switch (problem?.reason) {
+        null => null,
+        'not_now' => tr('This code cannot be used right now.'),
+        'min_order' => tr('This code needs an order of {min} or more.', {'min': riel(problem!.minOrderAmount)}),
+        'no_saving' => tr('This code does not lower the price of this order.'),
+        _ => tr('This code is not valid.'),
+      };
+
   @override
   Widget build(BuildContext context) {
     ref.listen(cartProvider, (_, __) => _refreshQuote());
+    // Points and member discounts appear once the customer signs in.
+    ref.listen(authProvider, (_, __) => _refreshQuote());
     final cart = ref.watch(cartProvider);
     final data = ref.watch(storeInitProvider).valueOrNull;
 
@@ -185,9 +227,8 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
               onTap: ordering.scheduledSlots.isEmpty ? null : () => _pickTime(ordering),
             ),
             const SizedBox(height: 24),
-            SectionTitle(tr('Payment')),
-            const SizedBox(height: 4),
-            for (final (id, icon, label) in methods)
+            if (total > 0) ...[SectionTitle(tr('Payment')), const SizedBox(height: 4)],
+            for (final (id, icon, label) in total > 0 ? methods : methods.take(0))
               Padding(
                 padding: const EdgeInsets.only(top: 6),
                 child: Semantics(
@@ -209,7 +250,7 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
                   ),
                 ),
               ),
-            const SizedBox(height: 24),
+            if (total > 0) const SizedBox(height: 24),
             SectionTitle(tr('Note for the restaurant')),
             const SizedBox(height: 10),
             TextField(
@@ -223,12 +264,60 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
               ),
             ),
             const SizedBox(height: 24),
-            AmountRow(tr('Dishes'), money(_quote?.subtotal ?? cart.subtotal)),
-            if ((_quote?.taxTotal ?? 0) > 0) AmountRow(tr('Tax'), money(_quote!.taxTotal)),
+            SectionTitle(tr('Promo code')),
+            const SizedBox(height: 10),
+            _promo != null && _quote != null && _quote!.promoProblem == null
+                ? _Row(
+                    icon: Solar.ticket,
+                    title: _quote!.promoCode ?? _promo!,
+                    action: tr('Remove'),
+                    onTap: () => _setPromo(null),
+                  )
+                : TextField(
+                    controller: _code,
+                    maxLength: 40,
+                    textCapitalization: TextCapitalization.characters,
+                    autocorrect: false,
+                    textInputAction: TextInputAction.done,
+                    onSubmitted: _setPromo,
+                    decoration: InputDecoration(
+                      hintText: tr('Enter a code'),
+                      counterText: '',
+                      errorText: _promoMessage(_quote?.promoProblem),
+                      errorMaxLines: 3,
+                      suffixIcon: TextButton(onPressed: () => _setPromo(_code.text), child: Text(tr('Apply'))),
+                    ),
+                  ),
+            if (_quote?.points case final points? when points.balance > 0) ...[
+              const SizedBox(height: 10),
+              _PointsSwitch(
+                points: points,
+                value: _usePoints,
+                onChanged: (on) {
+                  setState(() => _usePoints = on);
+                  _refreshQuote();
+                },
+              ),
+            ],
+            const SizedBox(height: 24),
+            AmountRow.price(tr('Dishes'), _quote?.subtotal ?? cart.subtotal),
+            if ((_quote?.taxTotal ?? 0) > 0) AmountRow.price(tr('Tax'), _quote!.taxTotal),
             if (cart.isDelivery && _quote != null)
-              AmountRow(tr('Delivery'), _quote!.deliveryFee == 0 ? tr('Free') : money(_quote!.deliveryFee)),
-            AmountRow(tr('Total'), money(total), strong: true),
-            AmountRow('', riel(total, data.store.exchangeRateUsdToKhr)),
+              _quote!.deliveryFee == 0
+                  ? AmountRow(tr('Delivery'), tr('Free'))
+                  : AmountRow.price(tr('Delivery'), _quote!.deliveryFee),
+            for (final d in _quote?.discounts ?? const <AppliedDiscount>[]) AmountRow.price(d.title, -d.amount),
+            if ((_quote?.groupDiscount ?? 0) > 0)
+              AmountRow.price(_quote!.groupName ?? tr('Member discount'), -_quote!.groupDiscount),
+            if ((_quote?.points?.used ?? 0) > 0)
+              AmountRow.price(tr('{n} points used', {'n': _quote!.points!.used}), -_quote!.points!.discount),
+            AmountRow.price(tr('Total'), total, strong: true),
+            if ((_quote?.points?.toEarn ?? 0) > 0)
+              Padding(
+                padding: const EdgeInsets.only(top: 8),
+                child: Text(tr('You earn {n} points with this order.', {'n': _quote!.points!.toEarn}),
+                    style: TextStyle(fontSize: 15, color: Theme.of(context).colorScheme.primary)),
+              ),
           ],
         ),
       ),
@@ -242,7 +331,7 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
                 child: Text(
                   missing > 0
                       ? tr('Add {amount} more. The minimum order is {min}.',
-                          {'amount': money(missing), 'min': money(ordering.minOrderAmount)})
+                          {'amount': riel(missing), 'min': riel(ordering.minOrderAmount)})
                       : _quoteError!,
                   textAlign: TextAlign.center,
                   style: const TextStyle(fontSize: 15, height: 1.35, color: AppTheme.danger),
@@ -255,7 +344,7 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
                   )
                 : PrimaryButton(
                     label: tr('Place order'),
-                    trailing: money(total),
+                    trailing: riel(total),
                     busy: _placing,
                     onPressed: canOrder && payment != null && _quote != null && _quoteError == null && missing <= 0
                         ? () => _placeOrder(ordering, payment)
@@ -369,7 +458,7 @@ class _CartLine extends ConsumerWidget {
                     Text('“${line.notes}”',
                         style: const TextStyle(fontSize: 14, height: 1.35, color: AppTheme.muted)),
                   const SizedBox(height: 2),
-                  Text(money(line.lineTotal), style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600)),
+                  PriceText(line.lineTotal, style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600)),
                 ],
               ),
             ),
@@ -380,6 +469,50 @@ class _CartLine extends ConsumerWidget {
           ],
         ),
       );
+}
+
+class _PointsSwitch extends StatelessWidget {
+  const _PointsSwitch({required this.points, required this.value, required this.onChanged});
+  final QuotePoints points;
+  final bool value;
+  final ValueChanged<bool> onChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    final brand = Theme.of(context).colorScheme.primary;
+    final usable = points.canUse > 0;
+    final left = points.minPoints - points.balance;
+    return MergeSemantics(
+      child: Panel(
+        color: value ? AppTheme.tint(brand) : AppTheme.fill,
+        padding: const EdgeInsets.fromLTRB(14, 9, 8, 9),
+        onTap: usable ? () => onChanged(!value) : null,
+        child: Row(
+          children: [
+            AppIcon(Solar.gift, color: brand),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(tr('Use points'), style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w500)),
+                  Text(
+                    usable
+                        ? tr('{n} points take off {amount}', {'n': points.canUse, 'amount': riel(points.canUseDiscount)})
+                        : left > 0
+                            ? tr('{n} more points until you can use them', {'n': left})
+                            : tr('You have {n} points, but none can be used on this order.', {'n': points.balance}),
+                    style: const TextStyle(fontSize: 14, height: 1.35, color: AppTheme.muted),
+                  ),
+                ],
+              ),
+            ),
+            if (usable) Switch(value: value, onChanged: onChanged),
+          ],
+        ),
+      ),
+    );
+  }
 }
 
 class _Row extends StatelessWidget {
@@ -418,9 +551,11 @@ class _Row extends StatelessWidget {
 }
 
 class AmountRow extends StatelessWidget {
-  const AmountRow(this.label, this.amount, {super.key, this.strong = false});
+  const AmountRow(this.label, String this.amount, {super.key, this.strong = false}) : usd = null;
+  const AmountRow.price(this.label, double this.usd, {super.key, this.strong = false}) : amount = null;
   final String label;
-  final String amount;
+  final String? amount;
+  final double? usd;
   final bool strong;
 
   @override
@@ -433,7 +568,7 @@ class AmountRow extends StatelessWidget {
       child: Row(
         children: [
           Expanded(child: Text(label, style: style)),
-          Text(amount, style: style),
+          usd == null ? Text(amount!, style: style) : PriceText(usd!, style: style),
         ],
       ),
     );

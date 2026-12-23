@@ -27,6 +27,9 @@ class BrandConfig {
     defaultValue: '#44A13D',
   );
 
+  /// Web page with the privacy policy; the app shows a link when it is set.
+  static const String privacyPolicyUrl = String.fromEnvironment('PRIVACY_POLICY_URL');
+
   static Color parseColor(String? hex, {Color fallback = const Color(0xFF44A13D)}) {
     if (hex == null || hex.trim().isEmpty) return fallback;
     final clean = hex.replaceFirst('#', '').trim();

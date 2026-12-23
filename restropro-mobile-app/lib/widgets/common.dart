@@ -4,12 +4,43 @@ import '../l10n/l10n.dart';
 import '../theme/app_theme.dart';
 import 'app_icon.dart';
 
-String money(double v) => '\$${v.toStringAsFixed(2)}';
+/// Exchange rate of the chosen branch; set when its menu loads.
+double rielPerDollar = 4100;
+
+String money(double v) => '${v < 0 ? '-' : ''}\$${v.abs().toStringAsFixed(2)}';
 
 /// Riel, rounded to the 100៛ notes people pay with: "26,600៛".
-String riel(double usd, double rate) {
-  final v = ((usd * rate) / 100).round() * 100;
+String riel(double usd) {
+  final v = ((usd * rielPerDollar) / 100).round() * 100;
   return '${v.toString().replaceAllMapped(RegExp(r'\B(?=(\d{3})+$)'), (_) => ',')}៛';
+}
+
+/// Riel first, with the dollar amount beside it.
+class PriceText extends StatelessWidget {
+  const PriceText(this.usd, {super.key, this.prefix = '', this.style = const TextStyle(fontSize: 15)});
+  final double usd;
+  final String prefix;
+  final TextStyle style;
+
+  @override
+  Widget build(BuildContext context) => Text.rich(
+        TextSpan(
+          text: '$prefix${riel(usd)}',
+          children: [
+            TextSpan(
+              text: '  ${money(usd)}',
+              style: TextStyle(
+                fontSize: (style.fontSize ?? 15) * 0.88,
+                fontWeight: FontWeight.w400,
+                color: AppTheme.muted,
+              ),
+            ),
+          ],
+        ),
+        style: style,
+        maxLines: 1,
+        overflow: TextOverflow.ellipsis,
+      );
 }
 
 void showMessage(BuildContext context, String text) {

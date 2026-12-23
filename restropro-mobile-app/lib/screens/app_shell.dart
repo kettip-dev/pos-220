@@ -52,7 +52,7 @@ class AppShell extends ConsumerWidget {
                                 const AppIcon(Solar.cart, color: Colors.white),
                                 const SizedBox(width: 10),
                                 Expanded(child: Text(tr('View order ({n})', {'n': cart.totalCount}))),
-                                Text(money(cart.subtotal)),
+                                Text(riel(cart.subtotal)),
                               ],
                             ),
                           ),

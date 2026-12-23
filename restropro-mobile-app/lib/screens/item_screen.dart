@@ -25,6 +25,7 @@ class ItemScreen extends ConsumerStatefulWidget {
 class _ItemScreenState extends ConsumerState<ItemScreen> {
   late MenuVariant? _variant = widget.item.variants.firstOrNull;
   final _addons = <int>{};
+  final _combo = <int>{};
   final _notes = TextEditingController();
   int _quantity = 1;
 
@@ -40,14 +41,26 @@ class _ItemScreenState extends ConsumerState<ItemScreen> {
       item: widget.item,
       variant: _variant,
       addons: widget.item.addons.where((a) => _addons.contains(a.id)).toList(),
+      combo: [
+        for (final g in widget.item.comboGroups) ...g.options.where((o) => _combo.contains(o.id)),
+      ],
       quantity: _quantity,
       notes: note.isEmpty ? null : note,
     );
   }
 
+  void _pick(ComboGroup group, ComboOption option) => setState(() {
+        if (_combo.remove(option.id)) return;
+        final others = group.options.map((o) => o.id).where(_combo.contains).toList();
+        // One choice only: the new one takes its place.
+        if (group.max == 1) _combo.removeAll(others);
+        if (group.max == 1 || others.length < group.max) _combo.add(option.id);
+      });
+
   @override
   Widget build(BuildContext context) {
     final item = widget.item;
+    final unfinished = item.comboGroups.where((g) => !g.isComplete(_combo)).firstOrNull;
     final liked = ref.watch(favouritesProvider).contains(item.id);
 
     Widget round(Solar icon, String label, VoidCallback onTap, {Color color = AppTheme.ink}) => IconButton(
@@ -88,11 +101,37 @@ class _ItemScreenState extends ConsumerState<ItemScreen> {
                   children: [
                     Text(item.title, style: const TextStyle(fontSize: 25, height: 1.25, fontWeight: FontWeight.w700)),
                     const SizedBox(height: 4),
-                    Text(dishPrice(item), style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w600)),
+                    DishPrice(item, style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w600)),
                     if (item.description.isNotEmpty) ...[
                       const SizedBox(height: 10),
                       Text(item.description,
                           style: const TextStyle(fontSize: 15.5, height: 1.5, color: AppTheme.muted)),
+                    ],
+                    FoodLabels(tags: item.dietaryTags),
+                    for (final g in item.comboGroups) ...[
+                      const SizedBox(height: 26),
+                      SectionTitle(g.title),
+                      Text(
+                        g.min == g.max
+                            ? tr('Choose {n}', {'n': g.min})
+                            : g.min == 0
+                                ? tr('Choose up to {n}', {'n': g.max})
+                                : tr('Choose {min} to {max}', {'min': g.min, 'max': g.max}),
+                        style: const TextStyle(fontSize: 14.5, color: AppTheme.muted),
+                      ),
+                      const SizedBox(height: 4),
+                      for (final o in g.options)
+                        _OptionRow(
+                          label: o.title,
+                          price: o.isSoldOut
+                              ? tr('Sold out today')
+                              : o.extraPrice == 0
+                                  ? ''
+                                  : '+${riel(o.extraPrice)}',
+                          selected: _combo.contains(o.id),
+                          single: g.max == 1,
+                          onTap: o.isSoldOut ? null : () => _pick(g, o),
+                        ),
                     ],
                     if (item.variants.isNotEmpty) ...[
                       const SizedBox(height: 26),
@@ -101,7 +140,7 @@ class _ItemScreenState extends ConsumerState<ItemScreen> {
                       for (final v in item.variants)
                         _OptionRow(
                           label: v.title,
-                          price: money(v.price),
+                          price: riel(v.price),
                           selected: v == _variant,
                           single: true,
                           onTap: () => setState(() => _variant = v),
@@ -114,7 +153,7 @@ class _ItemScreenState extends ConsumerState<ItemScreen> {
                       for (final a in item.addons)
                         _OptionRow(
                           label: a.title,
-                          price: a.price == 0 ? tr('Free') : '+${money(a.price)}',
+                          price: a.price == 0 ? tr('Free') : '+${riel(a.price)}',
                           selected: _addons.contains(a.id),
                           single: false,
                           onTap: () => setState(() => _addons.contains(a.id) ? _addons.remove(a.id) : _addons.add(a.id)),
@@ -146,17 +185,76 @@ class _ItemScreenState extends ConsumerState<ItemScreen> {
                   const SizedBox(width: 12),
                   Expanded(
                     child: PrimaryButton(
-                      label: tr('Add'),
-                      trailing: money(_line.lineTotal),
-                      onPressed: () {
-                        ref.read(cartProvider.notifier).add(_line);
-                        Navigator.pop(context);
-                      },
+                      label: unfinished == null ? tr('Add') : tr('Choose: {name}', {'name': unfinished.title}),
+                      trailing: unfinished == null ? riel(_line.lineTotal) : null,
+                      onPressed: unfinished != null
+                          ? null
+                          : () {
+                              ref.read(cartProvider.notifier).add(_line);
+                              Navigator.pop(context);
+                            },
                     ),
                   ),
                 ],
               ),
       ),
+    );
+  }
+}
+
+/// What is in the dish and who it suits, as set by the restaurant.
+class FoodLabels extends StatelessWidget {
+  const FoodLabels({super.key, required this.tags});
+  final List<String> tags;
+
+  @override
+  Widget build(BuildContext context) {
+    final contains = {
+      'peanuts': tr('peanuts'),
+      'tree_nuts': tr('nuts'),
+      'gluten': tr('gluten'),
+      'dairy': tr('milk'),
+      'egg': tr('egg'),
+      'soy': tr('soy'),
+      'fish': tr('fish'),
+      'shellfish': tr('shellfish'),
+      'sesame': tr('sesame'),
+    };
+    final suits = {
+      'spicy': tr('Spicy'),
+      'halal': tr('Halal'),
+      'vegetarian': tr('Vegetarian'),
+      'vegan': tr('Vegan'),
+      'gluten_free': tr('Gluten free'),
+    };
+    final allergens = [for (final MapEntry(:key, :value) in contains.entries) if (tags.contains(key)) value];
+    final good = [for (final MapEntry(:key, :value) in suits.entries) if (tags.contains(key)) value];
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        if (good.isNotEmpty)
+          Padding(
+            padding: const EdgeInsets.only(top: 14),
+            child: Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              children: [
+                for (final label in good)
+                  Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 5),
+                    decoration: BoxDecoration(color: AppTheme.fill, borderRadius: BorderRadius.circular(14)),
+                    child: Text(label, style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w500)),
+                  ),
+              ],
+            ),
+          ),
+        if (allergens.isNotEmpty)
+          Padding(
+            padding: const EdgeInsets.only(top: 10),
+            child: Text(tr('Contains {list}', {'list': allergens.join(', ')}),
+                style: const TextStyle(fontSize: 15, height: 1.4, color: AppTheme.muted)),
+          ),
+      ],
     );
   }
 }
@@ -173,7 +271,7 @@ class _OptionRow extends StatelessWidget {
   final String price;
   final bool selected;
   final bool single;
-  final VoidCallback onTap;
+  final VoidCallback? onTap;
 
   @override
   Widget build(BuildContext context) {
@@ -201,7 +299,8 @@ class _OptionRow extends StatelessWidget {
                       ),
                     ),
               const SizedBox(width: 12),
-              Expanded(child: Text(label, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w500))),
+              Expanded(child: Text(label, style: TextStyle(
+                      fontSize: 16, fontWeight: FontWeight.w500, color: onTap == null ? AppTheme.muted : AppTheme.ink))),
               Text(price, style: const TextStyle(fontSize: 15, color: AppTheme.muted)),
             ],
           ),
