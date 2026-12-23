@@ -1,51 +1,87 @@
 import 'package:flutter/material.dart';
-import 'package:google_fonts/google_fonts.dart';
 
-/// App-wide visual language: soft neutral surfaces, brand-tinted accents,
-/// rounded 16–24px cards and Plus Jakarta Sans typography.
+/// White and flat: no borders, lines or shadows. Areas are separated by space
+/// and one light fill; the store's brand colour marks what can be acted on.
 class AppTheme {
-  static const surface = Color(0xFFF7F7F8);
-  static const ink = Color(0xFF1F1F23);
-  static const muted = Color(0xFF8A8A93);
-  static const line = Color(0xFFECECEF);
+  static const fill = Color(0xFFF4F6F4);
+  static const ink = Color(0xFF1A1F1B);
+  static const muted = Color(0xFF667068);
+  static const danger = Color(0xFFC0342B);
+  static const warning = Color(0xFF8A5A00);
+  static const radius = 14.0;
 
   static ThemeData build(Color brand) {
-    final scheme = ColorScheme.fromSeed(seedColor: brand, primary: brand);
-    final fontFamily = GoogleFonts.plusJakartaSans().fontFamily;
-    final text = ThemeData(useMaterial3: true, fontFamily: fontFamily)
-        .textTheme
-        .apply(bodyColor: ink, displayColor: ink);
+    final primary = _readableOnWhite(brand);
+    final scheme = ColorScheme.fromSeed(
+      seedColor: brand,
+      primary: primary,
+      onPrimary: Colors.white,
+      surface: Colors.white,
+      onSurface: ink,
+      error: danger,
+    );
+    final base = ThemeData(useMaterial3: true, colorScheme: scheme, fontFamily: 'KantumruyPro');
+    final shape = RoundedRectangleBorder(borderRadius: BorderRadius.circular(radius));
+    const buttonText = TextStyle(fontFamily: 'KantumruyPro', fontWeight: FontWeight.w600, fontSize: 16);
 
-    return ThemeData(
-      useMaterial3: true,
-      colorScheme: scheme,
-      fontFamily: fontFamily,
-      textTheme: text,
+    return base.copyWith(
+      textTheme: base.textTheme.apply(bodyColor: ink, displayColor: ink),
       scaffoldBackgroundColor: Colors.white,
-      splashFactory: InkSparkle.splashFactory,
-      appBarTheme: AppBarTheme(
+      dividerTheme: const DividerThemeData(color: Colors.transparent),
+      appBarTheme: const AppBarTheme(
         backgroundColor: Colors.white,
         surfaceTintColor: Colors.white,
         elevation: 0,
-        centerTitle: true,
+        scrolledUnderElevation: 0,
+        centerTitle: false,
+        titleSpacing: 20,
         foregroundColor: ink,
-        titleTextStyle: text.titleMedium?.copyWith(fontWeight: FontWeight.w700, fontSize: 17),
+        titleTextStyle:
+            TextStyle(fontFamily: 'KantumruyPro', color: ink, fontWeight: FontWeight.w700, fontSize: 20),
       ),
       filledButtonTheme: FilledButtonThemeData(
-        style: FilledButton.styleFrom(
-          minimumSize: const Size(48, 48),
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
-          textStyle: text.labelLarge?.copyWith(fontWeight: FontWeight.w700, fontSize: 15),
+        style: FilledButton.styleFrom(minimumSize: const Size(48, 52), shape: shape, textStyle: buttonText),
+      ),
+      textButtonTheme: TextButtonThemeData(
+        style: TextButton.styleFrom(
+          minimumSize: const Size(48, 44),
+          shape: shape,
+          textStyle: buttonText.copyWith(fontSize: 15),
         ),
+      ),
+      inputDecorationTheme: InputDecorationTheme(
+        filled: true,
+        fillColor: fill,
+        hintStyle: const TextStyle(color: muted, fontWeight: FontWeight.w400),
+        contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 15),
+        border: OutlineInputBorder(borderRadius: BorderRadius.circular(radius), borderSide: BorderSide.none),
       ),
       bottomSheetTheme: const BottomSheetThemeData(
         backgroundColor: Colors.white,
         surfaceTintColor: Colors.white,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(20))),
+      ),
+      dialogTheme: const DialogThemeData(backgroundColor: Colors.white, surfaceTintColor: Colors.white),
+      snackBarTheme: SnackBarThemeData(
+        behavior: SnackBarBehavior.floating,
+        backgroundColor: ink,
+        shape: shape,
+        contentTextStyle: const TextStyle(fontFamily: 'KantumruyPro', color: Colors.white, fontSize: 15),
       ),
     );
   }
 
-  /// Very light brand tint used for selected tiles and loyalty stamps.
-  static Color tint(Color brand, [double amount = 0.08]) =>
+  /// Restaurants pick any brand colour; darken it until white text on it, and
+  /// it on white, can be read (WCAG 4.5:1).
+  static Color _readableOnWhite(Color brand) {
+    var hsl = HSLColor.fromColor(brand);
+    while (1.05 / (hsl.toColor().computeLuminance() + 0.05) < 4.5 && hsl.lightness > 0.05) {
+      hsl = hsl.withLightness(hsl.lightness - 0.01);
+    }
+    return hsl.toColor();
+  }
+
+  /// Very light brand tint for selected areas.
+  static Color tint(Color brand, [double amount = 0.1]) =>
       Color.alphaBlend(brand.withValues(alpha: amount), Colors.white);
 }

@@ -409,6 +409,11 @@ export default function OnlineOrdersPage() {
                               + {it.addons.map((a) => a.title).join(", ")}
                             </div>
                           )}
+                          {Array.isArray(it.combo) && it.combo.length > 0 && (
+                            <div className="text-xs text-slate-500">
+                              {it.combo.map((c) => c.title).join(", ")}
+                            </div>
+                          )}
                           {it.notes && <div className="text-xs italic text-amber-600">"{it.notes}"</div>}
                         </div>
                         <span className="font-semibold text-slate-700 dark:text-gray-200 shrink-0">
@@ -424,6 +429,21 @@ export default function OnlineOrdersPage() {
                   </div>
 
                   {/* Totals */}
+                  {[
+                    ["Delivery fee", Number(order.delivery_fee || 0)],
+                    [order.promo_code ? `Discount (${order.promo_code})` : "Discount", -Number(order.promotion_discount || 0)],
+                    [order.customer_group_name || "Group discount", -Number(order.group_discount || 0)],
+                    [`Points used (${order.points_redeemed || 0})`, -Number(order.points_discount || 0)],
+                  ]
+                    .filter(([, amount]) => amount !== 0)
+                    .map(([label, amount]) => (
+                      <div key={label} className="flex items-center justify-between text-xs text-slate-500">
+                        <span>{label}</span>
+                        <span>
+                          {amount < 0 ? "-" : ""}${Math.abs(amount).toFixed(2)}
+                        </span>
+                      </div>
+                    ))}
                   <div className="flex items-center justify-between text-sm font-black text-slate-900 dark:text-white">
                     <span>Total</span>
                     <span>${Number(order.grand_total || 0).toFixed(2)}</span>

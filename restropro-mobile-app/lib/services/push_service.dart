@@ -1,37 +1,25 @@
+import 'dart:async';
 import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:flutter/foundation.dart';
 import 'api_client.dart';
 
+/// Order status push messages. Does nothing until the app is built with its
+/// Firebase files (google-services.json / GoogleService-Info.plist).
 class PushNotificationService {
-  static String get _platformName {
-    if (kIsWeb) return 'web';
-    return defaultTargetPlatform == TargetPlatform.iOS ? 'ios' : 'android';
-  }
+  static StreamSubscription<String>? _refresh;
 
-  /// Request OS push permission & return the device FCM token (or null if Firebase isn't configured yet).
-  static Future<String?> initAndGetToken() async {
-    if (kIsWeb) return null;
+  static Future<void> register(MobileApiClient api) async {
+    if (kIsWeb) return;
+    final platform = defaultTargetPlatform == TargetPlatform.iOS ? 'ios' : 'android';
     try {
       final messaging = FirebaseMessaging.instance;
-      await messaging.requestPermission(alert: true, badge: true, sound: true);
-      return await messaging.getToken();
+      await messaging.requestPermission();
+      final token = await messaging.getToken();
+      if (token != null) await api.registerFcmToken(token, platform);
+      await _refresh?.cancel();
+      _refresh = messaging.onTokenRefresh.listen((t) => api.registerFcmToken(t, platform).ignore());
     } catch (_) {
-      return null;
-    }
-  }
-
-  static Future<void> syncTokenToBackend(MobileApiClient api) async {
-    if (kIsWeb) return;
-    try {
-      final token = await initAndGetToken();
-      if (token != null && token.isNotEmpty) {
-        await api.registerFcmToken(token, _platformName);
-      }
-      FirebaseMessaging.instance.onTokenRefresh.listen((newToken) {
-        api.registerFcmToken(newToken, _platformName);
-      });
-    } catch (_) {
-      // Safe no-op when running locally without google-services.json / GoogleService-Info.plist
+      // Firebase is not set up, or the customer declined notifications.
     }
   }
 }

@@ -1,13 +1,12 @@
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import '../config/brand_config.dart';
 import '../providers/app_providers.dart';
-import '../services/prefs.dart';
 import '../widgets/common.dart';
 
-/// Brand-colored logo screen shown while the store catalog loads.
+/// Decides where to start: the chosen branch, or the branch picker when there
+/// is more than one and none is chosen yet.
 class SplashScreen extends ConsumerStatefulWidget {
   const SplashScreen({super.key});
 
@@ -19,62 +18,48 @@ class _SplashScreenState extends ConsumerState<SplashScreen> {
   @override
   void initState() {
     super.initState();
-    _boot();
+    WidgetsBinding.instance.addPostFrameCallback((_) => _start());
   }
 
-  Future<void> _boot() async {
-    final results = await Future.wait<Object?>([
-      Future.delayed(const Duration(milliseconds: 1400)),
-      ref.read(storeInitProvider.future).then<Object?>((v) => v).catchError((_) => null),
-      AppPrefs.onboardingSeen(),
-    ]);
-    if (!mounted) return;
-    final seen = results[2] == true;
-    context.go(seen ? '/' : '/onboarding');
+  Future<void> _start() async {
+    final chosen = ref.read(branchProvider);
+    var next = '/';
+    try {
+      final branches = await ref.read(branchesProvider.future).timeout(const Duration(seconds: 8));
+      // A saved branch may have closed or stopped app orders since.
+      if (!branches.any((b) => b.storeCode == chosen)) {
+        if (branches.length == 1) {
+          ref.read(branchProvider.notifier).select(branches.single.storeCode);
+        } else {
+          next = '/welcome';
+        }
+      }
+    } catch (_) {
+      // Offline: Home (or the picker) shows the problem with a retry button.
+      if (chosen == null) next = '/welcome';
+    }
+    if (mounted) context.go(next);
   }
 
   @override
-  Widget build(BuildContext context) {
-    final store = ref.watch(storeInitProvider).valueOrNull?.store;
-    final brand = Theme.of(context).colorScheme.primary;
-    final name = store?.name ?? BrandConfig.appName;
-
-    return AnnotatedRegion<SystemUiOverlayStyle>(
-      value: SystemUiOverlayStyle.light,
-      child: Scaffold(
-        backgroundColor: brand,
-        body: Center(
-          child: TweenAnimationBuilder<double>(
-            tween: Tween(begin: 0, end: 1),
-            duration: const Duration(milliseconds: 700),
-            curve: Curves.easeOutCubic,
-            builder: (_, t, child) => Opacity(
-              opacity: t,
-              child: Transform.translate(offset: Offset(0, 16 * (1 - t)), child: child),
-            ),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                BrandMark(name: name, logoUrl: store?.logo, size: 132),
-                const SizedBox(height: 28),
-                Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 32),
-                  child: Text(
-                    BrandConfig.appName.toUpperCase(),
-                    textAlign: TextAlign.center,
-                    style: const TextStyle(
-                      color: Colors.white,
-                      fontSize: 34,
-                      fontWeight: FontWeight.w800,
-                      letterSpacing: 1.5,
-                    ),
-                  ),
+  Widget build(BuildContext context) => Scaffold(
+        backgroundColor: Theme.of(context).colorScheme.primary,
+        body: const Center(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              BrandMark(name: BrandConfig.appName),
+              SizedBox(height: 20),
+              Padding(
+                padding: EdgeInsets.symmetric(horizontal: 32),
+                child: Text(
+                  BrandConfig.appName,
+                  textAlign: TextAlign.center,
+                  style: TextStyle(color: Colors.white, fontSize: 28, fontWeight: FontWeight.w700),
                 ),
-              ],
-            ),
+              ),
+            ],
           ),
         ),
-      ),
-    );
-  }
+      );
 }

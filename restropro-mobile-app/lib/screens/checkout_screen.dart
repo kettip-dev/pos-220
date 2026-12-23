@@ -1,11 +1,18 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import '../l10n/l10n.dart';
 import '../models/cart_models.dart';
 import '../models/store_models.dart';
 import '../providers/app_providers.dart';
-import 'otp_login_sheet.dart';
+import '../theme/app_theme.dart';
+import '../widgets/app_icon.dart';
+import '../widgets/common.dart';
+import 'home_screen.dart' show ClosedNotice, FulfillmentPicker;
+import 'item_screen.dart';
+import 'login_screen.dart';
 
+/// The whole order on one page: dishes, how, when, payment, total.
 class CheckoutScreen extends ConsumerStatefulWidget {
   const CheckoutScreen({super.key});
 
@@ -14,484 +21,556 @@ class CheckoutScreen extends ConsumerStatefulWidget {
 }
 
 class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
-  String _scheduleType = 'asap'; // asap | scheduled
-  ScheduledSlot? _selectedSlot;
-  String _paymentMethod = 'cod'; // cod | aba_payway
-  final _notesCtrl = TextEditingController();
-
+  final _notes = TextEditingController();
+  final _code = TextEditingController();
+  ScheduledSlot? _slot; // null: as soon as possible
+  String? _payment; // null: the store's first payment option
   OrderQuote? _quote;
-  bool _loadingQuote = false;
   String? _quoteError;
-  bool _submitting = false;
+  int _quoteRun = 0;
+  bool _placing = false;
+  String? _promo; // code the customer applied
+  bool _usePoints = false;
 
   @override
   void initState() {
     super.initState();
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      final ordering = ref.read(storeInitProvider).valueOrNull?.ordering;
-      if (ordering != null) {
-        setState(() {
-          if (!ordering.canOrderAsap && ordering.scheduledSlots.isNotEmpty) {
-            _scheduleType = 'scheduled';
-            _selectedSlot = ordering.scheduledSlots.first;
-          }
-          if (!ordering.codEnabled && ordering.onlinePaymentEnabled) {
-            _paymentMethod = ordering.paymentProvider;
-          }
-        });
-      }
-      _refreshQuote();
-    });
+    WidgetsBinding.instance.addPostFrameCallback((_) => _refreshQuote());
   }
 
   @override
   void dispose() {
-    _notesCtrl.dispose();
+    _notes.dispose();
+    _code.dispose();
     super.dispose();
   }
 
   Future<void> _refreshQuote() async {
+    final run = ++_quoteRun;
     final cart = ref.read(cartProvider);
-    if (cart.isEmpty) return;
-    if (cart.fulfillmentType == 'delivery' && cart.deliveryAddress == null) {
-      setState(() {
-        _quote = null;
-        _quoteError = 'Please pin your delivery address on the map.';
-      });
+    if (cart.isEmpty || (cart.isDelivery && cart.deliveryAddress == null)) {
+      setState(() => _quote = _quoteError = null);
       return;
     }
-
-    setState(() {
-      _loadingQuote = true;
-      _quoteError = null;
-    });
-
     try {
       final quote = await ref.read(apiClientProvider).fetchQuote(
             items: cart.items,
             fulfillmentType: cart.fulfillmentType,
             deliveryAddress: cart.deliveryAddress,
+            promoCode: _promo,
+            usePoints: _usePoints,
           );
-      if (mounted) {
+      if (!mounted || run != _quoteRun) return;
+      setState(() {
+        _quote = quote;
+        if ((quote.points?.canUse ?? 0) == 0) _usePoints = false;
+        _quoteError = quote.deliverable
+            ? null
+            : tr('This address is {km} km away, outside the delivery area.',
+                {'km': (quote.distanceKm ?? 0).toStringAsFixed(1)});
+      });
+    } catch (e) {
+      if (mounted && run == _quoteRun) {
         setState(() {
-          _quote = quote;
-          _quoteError = quote.deliverable ? null : (quote.deliveryError ?? 'Address outside delivery area');
+          _quote = null;
+          _quoteError = '$e';
         });
       }
-    } catch (e) {
-      if (mounted) {
-        setState(() => _quoteError = e.toString().replaceFirst('Exception: ', ''));
-      }
-    } finally {
-      if (mounted) setState(() => _loadingQuote = false);
     }
   }
 
-  Future<void> _placeOrder() async {
-    final cart = ref.read(cartProvider);
-    if (cart.isEmpty) return;
-
-    // Require Phone + OTP verification before creating the order
+  Future<void> _placeOrder(OrderingConfig ordering, String payment) async {
     if (!ref.read(authProvider).isLoggedIn) {
-      final verified = await showOtpLoginSheet(context);
-      if (verified != true || !mounted) return;
-    }
-
-    if (cart.fulfillmentType == 'delivery' && cart.deliveryAddress == null) {
-      await context.push('/address-picker');
+      final before = _quote!.grandTotal;
+      if (!await signIn(context) || !mounted) return;
       await _refreshQuote();
-      return;
+      final quote = _quote;
+      if (!mounted || quote == null) return;
+      // Let them see their points or new price before the order goes out.
+      final hasPoints = (quote.points?.canUse ?? 0) > 0;
+      if (hasPoints || quote.grandTotal != before) {
+        showMessage(
+            context, hasPoints ? tr('You can use your points on this order.') : tr('Your price has changed. Please check it.'));
+        return;
+      }
     }
-
-    if (_scheduleType == 'scheduled' && _selectedSlot == null) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Please select a pickup or delivery time slot.')),
-      );
-      return;
-    }
-
-    setState(() => _submitting = true);
+    final cart = ref.read(cartProvider);
+    setState(() => _placing = true);
     try {
       final res = await ref.read(apiClientProvider).createOrder(
             items: cart.items,
             fulfillmentType: cart.fulfillmentType,
-            scheduleType: _scheduleType,
-            scheduledForIso: _selectedSlot?.iso,
-            deliveryAddress: cart.deliveryAddress,
-            notes: _notesCtrl.text.trim(),
-            paymentMethod: _paymentMethod,
+            scheduledForIso: _slot?.iso,
+            deliveryAddress: cart.isDelivery ? cart.deliveryAddress : null,
+            notes: _notes.text.trim(),
+            paymentMethod: payment,
+            promoCode: _promo,
+            usePoints: _usePoints,
+            expectedTotal: _quote!.grandTotal,
           );
-
-      ref.read(cartProvider.notifier).clearCart();
+      final store = ref.read(branchProvider)!;
+      ref.read(cartProvider.notifier).clear();
       ref.invalidate(customerOrdersProvider);
-
+      ref.invalidate(customerLoyaltyProvider);
       if (!mounted) return;
-      if (res.paymentSession != null) {
-        context.go('/payment/${res.order.id}', extra: res.paymentSession);
-      } else {
-        context.go('/orders/${res.order.id}');
-      }
+      context.go('/orders');
+      res.payment != null
+          ? context.push('/payment/${res.order.id}?store=$store', extra: res.payment)
+          : context.push('/orders/${res.order.id}?store=$store');
     } catch (e) {
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(e.toString().replaceFirst('Exception: ', ''))),
-        );
-      }
+      if (mounted) showMessage(context, '$e');
+      // The menu or opening hours may have changed while the cart was open.
+      ref.invalidate(storeInitProvider);
+      if (mounted) _refreshQuote();
     } finally {
-      if (mounted) setState(() => _submitting = false);
+      if (mounted) setState(() => _placing = false);
     }
   }
 
+  void _setPromo(String? code) {
+    final clean = code?.trim() ?? '';
+    setState(() => _promo = clean.isEmpty ? null : clean);
+    if (_promo == null) _code.clear();
+    FocusScope.of(context).unfocus();
+    _refreshQuote();
+  }
+
+  String? _promoMessage(PromoProblem? problem) => switch (problem?.reason) {
+        null => null,
+        'not_now' => tr('This code cannot be used right now.'),
+        'min_order' => tr('This code needs an order of {min} or more.', {'min': riel(problem!.minOrderAmount)}),
+        'no_saving' => tr('This code does not lower the price of this order.'),
+        _ => tr('This code is not valid.'),
+      };
+
   @override
   Widget build(BuildContext context) {
-    final storeData = ref.watch(storeInitProvider).valueOrNull;
-    final ordering = storeData?.ordering;
-    final store = storeData?.store;
+    ref.listen(cartProvider, (_, __) => _refreshQuote());
+    // Points and member discounts appear once the customer signs in.
+    ref.listen(authProvider, (_, __) => _refreshQuote());
     final cart = ref.watch(cartProvider);
-    final primary = Theme.of(context).colorScheme.primary;
+    final data = ref.watch(storeInitProvider).valueOrNull;
 
-    if (cart.isEmpty) {
+    if (data == null || (cart.isEmpty && !_placing)) {
       return Scaffold(
-        appBar: AppBar(title: const Text('Checkout')),
-        body: Center(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              const Icon(Icons.shopping_cart_outlined, size: 54, color: Colors.grey),
-              const SizedBox(height: 12),
-              const Text('Your cart is empty', style: TextStyle(fontWeight: FontWeight.bold)),
-              const SizedBox(height: 12),
-              FilledButton(onPressed: () => context.pop(), child: const Text('Back to Menu')),
-            ],
-          ),
-        ),
+        appBar: AppBar(title: Text(tr('Your order'))),
+        body: data == null
+            ? const Loading()
+            : MessageView(
+                icon: Solar.cart,
+                title: tr('Your order is empty'),
+                body: tr('Add a dish from the menu to get started.'),
+                action: tr('See the menu'),
+                onAction: () => context.go('/menu'),
+              ),
       );
     }
 
-    final khrRate = store?.exchangeRateUsdToKhr ?? 4100;
-    final totalUsd = _quote?.grandTotal ?? cart.subtotal;
-    final totalKhr = (totalUsd * khrRate).round();
+    final ordering = data.ordering;
+    if (_slot == null && !ordering.canOrderAsap) _slot = ordering.scheduledSlots.firstOrNull;
+    final canOrder = ordering.isEnabled && !ordering.isPaused && (ordering.canOrderAsap || _slot != null);
+    final methods = [
+      if (ordering.codEnabled)
+        ('cod', Solar.cash, cart.isDelivery ? tr('Cash to the driver') : tr('Pay at the counter')),
+      if (ordering.onlinePaymentEnabled) (ordering.paymentProvider, Solar.qr, tr('KHQR or ABA Mobile')),
+    ];
+    final payment = _payment ?? methods.firstOrNull?.$1;
+    final missing = ordering.minOrderAmount - cart.subtotal;
+    final needsAddress = cart.isDelivery && cart.deliveryAddress == null;
+    final total = _quote?.grandTotal ?? cart.subtotal;
 
     return Scaffold(
-      appBar: AppBar(
-        title: Text(
-          cart.fulfillmentType == 'delivery' ? 'Delivery Checkout' : 'Pickup Checkout',
-          style: const TextStyle(fontWeight: FontWeight.w800),
+      appBar: AppBar(title: Text(tr('Your order'))),
+      body: ContentWidth(
+        child: ListView(
+          padding: const EdgeInsets.fromLTRB(20, 4, 20, 24),
+          children: [
+            Text(data.store.name, style: const TextStyle(fontSize: 15, color: AppTheme.muted)),
+            if (!ordering.canOrderAsap) ...[const SizedBox(height: 10), ClosedNotice(ordering: ordering)],
+            const SizedBox(height: 6),
+            for (final line in cart.items) _CartLine(line: line, imageUrl: data.resolveImageUrl(line.item.image)),
+            Align(
+              alignment: Alignment.centerLeft,
+              child: Transform.translate(
+                offset: const Offset(-12, 0),
+                child: TextButton.icon(
+                  onPressed: () => context.go('/menu'),
+                  icon: const AppIcon(Solar.plus, size: 22),
+                  label: Text(tr('Add more dishes')),
+                ),
+              ),
+            ),
+            const SizedBox(height: 14),
+            SectionTitle(tr('How do you want it?')),
+            const SizedBox(height: 10),
+            FulfillmentPicker(ordering: ordering),
+            if (cart.isDelivery && cart.deliveryAddress != null) ...[
+              const SizedBox(height: 10),
+              _Row(
+                icon: Solar.pin,
+                title: cart.deliveryAddress!.addressText,
+                detail: cart.deliveryAddress!.landmarkNote,
+                action: tr('Change'),
+                onTap: () => context.push('/addresses?pick=1'),
+              ),
+            ] else if (!cart.isDelivery && data.store.address.isNotEmpty) ...[
+              const SizedBox(height: 10),
+              _Row(icon: Solar.pin, title: data.store.address),
+            ],
+            const SizedBox(height: 10),
+            _Row(
+              icon: Solar.clock,
+              title: _slot == null
+                  ? tr('Now, about {n} min', {'n': ordering.prepTimeMinutes})
+                  : slotLabel(_slot!),
+              action: ordering.scheduledSlots.isEmpty ? null : tr('Change'),
+              onTap: ordering.scheduledSlots.isEmpty ? null : () => _pickTime(ordering),
+            ),
+            const SizedBox(height: 24),
+            if (total > 0) ...[SectionTitle(tr('Payment')), const SizedBox(height: 4)],
+            for (final (id, icon, label) in total > 0 ? methods : methods.take(0))
+              Padding(
+                padding: const EdgeInsets.only(top: 6),
+                child: Semantics(
+                  inMutuallyExclusiveGroup: true,
+                  checked: id == payment,
+                  child: Panel(
+                    color: id == payment ? AppTheme.tint(Theme.of(context).colorScheme.primary) : AppTheme.fill,
+                    padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 13),
+                    onTap: () => setState(() => _payment = id),
+                    child: Row(
+                      children: [
+                        AppIcon(icon, color: Theme.of(context).colorScheme.primary),
+                        const SizedBox(width: 12),
+                        Expanded(
+                            child: Text(label, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w500))),
+                        if (id == payment) AppIcon(Solar.check, color: Theme.of(context).colorScheme.primary),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+            if (total > 0) const SizedBox(height: 24),
+            SectionTitle(tr('Note for the restaurant')),
+            const SizedBox(height: 10),
+            TextField(
+              controller: _notes,
+              maxLength: 300,
+              minLines: 1,
+              maxLines: 3,
+              decoration: InputDecoration(
+                hintText: cart.isDelivery ? tr('Call when you arrive') : tr('Anything we should know?'),
+                counterText: '',
+              ),
+            ),
+            const SizedBox(height: 24),
+            SectionTitle(tr('Promo code')),
+            const SizedBox(height: 10),
+            _promo != null && _quote != null && _quote!.promoProblem == null
+                ? _Row(
+                    icon: Solar.ticket,
+                    title: _quote!.promoCode ?? _promo!,
+                    action: tr('Remove'),
+                    onTap: () => _setPromo(null),
+                  )
+                : TextField(
+                    controller: _code,
+                    maxLength: 40,
+                    textCapitalization: TextCapitalization.characters,
+                    autocorrect: false,
+                    textInputAction: TextInputAction.done,
+                    onSubmitted: _setPromo,
+                    decoration: InputDecoration(
+                      hintText: tr('Enter a code'),
+                      counterText: '',
+                      errorText: _promoMessage(_quote?.promoProblem),
+                      errorMaxLines: 3,
+                      suffixIcon: TextButton(onPressed: () => _setPromo(_code.text), child: Text(tr('Apply'))),
+                    ),
+                  ),
+            if (_quote?.points case final points? when points.balance > 0) ...[
+              const SizedBox(height: 10),
+              _PointsSwitch(
+                points: points,
+                value: _usePoints,
+                onChanged: (on) {
+                  setState(() => _usePoints = on);
+                  _refreshQuote();
+                },
+              ),
+            ],
+            const SizedBox(height: 24),
+            AmountRow.price(tr('Dishes'), _quote?.subtotal ?? cart.subtotal),
+            if ((_quote?.taxTotal ?? 0) > 0) AmountRow.price(tr('Tax'), _quote!.taxTotal),
+            if (cart.isDelivery && _quote != null)
+              _quote!.deliveryFee == 0
+                  ? AmountRow(tr('Delivery'), tr('Free'))
+                  : AmountRow.price(tr('Delivery'), _quote!.deliveryFee),
+            for (final d in _quote?.discounts ?? const <AppliedDiscount>[]) AmountRow.price(d.title, -d.amount),
+            if ((_quote?.groupDiscount ?? 0) > 0)
+              AmountRow.price(_quote!.groupName ?? tr('Member discount'), -_quote!.groupDiscount),
+            if ((_quote?.points?.used ?? 0) > 0)
+              AmountRow.price(tr('{n} points used', {'n': _quote!.points!.used}), -_quote!.points!.discount),
+            AmountRow.price(tr('Total'), total, strong: true),
+            if ((_quote?.points?.toEarn ?? 0) > 0)
+              Padding(
+                padding: const EdgeInsets.only(top: 8),
+                child: Text(tr('You earn {n} points with this order.', {'n': _quote!.points!.toEarn}),
+                    style: TextStyle(fontSize: 15, color: Theme.of(context).colorScheme.primary)),
+              ),
+          ],
         ),
       ),
-      body: ListView(
-        padding: const EdgeInsets.fromLTRB(16, 12, 16, 120),
-        children: [
-          // Fulfillment + Address section
-          Card(
-            elevation: 0,
-            shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(18),
-              side: BorderSide(color: Colors.grey.shade200),
-            ),
-            child: Padding(
-              padding: const EdgeInsets.all(14),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                    children: [
-                      Text(
-                        cart.fulfillmentType == 'delivery' ? 'Delivery Address' : 'Pickup Location',
-                        style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 15),
-                      ),
-                      if (cart.fulfillmentType == 'delivery')
-                        TextButton(
-                          onPressed: () async {
-                            await context.push('/address-picker');
-                            await _refreshQuote();
-                          },
-                          child: const Text('Change'),
-                        ),
-                    ],
-                  ),
-                  if (cart.fulfillmentType == 'delivery')
-                    Text(
-                      cart.deliveryAddress != null
-                          ? '${cart.deliveryAddress!.label}: ${cart.deliveryAddress!.addressText}'
-                          : 'No address pinned yet',
-                      style: TextStyle(color: Colors.grey.shade700),
-                    )
-                  else
-                    Text(
-                      '${store?.name ?? "Restaurant"} • ${store?.address ?? ""}',
-                      style: TextStyle(color: Colors.grey.shade700),
-                    ),
-                  if (_quote?.distanceKm != null)
-                    Padding(
-                      padding: const EdgeInsets.only(top: 4),
-                      child: Text(
-                        'Distance: ${_quote!.distanceKm!.toStringAsFixed(1)} km',
-                        style: TextStyle(fontSize: 12, color: Colors.grey.shade600),
-                      ),
-                    ),
-                ],
-              ),
-            ),
-          ),
-
-          const SizedBox(height: 12),
-
-          // Timing: ASAP vs Scheduled
-          Card(
-            elevation: 0,
-            shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(18),
-              side: BorderSide(color: Colors.grey.shade200),
-            ),
-            child: Padding(
-              padding: const EdgeInsets.all(14),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  const Text('When do you want it?', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 15)),
-                  const SizedBox(height: 10),
-                  Row(
-                    children: [
-                      Expanded(
-                        child: ChoiceChip(
-                          label: Center(child: Text('ASAP (~${ordering?.prepTimeMinutes ?? 20}m)')),
-                          selected: _scheduleType == 'asap',
-                          onSelected: (ordering?.canOrderAsap ?? true)
-                              ? (_) => setState(() => _scheduleType = 'asap')
-                              : null,
-                        ),
-                      ),
-                      const SizedBox(width: 10),
-                      Expanded(
-                        child: ChoiceChip(
-                          label: const Center(child: Text('Schedule Later')),
-                          selected: _scheduleType == 'scheduled',
-                          onSelected: (ordering?.scheduledSlots.isNotEmpty ?? false)
-                              ? (_) => setState(() {
-                                    _scheduleType = 'scheduled';
-                                    _selectedSlot ??= ordering!.scheduledSlots.first;
-                                  })
-                              : null,
-                        ),
-                      ),
-                    ],
-                  ),
-                  if (_scheduleType == 'scheduled' && (ordering?.scheduledSlots.isNotEmpty ?? false)) ...[
-                    const SizedBox(height: 10),
-                    DropdownButtonFormField<ScheduledSlot>(
-                      value: _selectedSlot,
-                      decoration: InputDecoration(
-                        filled: true,
-                        fillColor: Colors.grey.shade100,
-                        border: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: BorderSide.none),
-                      ),
-                      items: ordering!.scheduledSlots
-                          .map((s) => DropdownMenuItem(value: s, child: Text(s.label)))
-                          .toList(),
-                      onChanged: (v) => setState(() => _selectedSlot = v),
-                    ),
-                  ],
-                ],
-              ),
-            ),
-          ),
-
-          const SizedBox(height: 12),
-
-          // Cart items
-          Card(
-            elevation: 0,
-            shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(18),
-              side: BorderSide(color: Colors.grey.shade200),
-            ),
-            child: Padding(
-              padding: const EdgeInsets.all(14),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  const Text('Order Summary', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 15)),
-                  const SizedBox(height: 8),
-                  ...cart.items.map(
-                    (ci) => Padding(
-                      padding: const EdgeInsets.symmetric(vertical: 6),
-                      child: Row(
-                        children: [
-                          IconButton(
-                            visualDensity: VisualDensity.compact,
-                            icon: const Icon(Icons.remove_circle_outline, size: 20),
-                            onPressed: () {
-                              ref.read(cartProvider.notifier).updateQuantity(ci.lineKey, -1);
-                              _refreshQuote();
-                            },
-                          ),
-                          Text('${ci.quantity}', style: const TextStyle(fontWeight: FontWeight.w800)),
-                          IconButton(
-                            visualDensity: VisualDensity.compact,
-                            icon: const Icon(Icons.add_circle_outline, size: 20),
-                            onPressed: () {
-                              ref.read(cartProvider.notifier).updateQuantity(ci.lineKey, 1);
-                              _refreshQuote();
-                            },
-                          ),
-                          Expanded(
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Text(ci.item.title, style: const TextStyle(fontWeight: FontWeight.w700)),
-                                if (ci.variant != null)
-                                  Text(ci.variant!.title, style: TextStyle(fontSize: 12, color: Colors.grey.shade600)),
-                                if (ci.addons.isNotEmpty)
-                                  Text(
-                                    '+ ${ci.addons.map((a) => a.title).join(", ")}',
-                                    style: TextStyle(fontSize: 12, color: Colors.grey.shade600),
-                                  ),
-                              ],
-                            ),
-                          ),
-                          Text('\$${ci.lineTotal.toStringAsFixed(2)}', style: const TextStyle(fontWeight: FontWeight.w700)),
-                        ],
-                      ),
-                    ),
-                  ),
-                  const SizedBox(height: 8),
-                  TextField(
-                    controller: _notesCtrl,
-                    decoration: InputDecoration(
-                      hintText: 'Order note for kitchen or rider (optional)',
-                      filled: true,
-                      fillColor: Colors.grey.shade100,
-                      border: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: BorderSide.none),
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ),
-
-          const SizedBox(height: 12),
-
-          // Payment method selector
-          Card(
-            elevation: 0,
-            shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(18),
-              side: BorderSide(color: Colors.grey.shade200),
-            ),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                const Padding(
-                  padding: EdgeInsets.fromLTRB(14, 14, 14, 4),
-                  child: Text('Payment Method', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 15)),
+      bottomNavigationBar: BottomAction(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            if (_quoteError != null || missing > 0)
+              Padding(
+                padding: const EdgeInsets.only(bottom: 10),
+                child: Text(
+                  missing > 0
+                      ? tr('Add {amount} more. The minimum order is {min}.',
+                          {'amount': riel(missing), 'min': riel(ordering.minOrderAmount)})
+                      : _quoteError!,
+                  textAlign: TextAlign.center,
+                  style: const TextStyle(fontSize: 15, height: 1.35, color: AppTheme.danger),
                 ),
-                if (ordering?.codEnabled ?? true)
-                  RadioListTile<String>(
-                    value: 'cod',
-                    groupValue: _paymentMethod,
-                    title: Text(
-                      cart.fulfillmentType == 'pickup' ? 'Pay on Pickup (Cash / QR at counter)' : 'Cash on Delivery (COD)',
-                      style: const TextStyle(fontWeight: FontWeight.w600),
-                    ),
-                    onChanged: (v) => setState(() => _paymentMethod = v!),
-                  ),
-                if (ordering?.onlinePaymentEnabled == true)
-                  RadioListTile<String>(
-                    value: ordering!.paymentProvider,
-                    groupValue: _paymentMethod,
-                    title: const Text('ABA PayWay / KHQR', style: TextStyle(fontWeight: FontWeight.w600)),
-                    subtitle: const Text('Instant KHQR scan or ABA Mobile app'),
-                    onChanged: (v) => setState(() => _paymentMethod = v!),
-                  ),
-              ],
-            ),
-          ),
-
-          const SizedBox(height: 12),
-
-          // Price breakdown
-          Card(
-            elevation: 0,
-            shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(18),
-              side: BorderSide(color: Colors.grey.shade200),
-            ),
-            child: Padding(
-              padding: const EdgeInsets.all(14),
-              child: Column(
-                children: [
-                  _priceRow('Subtotal', '\$${(_quote?.subtotal ?? cart.subtotal).toStringAsFixed(2)}'),
-                  if ((_quote?.taxTotal ?? 0) > 0)
-                    _priceRow('Tax', '\$${_quote!.taxTotal.toStringAsFixed(2)}'),
-                  if (cart.fulfillmentType == 'delivery')
-                    _priceRow(
-                      'Delivery Fee',
-                      _quote == null
-                          ? '...'
-                          : (_quote!.deliveryFee == 0 ? 'FREE' : '\$${_quote!.deliveryFee.toStringAsFixed(2)}'),
-                    ),
-                  const Divider(height: 20),
-                  _priceRow('Total (USD)', '\$${totalUsd.toStringAsFixed(2)}', bold: true, color: primary),
-                  const SizedBox(height: 4),
-                  _priceRow('Approx. KHR', '${totalKhr.toString()} ៛', subtle: true),
-                  if (_quoteError != null) ...[
-                    const SizedBox(height: 10),
-                    Text(_quoteError!, style: const TextStyle(color: Colors.red, fontWeight: FontWeight.w600, fontSize: 13)),
-                  ],
-                ],
               ),
-            ),
-          ),
-        ],
-      ),
-      bottomSheet: SafeArea(
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(16, 8, 16, 14),
-          child: SizedBox(
-            width: double.infinity,
-            height: 54,
-            child: FilledButton(
-              onPressed: (_submitting || _loadingQuote || _quoteError != null) ? null : _placeOrder,
-              style: FilledButton.styleFrom(shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16))),
-              child: _submitting
-                  ? const SizedBox(width: 22, height: 22, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
-                  : Text(
-                      _paymentMethod == 'cod'
-                          ? 'Place Order • \$${totalUsd.toStringAsFixed(2)}'
-                          : 'Proceed to ABA KHQR • \$${totalUsd.toStringAsFixed(2)}',
-                      style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 15),
-                    ),
-            ),
-          ),
+            needsAddress
+                ? PrimaryButton(
+                    label: tr('Choose delivery address'),
+                    onPressed: () => context.push('/addresses?pick=1'),
+                  )
+                : PrimaryButton(
+                    label: tr('Place order'),
+                    trailing: riel(total),
+                    busy: _placing,
+                    onPressed: canOrder && payment != null && _quote != null && _quoteError == null && missing <= 0
+                        ? () => _placeOrder(ordering, payment)
+                        : null,
+                  ),
+          ],
         ),
       ),
     );
   }
 
-  Widget _priceRow(String label, String value, {bool bold = false, bool subtle = false, Color? color}) => Padding(
-        padding: const EdgeInsets.symmetric(vertical: 3),
-        child: Row(
-          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+  Future<void> _pickTime(OrderingConfig ordering) async {
+    final picked = await showModalBottomSheet<({ScheduledSlot? slot})>(
+      context: context,
+      isScrollControlled: true,
+      builder: (_) => _TimeSheet(ordering: ordering, selected: _slot),
+    );
+    if (picked != null && mounted) setState(() => _slot = picked.slot);
+  }
+}
+
+String _dayLabel(String date) {
+  final day = DateTime.parse('${date}T00:00:00Z');
+  final now = cambodiaTime(DateTime.now());
+  final days = day.difference(DateTime.utc(now.year, now.month, now.day)).inDays;
+  if (days == 0) return tr('Today');
+  if (days == 1) return tr('Tomorrow');
+  return '${day.day}/${day.month}';
+}
+
+String slotLabel(ScheduledSlot s) => '${_dayLabel(s.date)}, ${s.time}';
+
+class _TimeSheet extends StatelessWidget {
+  const _TimeSheet({required this.ordering, required this.selected});
+  final OrderingConfig ordering;
+  final ScheduledSlot? selected;
+
+  @override
+  Widget build(BuildContext context) {
+    final days = <String, List<ScheduledSlot>>{};
+    for (final s in ordering.scheduledSlots) {
+      days.putIfAbsent(s.date, () => []).add(s);
+    }
+    return SafeArea(
+      child: ConstrainedBox(
+        constraints: BoxConstraints(maxHeight: MediaQuery.sizeOf(context).height * 0.75),
+        child: ListView(
+          shrinkWrap: true,
+          padding: const EdgeInsets.fromLTRB(20, 24, 20, 24),
           children: [
-            Text(
-              label,
-              style: TextStyle(
-                fontWeight: bold ? FontWeight.w900 : FontWeight.w500,
-                fontSize: bold ? 16 : (subtle ? 12.5 : 14),
-                color: subtle ? Colors.grey.shade600 : null,
+            SectionTitle(tr('When do you want it?')),
+            if (ordering.canOrderAsap) ...[
+              const SizedBox(height: 14),
+              Align(
+                alignment: Alignment.centerLeft,
+                child: ChoicePill(
+                  label: tr('As soon as possible'),
+                  selected: selected == null,
+                  onTap: () => Navigator.pop(context, (slot: null)),
+                ),
+              ),
+            ],
+            for (final MapEntry(key: day, value: slots) in days.entries) ...[
+              const SizedBox(height: 20),
+              Text(_dayLabel(day), style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w600)),
+              const SizedBox(height: 10),
+              Wrap(
+                spacing: 8,
+                runSpacing: 8,
+                children: [
+                  for (final s in slots)
+                    ChoicePill(
+                      label: s.time,
+                      selected: s.iso == selected?.iso,
+                      onTap: () => Navigator.pop(context, (slot: s)),
+                    ),
+                ],
+              ),
+            ],
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _CartLine extends ConsumerWidget {
+  const _CartLine({required this.line, required this.imageUrl});
+  final CartItem line;
+  final String? imageUrl;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) => Padding(
+        padding: const EdgeInsets.symmetric(vertical: 8),
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            InkWell(
+              onTap: () => openItem(context, line.item, imageUrl),
+              child: NetImage(imageUrl, width: 68, height: 68, radius: 12),
+            ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(line.item.title, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w600)),
+                  if (line.choices.isNotEmpty)
+                    Text(line.choices, style: const TextStyle(fontSize: 14, height: 1.35, color: AppTheme.muted)),
+                  if (line.notes != null)
+                    Text('“${line.notes}”',
+                        style: const TextStyle(fontSize: 14, height: 1.35, color: AppTheme.muted)),
+                  const SizedBox(height: 2),
+                  PriceText(line.lineTotal, style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600)),
+                ],
               ),
             ),
-            Text(
-              value,
-              style: TextStyle(
-                fontWeight: bold ? FontWeight.w900 : FontWeight.w700,
-                fontSize: bold ? 16 : (subtle ? 12.5 : 14),
-                color: color ?? (subtle ? Colors.grey.shade600 : null),
-              ),
+            QuantityStepper(
+              value: line.quantity,
+              onChange: (d) => ref.read(cartProvider.notifier).changeQuantity(line.lineKey, d),
             ),
           ],
         ),
       );
+}
+
+class _PointsSwitch extends StatelessWidget {
+  const _PointsSwitch({required this.points, required this.value, required this.onChanged});
+  final QuotePoints points;
+  final bool value;
+  final ValueChanged<bool> onChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    final brand = Theme.of(context).colorScheme.primary;
+    final usable = points.canUse > 0;
+    final left = points.minPoints - points.balance;
+    return MergeSemantics(
+      child: Panel(
+        color: value ? AppTheme.tint(brand) : AppTheme.fill,
+        padding: const EdgeInsets.fromLTRB(14, 9, 8, 9),
+        onTap: usable ? () => onChanged(!value) : null,
+        child: Row(
+          children: [
+            AppIcon(Solar.gift, color: brand),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(tr('Use points'), style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w500)),
+                  Text(
+                    usable
+                        ? tr('{n} points take off {amount}', {'n': points.canUse, 'amount': riel(points.canUseDiscount)})
+                        : left > 0
+                            ? tr('{n} more points until you can use them', {'n': left})
+                            : tr('You have {n} points, but none can be used on this order.', {'n': points.balance}),
+                    style: const TextStyle(fontSize: 14, height: 1.35, color: AppTheme.muted),
+                  ),
+                ],
+              ),
+            ),
+            if (usable) Switch(value: value, onChanged: onChanged),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _Row extends StatelessWidget {
+  const _Row({required this.icon, required this.title, this.detail, this.action, this.onTap});
+  final Solar icon;
+  final String title;
+  final String? detail;
+  final String? action;
+  final VoidCallback? onTap;
+
+  @override
+  Widget build(BuildContext context) => Panel(
+        onTap: onTap,
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 13),
+        child: Row(
+          children: [
+            AppIcon(icon, color: AppTheme.muted),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(title, style: const TextStyle(fontSize: 15.5, height: 1.35)),
+                  if (detail != null && detail!.isNotEmpty)
+                    Text(detail!, style: const TextStyle(fontSize: 14, color: AppTheme.muted)),
+                ],
+              ),
+            ),
+            if (action != null)
+              Text(action!,
+                  style: TextStyle(
+                      fontSize: 15, fontWeight: FontWeight.w600, color: Theme.of(context).colorScheme.primary)),
+          ],
+        ),
+      );
+}
+
+class AmountRow extends StatelessWidget {
+  const AmountRow(this.label, String this.amount, {super.key, this.strong = false}) : usd = null;
+  const AmountRow.price(this.label, double this.usd, {super.key, this.strong = false}) : amount = null;
+  final String label;
+  final String? amount;
+  final double? usd;
+  final bool strong;
+
+  @override
+  Widget build(BuildContext context) {
+    final style = strong
+        ? const TextStyle(fontSize: 19, fontWeight: FontWeight.w700)
+        : const TextStyle(fontSize: 15.5, color: AppTheme.muted);
+    return Padding(
+      padding: EdgeInsets.only(top: strong ? 8 : 4),
+      child: Row(
+        children: [
+          Expanded(child: Text(label, style: style)),
+          usd == null ? Text(amount!, style: style) : PriceText(usd!, style: style),
+        ],
+      ),
+    );
+  }
 }

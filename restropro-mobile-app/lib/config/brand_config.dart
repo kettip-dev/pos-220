@@ -9,7 +9,7 @@ import 'package:flutter/material.dart';
 class BrandConfig {
   static const String appName = String.fromEnvironment(
     'APP_NAME',
-    defaultValue: 'Bong Kitchen',
+    defaultValue: 'POS AllKh',
   );
 
   static const String apiBaseUrl = String.fromEnvironment(
@@ -24,15 +24,13 @@ class BrandConfig {
 
   static const String primaryColorHex = String.fromEnvironment(
     'PRIMARY_COLOR',
-    defaultValue: '#E11D48',
+    defaultValue: '#44A13D',
   );
 
-  static const String googleMapsApiKey = String.fromEnvironment(
-    'GOOGLE_MAPS_API_KEY',
-    defaultValue: '',
-  );
+  /// Web page with the privacy policy; the app shows a link when it is set.
+  static const String privacyPolicyUrl = String.fromEnvironment('PRIVACY_POLICY_URL');
 
-  static Color parseColor(String? hex, {Color fallback = const Color(0xFFE11D48)}) {
+  static Color parseColor(String? hex, {Color fallback = const Color(0xFF44A13D)}) {
     if (hex == null || hex.trim().isEmpty) return fallback;
     final clean = hex.replaceFirst('#', '').trim();
     if (clean.length == 6) {

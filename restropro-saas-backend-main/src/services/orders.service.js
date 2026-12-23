@@ -568,6 +568,7 @@ exports.getOrdersPaymentSummaryDB = async (orderIdsToFindSummary, tenantId) => {
  * `register` = { session, payments } ties the bill to a register session: the
  * tender lines (split tender, cash tendered/change) are checked against the
  * server-verified total and written to the drawer ledger in this transaction.
+ * `register.reservedPoints` = { points, discount } already taken from the balance.
  */
 exports.createInvoiceDB = async (subtotal, taxTotal, serviceChargeTotal, total, date, selectedPaymentType, tenantId, username = null, discountType = null, discountValue = 0, discountTotal = null, appliedPromotions = null, promotionDiscountTotal = 0, loyaltyPointsRedeemed = 0, customerPhone = null, orderId = null, customerGroupId = null, customerGroupName = null, customerGroupDiscountTotal = 0, register = null) => {
   const conn = await getMySqlPromiseConnection();
@@ -613,17 +614,19 @@ exports.createInvoiceDB = async (subtotal, taxTotal, serviceChargeTotal, total, 
     let pointsEarned = 0;
 
     if (customerPhone) {
+      // App orders took their points when they were placed: only earning is left to do.
+      const reserved = register?.reservedPoints;
       const loyaltyRes = await processLoyaltyOnCheckoutTx(conn, {
         tenantId,
         customerPhone,
         invoiceId,
         orderId,
-        payableTotal: verifiedTotal,
+        payableTotal: Math.max(0, verifiedTotal - Number(reserved?.discount || 0)),
         requestedPointsRedeemed: loyaltyPointsRedeemed,
         userId: username,
       });
-      pointsRedeemed = loyaltyRes.pointsRedeemed;
-      loyaltyDiscount = loyaltyRes.loyaltyDiscount;
+      pointsRedeemed = reserved ? Number(reserved.points || 0) : loyaltyRes.pointsRedeemed;
+      loyaltyDiscount = reserved ? Number(reserved.discount || 0) : loyaltyRes.loyaltyDiscount;
       pointsEarned = loyaltyRes.pointsEarned;
     }
 

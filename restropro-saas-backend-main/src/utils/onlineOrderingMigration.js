@@ -161,6 +161,30 @@ exports.ensureOnlineOrderingSchema = async (pool) => {
       ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
     `);
 
+    if (!(await columnExists(conn, "customer_otp_codes", "provider_request_id"))) {
+      await conn.query(`ALTER TABLE customer_otp_codes ADD COLUMN provider_request_id VARCHAR(64) NULL`);
+    }
+    const newColumns = [
+      ["online_orders", "promo_code", "VARCHAR(50) NULL"],
+      ["online_orders", "applied_promotions_json", "JSON NULL"],
+      ["online_orders", "promotion_discount", "DECIMAL(10, 2) NOT NULL DEFAULT 0.00"],
+      ["online_orders", "customer_group_id", "INT NULL"],
+      ["online_orders", "customer_group_name", "VARCHAR(100) NULL"],
+      ["online_orders", "group_discount", "DECIMAL(10, 2) NOT NULL DEFAULT 0.00"],
+      ["online_orders", "points_redeemed", "INT NOT NULL DEFAULT 0"],
+      ["online_orders", "points_discount", "DECIMAL(10, 2) NOT NULL DEFAULT 0.00"],
+      ["online_orders", "points_held", "TINYINT(1) NOT NULL DEFAULT 0"],
+      ["online_orders", "points_earned", "INT NOT NULL DEFAULT 0"],
+      ["online_orders", "invoice_id", "INT NULL"],
+      ["online_orders", "rating", "TINYINT NULL"],
+      ["online_orders", "rating_comment", "VARCHAR(1000) NULL"],
+      ["online_order_items", "combo_json", "JSON NULL"],
+    ];
+    for (const [table, column, definition] of newColumns) {
+      if (!(await columnExists(conn, table, column))) {
+        await conn.query(`ALTER TABLE ${table} ADD COLUMN ${column} ${definition}`);
+      }
+    }
     if (!(await columnExists(conn, "orders", "online_order_id"))) {
       await conn.query(`ALTER TABLE orders ADD COLUMN online_order_id BIGINT NULL`);
     }
