@@ -1,6 +1,10 @@
 // Khmer wording; most entries reuse the web POS translations
 // (restropro-saas-frontend-main/public/locales/km).
 const Map<String, String> km = {
+  'Settle': 'ទូទាត់',
+  "incl. tax & service": "រួមពន្ធ និងសេវា",
+  "Details": "លម្អិត",
+  "Split or change amount": "បំបែក ឬប្ដូរចំនួន",
   'Pay Bill': 'គិតលុយ',
   "Welcome back": "សូមស្វាគមន៍ការត្រឡប់មកវិញ",
   "Take orders, print and get paid.": "ទទួលការកម្ម៉ង់ បោះពុម្ព និងទទួលប្រាក់។",

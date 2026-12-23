@@ -602,6 +602,8 @@ class _PaymentScreenState extends State<PaymentScreen> {
   /// for a non-cash method.
   String _field = 'usd';
   bool _showItems = false;
+  // Card / QR: the keypad only opens when the cashier wants to split.
+  bool _editAmount = false;
 
   /// The first key after a reset replaces the pre-filled amount.
   bool _replace = true;
@@ -707,29 +709,31 @@ class _PaymentScreenState extends State<PaymentScreen> {
             : () => setState(() {
                   _type = t;
                   _field = t.isCash ? 'usd' : 'amount';
+                  _editAmount = false;
                   _resetAmount();
                 }),
         child: Container(
-          height: 56,
-          padding: const EdgeInsets.symmetric(horizontal: 12),
-          child: Row(mainAxisSize: MainAxisSize.min, children: [
+          height: 52,
+          padding: const EdgeInsets.symmetric(horizontal: 10),
+          child: Row(children: [
             Container(
-              width: 34,
-              height: 34,
+              width: 32,
+              height: 32,
               alignment: Alignment.center,
               decoration: BoxDecoration(
                   color: on ? _green : Colors.white,
                   borderRadius: BorderRadius.circular(9)),
               child: AppIcon(_typeIcon(t),
-                  size: 20, color: on ? Colors.white : _slate),
+                  size: 19, color: on ? Colors.white : _slate),
             ),
-            const SizedBox(width: 10),
-            Flexible(
+            const SizedBox(width: 8),
+            Expanded(
               child: Text(t.title,
                   maxLines: 2,
                   overflow: TextOverflow.ellipsis,
                   style: TextStyle(
-                      fontSize: 14,
+                      fontSize: 13,
+                      height: 1.15,
                       fontWeight: on ? FontWeight.w800 : FontWeight.w600,
                       color: on ? _greenDark : _ink)),
             ),
@@ -848,6 +852,68 @@ class _PaymentScreenState extends State<PaymentScreen> {
     }
     final count = lines.fold<int>(0, (a, l) => a + l.$1);
     final open = !collapsible || _showItems;
+    if (!open) {
+      // Phone / portrait: one slim row. The big total above already says
+      // what is due, so details open only on tap.
+      return Row(children: [
+        Expanded(
+          child: Material(
+            color: _soft,
+            borderRadius: BorderRadius.circular(12),
+            child: InkWell(
+              borderRadius: BorderRadius.circular(12),
+              onTap: () => setState(() => _showItems = true),
+              child: Padding(
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+                child: Row(children: [
+                  const AppIcon(Icons.receipt_long, size: 18, color: _slate),
+                  const SizedBox(width: 8),
+                  Text('$count ${tr('items')}',
+                      style: const TextStyle(
+                          fontWeight: FontWeight.w700, color: _ink)),
+                  if ((tax > 0 || service > 0) &&
+                      MediaQuery.sizeOf(context).width >= 500)
+                    Flexible(
+                      child: Text(' · ${tr('incl. tax & service')}',
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(fontSize: 12, color: _slate)),
+                    ),
+                  const Spacer(),
+                  Text(tr('Details'),
+                      style: const TextStyle(
+                          fontSize: 13,
+                          fontWeight: FontWeight.w700,
+                          color: _slate)),
+                  const AppIcon(Icons.expand_more, size: 20, color: _slate),
+                ]),
+              ),
+            ),
+          ),
+        ),
+        if (!_isNew && _paid.isEmpty) ...[
+          const SizedBox(width: 8),
+          Material(
+            color: const Color(0xFFDCF2D8),
+            borderRadius: BorderRadius.circular(12),
+            child: InkWell(
+              borderRadius: BorderRadius.circular(12),
+              onTap: _editDiscount,
+              child: Padding(
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+                child: Text(
+                    discount > 0
+                        ? '${tr('Discount')} -${m.format(discount)}'
+                        : '+ ${tr('Discount')}',
+                    style: const TextStyle(
+                        fontWeight: FontWeight.w800, color: _greenDark)),
+              ),
+            ),
+          ),
+        ],
+      ]);
+    }
     return Container(
       padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
       decoration:
@@ -982,10 +1048,8 @@ class _PaymentScreenState extends State<PaymentScreen> {
           duration: const Duration(milliseconds: 150),
           padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
           decoration: BoxDecoration(
-            color: on ? const Color(0xFFEAF5E8) : _soft,
+            color: on ? const Color(0xFFDCF2D8) : _soft,
             borderRadius: BorderRadius.circular(14),
-            border:
-                Border.all(color: on ? _green : Colors.transparent, width: 2),
           ),
           child:
               Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -1116,7 +1180,7 @@ class _PaymentScreenState extends State<PaymentScreen> {
       final usd = double.tryParse(_received.text) ?? 0;
       final riel = double.tryParse(_receivedKhr.text) ?? 0;
       return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        _label(tr('Cash tendered (tap a card to type)')),
+        _label(tr('Cash received')),
         Row(children: [
           _tenderCard(
               'usd',
@@ -1236,7 +1300,23 @@ class _PaymentScreenState extends State<PaymentScreen> {
                   borderSide: BorderSide.none)),
         ),
       const SizedBox(height: 8),
-      _numpad(keyHeight: keyHeight),
+      if (_editAmount)
+        _numpad(keyHeight: keyHeight)
+      else
+        Align(
+          alignment: Alignment.centerLeft,
+          child: TextButton.icon(
+            onPressed: () => setState(() {
+              _editAmount = true;
+              _field = 'amount';
+              _replace = true;
+            }),
+            icon: const AppIcon(Icons.call_split, size: 18, color: _greenDark),
+            label: Text(tr('Split or change amount'),
+                style: const TextStyle(
+                    fontWeight: FontWeight.w700, color: _greenDark)),
+          ),
+        ),
     ]);
   }
 
@@ -1323,7 +1403,9 @@ class _PaymentScreenState extends State<PaymentScreen> {
                 Expanded(
                   child: Text(
                       last
-                          ? tr('Settle & print receipt')
+                          ? (MediaQuery.sizeOf(context).width < 500
+                              ? tr('Settle')
+                              : tr('Settle & print receipt'))
                           : tr('Take part payment'),
                       overflow: TextOverflow.ellipsis,
                       style: const TextStyle(
@@ -1353,13 +1435,6 @@ class _PaymentScreenState extends State<PaymentScreen> {
                   children: [
                   if (cash) ...[
                     stat(
-                        tr('Cash received'),
-                        m.format(received),
-                        usdStore
-                            ? '≈ ${m.khr((received * data.usdToKhr / 100).round() * 100)}'
-                            : null),
-                    const SizedBox(width: 8),
-                    stat(
                         tr('Change due'),
                         change > 0 ? m.format(change) : '—',
                         change > 0 && usdStore
@@ -1374,27 +1449,34 @@ class _PaymentScreenState extends State<PaymentScreen> {
                   Expanded(flex: 2, child: Center(child: button)),
                 ]))
           : Column(mainAxisSize: MainAxisSize.min, children: [
-              if (cash)
-                IntrinsicHeight(
-                    child: Row(
-                        crossAxisAlignment: CrossAxisAlignment.stretch,
-                        children: [
-                      stat(
-                          tr('Cash received'),
-                          m.format(received),
-                          usdStore
-                              ? '≈ ${m.khr((received * data.usdToKhr / 100).round() * 100)}'
-                              : null),
-                      const SizedBox(width: 8),
-                      stat(
-                          tr('Change due'),
-                          change > 0 ? m.format(change) : '—',
-                          change > 0 && usdStore
-                              ? '${tr('or')} ${m.khr((change * data.usdToKhr / 100).round() * 100)}'
-                              : null,
-                          color: change > 0 ? _greenDark : null),
-                    ])),
-              if (cash) const SizedBox(height: 8),
+              // The cash cards above already show what was received, so the
+              // footer only adds the change to give back.
+              if (cash && change > 0) ...[
+                Container(
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+                  decoration: BoxDecoration(
+                      color: const Color(0xFFDCF2D8),
+                      borderRadius: BorderRadius.circular(12)),
+                  child: Row(children: [
+                    Text(tr('Change due'),
+                        style: const TextStyle(
+                            fontWeight: FontWeight.w700, color: _greenDark)),
+                    const Spacer(),
+                    Text(m.format(change),
+                        style: const TextStyle(
+                            fontSize: 20,
+                            fontWeight: FontWeight.w900,
+                            color: _greenDark)),
+                    if (usdStore)
+                      Text(
+                          '  ${tr('or')} ${m.khr((change * data.usdToKhr / 100).round() * 100)}',
+                          style: const TextStyle(
+                              fontWeight: FontWeight.w700, color: _greenDark)),
+                  ]),
+                ),
+                const SizedBox(height: 8),
+              ],
               Row(children: [
                 payLaterBtn,
                 const SizedBox(width: 8),
@@ -1482,15 +1564,20 @@ class _PaymentScreenState extends State<PaymentScreen> {
                 childAspectRatio: 4.2,
                 children: [for (final t in types) _methodTile(t)],
               )
-            : SizedBox(
-                height: 56,
-                child: ListView.separated(
-                  scrollDirection: Axis.horizontal,
-                  itemCount: types.length,
-                  separatorBuilder: (_, __) => const SizedBox(width: 8),
-                  itemBuilder: (_, i) => _methodTile(types[i]),
-                ),
-              );
+            : LayoutBuilder(builder: (context, box) {
+                // Every method visible at once: 2 per row on phones, 3 on
+                // tablets in portrait. No sideways scrolling.
+                final cols = box.maxWidth < 520 ? 2 : 3;
+                return GridView.count(
+                  crossAxisCount: cols,
+                  shrinkWrap: true,
+                  physics: const NeverScrollableScrollPhysics(),
+                  mainAxisSpacing: 8,
+                  crossAxisSpacing: 8,
+                  childAspectRatio: (box.maxWidth - 8 * (cols - 1)) / cols / 52,
+                  children: [for (final t in types) _methodTile(t)],
+                );
+              });
 
     final body = wide
         ? Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
@@ -1525,10 +1612,15 @@ class _PaymentScreenState extends State<PaymentScreen> {
               const SizedBox(height: 8),
               _summaryBlock(data, collapsible: true),
               const SizedBox(height: 14),
-              _label(tr('Select payment method')),
+              _label(tr('Payment method')),
               methods,
               const SizedBox(height: 14),
-              _tender(data, m),
+              _tender(data, m,
+                  keyHeight: MediaQuery.sizeOf(context).height < 900
+                      ? 48
+                      : MediaQuery.sizeOf(context).height > 1000
+                          ? 68
+                          : 58),
               const SizedBox(height: 14),
               _customerRow(m),
             ],
