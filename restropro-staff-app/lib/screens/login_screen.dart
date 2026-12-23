@@ -32,7 +32,7 @@ class _LoginScreenState extends State<LoginScreen> {
 
   Future<void> _submit() async {
     if (_user.text.trim().isEmpty || _pass.text.isEmpty) {
-      setState(() => _error = 'Enter your username and password.');
+      setState(() => _error = 'Enter your Allkh ID and password.');
       return;
     }
     setState(() {
@@ -159,7 +159,7 @@ class _LoginScreenState extends State<LoginScreen> {
           textAlign: showLogo ? TextAlign.center : TextAlign.start,
           style: const TextStyle(fontSize: 15, color: _slate)),
       const SizedBox(height: 28),
-      _label('Username / email'),
+      _label('Allkh ID'),
       TextField(
         controller: _user,
         keyboardType: TextInputType.emailAddress,
