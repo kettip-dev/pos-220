@@ -211,8 +211,8 @@ export default function LoginPage() {
 
     const username = email.trim();
     const next = {};
-    if (!username) next.email = t("login.email_required", "Enter your email address");
-    else if (!validateEmail(username)) next.email = t("login.email_invalid", "Enter a valid email address");
+    if (!username) next.email = t("login.email_required", "Enter your Allkh ID");
+    else if (!validateEmail(username)) next.email = t("login.email_invalid", "Enter a valid Allkh ID (your email)");
     if (!password) next.password = t("login.password_required", "Enter your password");
     setErrors(next);
     setFormError("");
@@ -411,7 +411,7 @@ export default function LoginPage() {
               <div className="my-5 flex items-center gap-3">
                 <div className="flex-1 border-b border-slate-200 dark:border-[#30363D]" />
                 <span className="text-xs font-medium text-slate-400 dark:text-zinc-500">
-                  {t("login.or_email", "or sign in with email")}
+                  {t("login.or_email", "or sign in with your Allkh ID")}
                 </span>
                 <div className="flex-1 border-b border-slate-200 dark:border-[#30363D]" />
               </div>
