@@ -279,259 +279,155 @@ export function renderReceiptToCanvas(details = {}, paperSize = 80) {
     ctx.restore();
   }
 
-  // Layout renderer helper that operates on any context
+  // Same layout as the staff app receipt (lib/core/print_service.dart):
+  // store, big token, details, items, total items, totals, payments, footer.
   function renderContent(ctx) {
-    let y = 24;
+    let y = 28;
+    const k = paperSize === 58 ? 0.8 : 1;
+    const px = (n) => Math.round(n * k);
+    const money = (v) => `${currency}${Number(v || 0).toFixed(2)}`;
 
-    // ─── Header: Store Name ────────────────────────
-    ctx.fillStyle = "#000000";
-    ctx.textAlign = "center";
-    ctx.font = `bold ${paperSize === 58 ? 24 : 32}px ${FONT_FAMILY}`;
-    const storeName = storeSettings.store_name || "BONG POS";
-    const storeLines = wrapTextLines(ctx, storeName, contentWidth);
-    storeLines.forEach((line) => {
-      ctx.fillText(line, width / 2, y);
-      y += paperSize === 58 ? 26 : 34;
-    });
-
-    // Address & Phone
-    ctx.font = `normal ${paperSize === 58 ? 16 : 19}px ${FONT_FAMILY}`;
-    if (storeSettings.address) {
-      const addrLines = wrapTextLines(ctx, storeSettings.address, contentWidth);
-      addrLines.forEach((line) => {
+    function center(text, size, bold = false) {
+      ctx.textAlign = "center";
+      ctx.font = `${bold ? "bold" : "normal"} ${px(size)}px ${FONT_FAMILY}`;
+      wrapTextLines(ctx, String(text), contentWidth).forEach((line) => {
         ctx.fillText(line, width / 2, y);
-        y += paperSize === 58 ? 20 : 23;
+        y += px(size) * 1.3;
       });
     }
-    if (storeSettings.phone) {
-      ctx.fillText(`Tel: ${storeSettings.phone}`, width / 2, y);
-      y += paperSize === 58 ? 20 : 23;
+    function left(text, size, bold = false, indent = 0) {
+      ctx.textAlign = "left";
+      ctx.font = `${bold ? "bold" : "normal"} ${px(size)}px ${FONT_FAMILY}`;
+      wrapTextLines(ctx, String(text), contentWidth - indent).forEach((line) => {
+        ctx.fillText(line, padding + indent, y);
+        y += px(size) * 1.3;
+      });
     }
-    if (storeSettings.email) {
-      ctx.fillText(storeSettings.email, width / 2, y);
-      y += paperSize === 58 ? 20 : 23;
+    function lr(label, value, size = 22, bold = false) {
+      ctx.font = `${bold ? "bold" : "normal"} ${px(size)}px ${FONT_FAMILY}`;
+      ctx.textAlign = "right";
+      const valueW = ctx.measureText(String(value)).width;
+      ctx.fillText(String(value), width - padding, y);
+      ctx.textAlign = "left";
+      const lines = wrapTextLines(ctx, String(label), contentWidth - valueW - 12);
+      lines.forEach((line, i) => {
+        ctx.fillText(line, padding, y);
+        if (i < lines.length - 1) y += px(size) * 1.3;
+      });
+      y += px(size) * 1.3;
+    }
+    function rule() {
+      y += px(4);
+      drawDashedLine(ctx, y - px(12));
+      y += px(22);
+    }
+    function thick() {
+      y += px(4);
+      drawSolidLine(ctx, y - px(12), 3);
+      y += px(22);
     }
 
-    y += 8;
-    drawDashedLine(ctx, y);
-    y += 18;
+    ctx.fillStyle = "#000000";
 
-    // ─── Order & Token Info ────────────────────────
-    ctx.textAlign = "left";
-    ctx.font = `bold ${paperSize === 58 ? 18 : 22}px ${FONT_FAMILY}`;
+    // ─── Store ─────────────────────────────────────
+    center(storeSettings.store_name || "BONG POS", 30, true);
+    if (Number(printSettings.show_store_details ?? 1) !== 0) {
+      if (storeSettings.address) center(storeSettings.address, 19);
+      if (storeSettings.phone) center(storeSettings.phone, 19);
+    }
+    if (printSettings.header) center(printSettings.header, 19);
+
+    // ─── Token ─────────────────────────────────────
     if (tokenNo) {
-      ctx.fillText(`TOKEN #${tokenNo}`, padding, y);
-      if (orderId) {
-        ctx.textAlign = "right";
-        ctx.font = `normal ${paperSize === 58 ? 16 : 18}px ${FONT_FAMILY}`;
-        ctx.fillText(`Order: #${orderId}`, width - padding, y);
-      }
-      y += paperSize === 58 ? 24 : 28;
+      y += px(16);
+      center(`Token #${tokenNo}`, 34, true);
     }
+    y += px(6);
+    rule();
 
-    ctx.textAlign = "left";
-    ctx.font = `normal ${paperSize === 58 ? 15 : 18}px ${FONT_FAMILY}`;
-    ctx.fillText(`Date: ${new Date().toLocaleString()}`, padding, y);
-    y += paperSize === 58 ? 22 : 25;
+    // ─── Details ───────────────────────────────────
+    if (details.invoiceId || details.invoice_id) lr("Invoice", `${details.invoiceId || details.invoice_id}`, 20);
+    else if (orderId) lr("Order", `#${orderId}`, 20);
+    const d = new Date();
+    const pad2 = (n) => String(n).padStart(2, "0");
+    lr("Date", `${pad2(d.getDate())}/${pad2(d.getMonth() + 1)}/${d.getFullYear()} ${pad2(d.getHours())}:${pad2(d.getMinutes())}`, 20);
+    const where = roomNumber
+      ? `Room ${roomNumber}${roomGuestName ? ` (${roomGuestName})` : ""}`
+      : tableName || tableId || "";
+    lr("Type", [deliveryType, where].filter(Boolean).join(" · ") || "-", 20);
+    if (customer?.name) lr("Guest", customer.name, 20);
+    const cashier = details.cashier || details.username || details.createdBy;
+    if (cashier) lr("Cashier", cashier, 20);
+    rule();
 
-    const diningInfo = [
-      deliveryType ? `Type: ${deliveryType}` : null,
-      roomNumber ? `Room: ${roomNumber}${roomGuestName ? ` (${roomGuestName})` : ""}` : tableName || tableId ? `Table: ${tableName || tableId}` : null,
-      customer?.name ? `Guest: ${customer.name}` : null,
-    ]
-      .filter(Boolean)
-      .join("  |  ");
-
-    if (diningInfo) {
-      ctx.fillText(diningInfo, padding, y);
-      y += paperSize === 58 ? 22 : 25;
-    }
-
-    y += 8;
-    drawSolidLine(ctx, y);
-    y += 20;
-
-    // ─── Items Table Header ────────────────────────
-    ctx.font = `bold ${paperSize === 58 ? 16 : 18}px ${FONT_FAMILY}`;
-    ctx.textAlign = "left";
-    ctx.fillText("ITEM", padding, y);
-    ctx.textAlign = "right";
-    ctx.fillText("TOTAL", width - padding, y);
-    y += 10;
-    drawSolidLine(ctx, y, 1);
-    y += 20;
-
-    // ─── Line Items ────────────────────────────────
+    // ─── Items ─────────────────────────────────────
+    let totalQty = 0;
     cartItems.forEach((item) => {
       const itemTitle = item.title || item.item_title || item.name || "Item";
       const qty = Number(item.quantity || 1);
       const price = Number(item.price || 0);
       const lineTotal = Number(item.total || price * qty);
-
-      // Main line: Item title (with wrap) + line total
-      ctx.font = `bold ${paperSize === 58 ? 17 : 20}px ${FONT_FAMILY}`;
-      ctx.textAlign = "left";
-
-      const maxTitleWidth = contentWidth - (paperSize === 58 ? 90 : 120);
-      const titleLines = wrapTextLines(ctx, itemTitle, maxTitleWidth);
-
-      // Draw first line of title and right-aligned total
-      ctx.fillText(titleLines[0] || "", padding, y);
-      ctx.textAlign = "right";
-      ctx.fillText(`${currency}${lineTotal.toFixed(2)}`, width - padding, y);
-      y += paperSize === 58 ? 22 : 25;
-
-      // Draw subsequent wrapped lines of title if any
-      ctx.textAlign = "left";
-      for (let i = 1; i < titleLines.length; i++) {
-        ctx.fillText(titleLines[i], padding + 12, y);
-        y += paperSize === 58 ? 20 : 23;
-      }
-
-      // Quantity x unit price
-      ctx.font = `normal ${paperSize === 58 ? 15 : 17}px ${FONT_FAMILY}`;
-      ctx.fillText(`${qty} x ${currency}${price.toFixed(2)}`, padding + 12, y);
-      y += paperSize === 58 ? 19 : 22;
-
-      // Variant
+      totalQty += qty;
+      lr(`${qty} × ${itemTitle}`, money(lineTotal), 22, true);
       const variantTitle = item.variant?.title || item.variant_title;
-      if (variantTitle) {
-        ctx.font = `italic ${paperSize === 58 ? 14 : 16}px ${FONT_FAMILY}`;
-        ctx.fillStyle = "#222222";
-        ctx.fillText(`  * ${variantTitle}`, padding + 12, y);
-        y += paperSize === 58 ? 18 : 21;
-      }
-
-      // Addons (only the ones that were selected)
+      if (variantTitle) left(variantTitle, 19, false, 30);
       const addonNames = addonNamesOf(item);
-      if (addonNames) {
-        ctx.font = `normal ${paperSize === 58 ? 14 : 16}px ${FONT_FAMILY}`;
-        ctx.fillStyle = "#222222";
-        const addonLines = wrapTextLines(ctx, `  + ${addonNames}`, contentWidth - 20);
-        addonLines.forEach((al) => {
-          ctx.fillText(al, padding + 12, y);
-          y += paperSize === 58 ? 18 : 21;
-        });
-      }
-
-      // Notes
-      if (item.notes) {
-        ctx.font = `italic ${paperSize === 58 ? 14 : 16}px ${FONT_FAMILY}`;
-        ctx.fillStyle = "#111111";
-        ctx.fillText(`  >> ${item.notes}`, padding + 12, y);
-        y += paperSize === 58 ? 18 : 21;
-      }
-
-      ctx.fillStyle = "#000000";
-      y += 6;
+      if (addonNames) left(`+ ${addonNames}`, 19, false, 30);
+      if (item.notes) left(`** ${item.notes}`, 19, true, 30);
     });
+    rule();
 
-    y += 8;
-    drawDashedLine(ctx, y);
-    y += 20;
-
-    // ─── Financial Totals Summary ───────────────────
-    function drawSummaryRow(label, value, isBold = false, size = paperSize === 58 ? 16 : 18) {
-      ctx.font = `${isBold ? "bold" : "normal"} ${size}px ${FONT_FAMILY}`;
-      ctx.textAlign = "left";
-      ctx.fillText(label, padding, y);
-      ctx.textAlign = "right";
-      ctx.fillText(value, width - padding, y);
-      y += size + 6;
-    }
-
-    const totalItemsCount = (cartItems || []).reduce((sum, it) => sum + (Number(it?.quantity ?? it?.qty ?? 1) || 0), 0);
-    drawSummaryRow("Total Items", String(totalItemsCount));
-    drawSummaryRow("Subtotal", `${currency}${Number(itemsTotal || 0).toFixed(2)}`);
-
+    // ─── Totals ────────────────────────────────────
+    lr("Total items", `${totalQty}`, 22, true);
+    lr("Subtotal", money(itemsTotal));
     if (discountAmount > 0) {
-      const discLabel = discountType === "percentage" ? `Discount (${discountValue}%)` : "Discount";
-      drawSummaryRow(discLabel, `-${currency}${Number(discountAmount).toFixed(2)}`);
+      lr(discountType === "percentage" ? `Discount (${discountValue}%)` : "Discount", `-${money(discountAmount)}`);
     }
-
     const customerGroupDiscount = Number(details.customer_group_discount || details.customerGroupDiscountTotal || 0);
     if (customerGroupDiscount > 0) {
-      const grpLabel = (details.customer_group_name || details.customerGroupName || "Group") + " Disc";
-      drawSummaryRow(grpLabel, `-${currency}${customerGroupDiscount.toFixed(2)}`);
+      lr(`${details.customer_group_name || details.customerGroupName || "Group"} Disc`, `-${money(customerGroupDiscount)}`);
+    }
+    if (taxTotal > 0) lr("Tax", money(taxTotal));
+    if (serviceChargeTotal > 0) lr("Service charge", money(serviceChargeTotal));
+    if (tipAmount > 0) lr("Tip", money(tipAmount));
+    y += px(6);
+    thick();
+    lr("TOTAL", money(payableTotal), 30, true);
+    const rate = Number(storeSettings.exchange_rate_usd_to_khr || 0);
+    if (currency === "$" && rate > 0) {
+      lr("", `≈ ៛${(Math.round((Number(payableTotal || 0) * rate) / 100) * 100).toLocaleString()}`, 20);
     }
 
-    if (taxTotal > 0) {
-      drawSummaryRow("Tax", `${currency}${Number(taxTotal).toFixed(2)}`);
-    }
-
-    if (serviceChargeTotal > 0) {
-      drawSummaryRow("Service Charge", `${currency}${Number(serviceChargeTotal).toFixed(2)}`);
-    }
-
-    if (tipAmount > 0) {
-      drawSummaryRow("Tip", `${currency}${Number(tipAmount).toFixed(2)}`);
-    }
-
-    y += 6;
-    drawSolidLine(ctx, y, 2);
-    y += 26;
-
-    // TOTAL PAYABLE
-    ctx.textAlign = "left";
-    ctx.font = `bold ${paperSize === 58 ? 22 : 28}px ${FONT_FAMILY}`;
-    ctx.fillText("TOTAL", padding, y);
-    ctx.textAlign = "right";
-    ctx.fillText(`${currency}${Number(payableTotal || 0).toFixed(2)}`, width - padding, y);
-    y += paperSize === 58 ? 28 : 34;
-
-    drawSolidLine(ctx, y, 1.5);
-    y += 20;
-
-    // ─── Tender & Payment Details ───────────────────
-    ctx.font = `normal ${paperSize === 58 ? 15 : 18}px ${FONT_FAMILY}`;
-    drawSummaryRow("Payment Method", String(paymentMethod || "Cash"));
-
+    // ─── Payment ───────────────────────────────────
+    rule();
     if (dualTenderInfo?.primaryMethod) {
-      drawSummaryRow(`Split: ${dualTenderInfo.primaryMethod}`, `${currency}${Number(dualTenderInfo.primaryAmount || 0).toFixed(2)}`);
-      if (dualTenderInfo.secondaryMethod) {
-        drawSummaryRow(`Split: ${dualTenderInfo.secondaryMethod}`, `${currency}${Number(dualTenderInfo.secondaryAmount || 0).toFixed(2)}`);
-      }
+      lr(dualTenderInfo.primaryMethod, money(dualTenderInfo.primaryAmount));
+      if (dualTenderInfo.secondaryMethod) lr(dualTenderInfo.secondaryMethod, money(dualTenderInfo.secondaryAmount));
     } else if (dualTenderInfo) {
-      // POS cash tender (USD / KHR)
-      if (Number(dualTenderInfo.tenderedUSD) > 0) {
-        drawSummaryRow("Cash (USD)", `$${Number(dualTenderInfo.tenderedUSD).toFixed(2)}`);
-      }
-      if (Number(dualTenderInfo.tenderedKHR) > 0) {
-        drawSummaryRow("Cash (KHR)", `KHR ${Math.round(Number(dualTenderInfo.tenderedKHR)).toLocaleString()}`);
-      }
+      lr(String(paymentMethod || "Cash"), money(payableTotal));
+      if (Number(dualTenderInfo.tenderedUSD) > 0) lr("Cash (USD)", `$${Number(dualTenderInfo.tenderedUSD).toFixed(2)}`);
+      if (Number(dualTenderInfo.tenderedKHR) > 0) lr("Cash (KHR)", `៛${Math.round(Number(dualTenderInfo.tenderedKHR)).toLocaleString()}`);
       if (Number(dualTenderInfo.changeTotalUSD) > 0 || Number(dualTenderInfo.changeTotalKHR) > 0) {
         const change =
           dualTenderInfo.changeMode === "MIXED" && Number(dualTenderInfo.changeBreakdownUSD) > 0
-            ? `$${Number(dualTenderInfo.changeBreakdownUSD).toFixed(2)} + KHR ${Math.round(Number(dualTenderInfo.changeBreakdownKHR || 0)).toLocaleString()}`
+            ? `$${Number(dualTenderInfo.changeBreakdownUSD).toFixed(2)} + ៛${Math.round(Number(dualTenderInfo.changeBreakdownKHR || 0)).toLocaleString()}`
             : Number(dualTenderInfo.changeTotalUSD) > 0
               ? `$${Number(dualTenderInfo.changeTotalUSD).toFixed(2)}`
-              : `KHR ${Math.round(Number(dualTenderInfo.changeTotalKHR)).toLocaleString()}`;
-        drawSummaryRow("Change", change, true);
+              : `៛${Math.round(Number(dualTenderInfo.changeTotalKHR)).toLocaleString()}`;
+        lr("Change", change, 22, true);
+      }
+    } else {
+      lr(String(paymentMethod || "Cash"), money(payableTotal));
+      if (cashTendered !== null && Number(cashTendered) > 0) {
+        lr("Cash received", money(cashTendered));
+        if (changeAmount !== null && Number(changeAmount) >= 0) lr("Change", money(changeAmount), 22, true);
       }
     }
 
-    if (!dualTenderInfo && cashTendered !== null && Number(cashTendered) > 0) {
-      drawSummaryRow("Cash Tendered", `${currency}${Number(cashTendered).toFixed(2)}`);
-      if (changeAmount !== null && Number(changeAmount) >= 0) {
-        drawSummaryRow("Change Due", `${currency}${Number(changeAmount).toFixed(2)}`, true);
-      }
-    }
-
-    // ─── Footer Message ─────────────────────────────
-    y += 12;
-    drawDashedLine(ctx, y);
-    y += 24;
-
-    ctx.textAlign = "center";
-    ctx.font = `normal ${paperSize === 58 ? 15 : 18}px ${FONT_FAMILY}`;
-    const footerText = printSettings.footer || "Thank you for dining with us!";
-    const footerLines = wrapTextLines(ctx, footerText, contentWidth);
-    footerLines.forEach((fl) => {
-      ctx.fillText(fl, width / 2, y);
-      y += paperSize === 58 ? 20 : 23;
-    });
-
-    y += 20;
+    // ─── Footer ────────────────────────────────────
+    rule();
+    center(printSettings.footer || "Thank you!", 22, true);
+    y += px(16);
     return y;
   }
 
@@ -639,26 +535,12 @@ export function renderKotToCanvas(details = {}, paperSize = 80) {
     drawThickLine(ctx, y);
     y += 30;
 
-    // Giant Token Circle
-    const circleRadius = paperSize === 58 ? 44 : 58;
-    const centerX = width / 2;
-    const centerY = y + circleRadius;
-
-    ctx.save();
-    ctx.beginPath();
-    ctx.arc(centerX, centerY, circleRadius, 0, Math.PI * 2);
-    ctx.lineWidth = 4;
-    ctx.strokeStyle = "#000000";
-    ctx.stroke();
-
-    // Token Number
+    // Big token number (same as the staff app ticket)
     ctx.textAlign = "center";
-    ctx.textBaseline = "middle";
-    ctx.font = `bold ${paperSize === 58 ? 42 : 56}px ${FONT_FAMILY}`;
-    ctx.fillText(String(tokenNo || "1"), centerX, centerY);
-    ctx.restore();
-
-    y = centerY + circleRadius + 28;
+    ctx.font = `bold ${paperSize === 58 ? 46 : 56}px ${FONT_FAMILY}`;
+    y += paperSize === 58 ? 22 : 28;
+    ctx.fillText(`#${tokenNo || "1"}`, width / 2, y);
+    y += paperSize === 58 ? 38 : 46;
 
     // Order Info
     ctx.textAlign = "center";
@@ -719,7 +601,9 @@ export function renderKotToCanvas(details = {}, paperSize = 80) {
       ctx.font = `bold ${paperSize === 58 ? 20 : 26}px ${FONT_FAMILY}`;
 
       const seatTag = item.seat || item.seat_no ? `  [S${item.seat || item.seat_no}]` : "";
-      const titleLines = wrapTextLines(ctx, `${qty}x  ${itemTitle}${seatTag}`, contentWidth);
+      const courseTag = Number(item.course) > 1 ? ` C${item.course}` : "";
+      const tags = seatTag || courseTag ? `  [${[seatTag.replace(/[\s\[\]]/g, ""), courseTag.trim()].filter(Boolean).join(" ")}]` : "";
+      const titleLines = wrapTextLines(ctx, `${qty} × ${itemTitle}${tags}`, contentWidth);
       titleLines.forEach((tl, idx) => {
         ctx.fillText(tl, padding, y);
         y += paperSize === 58 ? 24 : 30;
@@ -729,7 +613,7 @@ export function renderKotToCanvas(details = {}, paperSize = 80) {
       const variantTitle = item.variant?.title || item.variant_title;
       if (variantTitle) {
         ctx.font = `bold ${paperSize === 58 ? 16 : 20}px ${FONT_FAMILY}`;
-        ctx.fillText(`    Option: ${variantTitle}`, padding, y);
+        ctx.fillText(`    ${variantTitle}`, padding, y);
         y += paperSize === 58 ? 20 : 24;
       }
 
@@ -747,17 +631,27 @@ export function renderKotToCanvas(details = {}, paperSize = 80) {
       // Kitchen Item Notes
       if (item.notes) {
         ctx.font = `bold ${paperSize === 58 ? 16 : 20}px ${FONT_FAMILY}`;
-        const noteLines = wrapTextLines(ctx, `    >> NOTE: ${item.notes}`, contentWidth - 30);
+        const noteLines = wrapTextLines(ctx, `    ** ${item.notes}`, contentWidth - 30);
         noteLines.forEach((nl) => {
           ctx.fillText(nl, padding, y);
           y += paperSize === 58 ? 20 : 24;
         });
       }
 
-      y += 8;
-      drawDashedLine(ctx, y);
-      y += 18;
+      y += 6;
     });
+
+    // Total items
+    const kotQty = cartItems.reduce((sum, it) => sum + Number(it.quantity || 1), 0);
+    y += 4;
+    drawDashedLine(ctx, y);
+    y += 26;
+    ctx.textAlign = "left";
+    ctx.font = `bold ${paperSize === 58 ? 17 : 22}px ${FONT_FAMILY}`;
+    ctx.fillText("Total items", padding, y);
+    ctx.textAlign = "right";
+    ctx.fillText(String(kotQty), width - padding, y);
+    y += paperSize === 58 ? 24 : 30;
 
     if (notes) {
       ctx.font = `bold ${paperSize === 58 ? 17 : 22}px ${FONT_FAMILY}`;

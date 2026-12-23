@@ -2267,7 +2267,7 @@ exports.exchangeDesktopLoginCode = async (req, res) => {
       refreshToken,
       refreshTokenExpiry,
       req.connection.remoteAddress,
-      `Bong POS desktop app\n${deviceDetails.platform || ""}`.trim(),
+      `POS AllKh desktop app\n${deviceDetails.platform || ""}`.trim(),
       "",
       user.tenant_id,
     );

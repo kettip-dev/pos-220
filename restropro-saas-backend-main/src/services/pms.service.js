@@ -360,7 +360,7 @@ async function recordRejected(conn, tenantId, orderId, action, payload, lastErro
  * If the PMS is unreachable the charge is queued for the background worker;
  * if the PMS refuses it, the order is marked FAILED and the reason returned.
  */
-exports.postRoomChargeForOrderDB = async (tenantId, orderId, postedByName = "Bong POS") => {
+exports.postRoomChargeForOrderDB = async (tenantId, orderId, postedByName = "POS AllKh") => {
   const conn = await getMySqlPromiseConnection();
   try {
     const [orders] = await conn.query(
@@ -403,7 +403,7 @@ exports.postRoomChargeForOrderDB = async (tenantId, orderId, postedByName = "Bon
       category: "ROOM_SERVICE",
       description_en: `Room Service - Order #${order.id} (Room ${order.pms_room_number || "N/A"})`,
       amount_usd_cents: amountUsdCents,
-      posted_by_name: postedByName || "Bong POS",
+      posted_by_name: postedByName || "POS AllKh",
     };
 
     const pmsSettings = await exports.getPmsSettingsDB(tenantId);

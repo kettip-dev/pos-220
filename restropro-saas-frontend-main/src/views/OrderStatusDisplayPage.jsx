@@ -433,7 +433,7 @@ export default function OrderStatusDisplayPage() {
         });
 
         setState({
-          storeName: storeName || "Bong POS",
+          storeName: storeName || "POS AllKh",
           storeImage: storeImage || null,
           orders: orders || [],
           isLoading: false,

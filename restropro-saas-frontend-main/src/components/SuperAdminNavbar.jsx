@@ -249,7 +249,7 @@ export default function SuperAdminNavbar() {
             <Link
               to="/superadmin/dashboard/home"
               className="w-10 h-10 rounded-lg bg-[#2CA01C] text-white flex items-center justify-center font-black text-lg shadow-xs hover:bg-[#248417] transition-colors"
-              title="Bong POS Super Admin"
+              title="POS AllKh Super Admin"
             >
               R
             </Link>

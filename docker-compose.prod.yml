@@ -136,6 +136,8 @@ services:
     volumes:
       # Desktop app installer + auto-update feed, served at /desktop/
       - ./desktop-releases:/usr/share/nginx/desktop:ro
+      # Staff app APK + in-app update feed, served at /staff-app/
+      - ./staff-app-releases:/usr/share/nginx/staff-app:ro
     networks:
       - restropro_network
     healthcheck:

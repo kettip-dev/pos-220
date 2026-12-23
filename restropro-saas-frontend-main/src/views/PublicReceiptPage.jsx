@@ -130,7 +130,7 @@ export default function PublicReceiptPage() {
                   </div>
                 )}
                 <h1 className="text-xl font-black text-slate-900 leading-tight">
-                  {store?.storeName || "Bong POS"}
+                  {store?.storeName || "POS AllKh"}
                 </h1>
                 {store?.address && (
                   <p className="text-xs text-slate-500">{store.address}</p>
@@ -304,7 +304,7 @@ export default function PublicReceiptPage() {
             <p className="text-xs text-slate-600 whitespace-pre-wrap">
               {printSettings?.footer || "Thank you for your visit!"}
             </p>
-            <p className="text-[10px] text-slate-400">Powered by Bong POS</p>
+            <p className="text-[10px] text-slate-400">Powered by POS AllKh</p>
           </div>
         </div>
       </div>

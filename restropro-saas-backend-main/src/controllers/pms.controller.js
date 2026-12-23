@@ -111,7 +111,7 @@ exports.postRoomCharge = async (req, res) => {
   try {
     const tenantId = req.user.tenant_id;
     const orderId = req.params.id;
-    const username = req.user.username || "Bong POS Cashier";
+    const username = req.user.username || "POS AllKh Cashier";
 
     const result = await postRoomChargeForOrderDB(tenantId, orderId, username);
     return res.status(result.success === false ? 400 : 200).json(result);

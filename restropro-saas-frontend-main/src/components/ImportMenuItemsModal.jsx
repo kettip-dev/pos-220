@@ -513,7 +513,7 @@ export default function ImportMenuItemsModal({ isOpen, onClose, onImportSuccess 
                 {/* Arrow */}
                 <span className="text-gray-300 dark:text-gray-600 shrink-0 text-xs sm:text-sm">←</span>
 
-                {/* Custom Bong POS Styled Dropdown */}
+                {/* Custom POS AllKh Styled Dropdown */}
                 <CustomSelect
                   value={fieldMapping[field.key] || ""}
                   options={fileHeaders}

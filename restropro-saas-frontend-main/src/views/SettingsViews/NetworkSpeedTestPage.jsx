@@ -17,7 +17,7 @@ import { iconStroke } from "../../config/config";
 import { API } from "../../config/config";
 
 /*
- * Internet requirements for Bong POS.
+ * Internet requirements for POS AllKh.
  *
  * The POS sends small JSON requests (orders, payments) and keeps one live
  * Socket.IO connection per device for KDS / waiter sync. Menu photos are the
@@ -202,7 +202,7 @@ export default function NetworkSpeedTestPage() {
       setError(
         e.message === "auth"
           ? t("speed_test.error_auth", "Your session expired. Please sign in again and retry.")
-          : t("speed_test.error_failed", "The test could not reach the Bong POS server. Check that this device is online and try again.")
+          : t("speed_test.error_failed", "The test could not reach the POS AllKh server. Check that this device is online and try again.")
       );
     } finally {
       running.current = false;
@@ -225,7 +225,7 @@ export default function NetworkSpeedTestPage() {
     great: {
       cls: "border-emerald-300 bg-emerald-50 text-emerald-800 dark:bg-emerald-900/20 dark:border-emerald-800 dark:text-emerald-300",
       icon: <IconCircleCheck stroke={iconStroke} className="w-7 h-7 shrink-0" />,
-      title: t("speed_test.verdict_great", "Great: your internet is ready for Bong POS"),
+      title: t("speed_test.verdict_great", "Great: your internet is ready for POS AllKh"),
       body: t("speed_test.verdict_great_desc", "Orders, payments, kitchen screens and printing will feel instant with {{devices}} devices.", { devices }),
     },
     ok: {
@@ -261,7 +261,7 @@ export default function NetworkSpeedTestPage() {
               {t("speed_test.title", "Internet Speed Test")}
             </h3>
             <p className="text-xs text-slate-500 dark:text-gray-400 mt-1">
-              {t("speed_test.subtitle", "Measures the connection between this device and the Bong POS server.")}
+              {t("speed_test.subtitle", "Measures the connection between this device and the POS AllKh server.")}
             </p>
           </div>
         </div>
@@ -337,7 +337,7 @@ export default function NetworkSpeedTestPage() {
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
           <div>
             <h4 className="font-bold text-lg text-restro-green-dark dark:text-white">
-              {t("speed_test.requirements_title", "Internet needed for Bong POS")}
+              {t("speed_test.requirements_title", "Internet needed for POS AllKh")}
             </h4>
             <p className="text-xs text-slate-500 dark:text-gray-400 mt-1">
               {t("speed_test.requirements_desc", "Count every device that uses the system at the same time: POS terminals, kitchen screens, waiter phones and tablets.")}

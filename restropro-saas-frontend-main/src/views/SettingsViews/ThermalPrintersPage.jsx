@@ -378,7 +378,7 @@ export default function ThermalPrintersPage() {
         },
         existing: {
           label: "Add to an existing agent",
-          intro: "One computer can print for several restaurants. On a computer that already runs the agent (v1.2.0 or newer), add this token. Windows: Administrator terminal in C:\\Program Files\\Bong POS Print Agent, using restro-print-agent.exe.",
+          intro: "One computer can print for several restaurants. On a computer that already runs the agent (v1.2.0 or newer), add this token. Windows: Administrator terminal in C:\\Program Files\\POS AllKh Print Agent, using restro-print-agent.exe.",
           command: `sudo restro-print-agent --add-token ${issuedToken.token} --server ${posOrigin}`,
         },
       }

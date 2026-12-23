@@ -9,10 +9,10 @@ import { signOut } from "../controllers/auth.controller";
 import { IconAlertCircle, IconCircleCheck, IconExternalLink } from "@tabler/icons-react";
 
 /**
- * Opened in the system browser by the Bong POS desktop app
+ * Opened in the system browser by the POS AllKh desktop app
  * ("Sign in with your browser", like VS Code):
  *   /desktop-login?state=…&challenge=…
- * Once signed in here, "Open Bong POS" creates a one-time code and hands it to
+ * Once signed in here, "Open POS AllKh" creates a one-time code and hands it to
  * the app through bongpos://auth/callback. The app finishes the sign-in with
  * its secret PKCE verifier, so the link alone is useless to anyone else.
  */
@@ -68,39 +68,39 @@ export default function DesktopLoginPage() {
   return (
     <div className="min-h-screen w-full flex items-center justify-center bg-slate-50 dark:bg-[#0D1117] px-5 py-10">
       <div className="w-full max-w-[440px] rounded-3xl border border-slate-200 dark:border-[#30363D] bg-white dark:bg-[#161B22] p-8 shadow-sm text-center">
-        <img src={Logo} alt="Bong POS" className="h-9 w-auto mx-auto mb-6 dark:invert" />
+        <img src={Logo} alt="POS AllKh" className="h-9 w-auto mx-auto mb-6 dark:invert" />
 
         {!validRequest ? (
           <>
             <IconAlertCircle size={40} className="mx-auto text-amber-500" />
             <h1 className="mt-4 text-xl font-black text-slate-900 dark:text-white">
-              {t("desktop_login.invalid_title", "Open this page from the Bong POS app")}
+              {t("desktop_login.invalid_title", "Open this page from the POS AllKh app")}
             </h1>
             <p className="mt-2 text-sm text-slate-500 dark:text-zinc-400">
-              {t("desktop_login.invalid_desc", "In the Bong POS desktop app, click \"Sign in with your browser\".")}
+              {t("desktop_login.invalid_desc", "In the POS AllKh desktop app, click \"Sign in with your browser\".")}
             </p>
           </>
         ) : status === "opened" ? (
           <>
             <IconCircleCheck size={44} className="mx-auto text-emerald-500" />
             <h1 className="mt-4 text-xl font-black text-slate-900 dark:text-white">
-              {t("desktop_login.opened_title", "You're signed in to the Bong POS app")}
+              {t("desktop_login.opened_title", "You're signed in to the POS AllKh app")}
             </h1>
             <p className="mt-2 text-sm text-slate-500 dark:text-zinc-400 leading-relaxed">
-              {t("desktop_login.opened_desc", "If your browser asks, allow it to open Bong POS. You can close this tab.")}
+              {t("desktop_login.opened_desc", "If your browser asks, allow it to open POS AllKh. You can close this tab.")}
             </p>
             <button
               type="button"
               onClick={openApp}
               className="mt-6 w-full min-h-[48px] rounded-xl font-semibold text-[15px] border border-slate-200 dark:border-[#30363D] text-slate-700 dark:text-zinc-200 hover:bg-slate-50 dark:hover:bg-white/5 active:scale-95 transition"
             >
-              {t("desktop_login.open_again", "Bong POS didn't open? Try again")}
+              {t("desktop_login.open_again", "POS AllKh didn't open? Try again")}
             </button>
           </>
         ) : (
           <>
             <h1 className="text-2xl font-black text-slate-900 dark:text-white tracking-tight">
-              {t("desktop_login.title", "Sign in to the Bong POS app")}
+              {t("desktop_login.title", "Sign in to the POS AllKh app")}
             </h1>
             {user && (
               <p className="mt-2 text-sm text-slate-500 dark:text-zinc-400">
@@ -125,8 +125,8 @@ export default function DesktopLoginPage() {
             >
               <IconExternalLink size={20} />
               {status === "working"
-                ? t("desktop_login.opening", "Opening Bong POS...")
-                : t("desktop_login.open_app", "Open Bong POS")}
+                ? t("desktop_login.opening", "Opening POS AllKh...")
+                : t("desktop_login.open_app", "Open POS AllKh")}
             </button>
             <button
               type="button"
