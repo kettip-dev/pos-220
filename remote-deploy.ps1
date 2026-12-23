@@ -75,6 +75,8 @@ if ($Action -eq "deploy") {
         '--exclude=desktop-releases',
         '--exclude=staff-app-releases',
         '--exclude=restropro-desktop',
+        '--exclude=restropro-staff-app',
+        '--exclude=restropro-staff-app.*',
         '--exclude=*.log',
         '--exclude=*.zip',
         '--exclude=.gemini',
