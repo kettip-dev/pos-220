@@ -530,7 +530,7 @@ class _OwnerScreenState extends State<OwnerScreen> {
             Text(
                 [
                   open ? tr('Open') : tr('Closed'),
-                  if (s['current_cashier'] ?? s['opened_by'] != null)
+                  if ((s['current_cashier'] ?? s['opened_by']) != null)
                     '${s['current_cashier'] ?? s['opened_by']}',
                   if (s['net_sales'] != null)
                     '${tr('Sales')} ${m.format(toDouble(s['net_sales']))}',
