@@ -109,7 +109,22 @@ export default function FloorPlanCanvas({
       : internalPanOffset;
   const setPanOffset = externalSetPanOffset || setInternalPanOffset;
 
-  const [showGrid, setShowGrid] = useState(true);
+  const [showGrid, setShowGrid] = useState(() => {
+    try {
+      const saved = localStorage.getItem("restropro_floor_plan_show_grid");
+      return saved === null ? true : saved === "true";
+    } catch {
+      return true;
+    }
+  });
+
+  useEffect(() => {
+    try {
+      localStorage.setItem("restropro_floor_plan_show_grid", String(showGrid));
+    } catch {
+      // ignore storage errors
+    }
+  }, [showGrid]);
 
   // ── Smooth pan / zoom engine ─────────────────────────────────────────
   // The live view lives in a ref and is written straight to the DOM once per

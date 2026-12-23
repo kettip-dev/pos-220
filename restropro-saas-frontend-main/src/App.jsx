@@ -110,6 +110,7 @@ import SuperAdminBusinessGroupsPage from "./views/SuperAdmin/SuperAdminBusinessG
 import SuperAdminBusinessGroupDetailsPage from "./views/SuperAdmin/SuperAdminBusinessGroupDetailsPage";
 import { initializeImageStorage } from "./services/ImageStorageService";
 import OrderStatusDisplayPage from "./views/OrderStatusDisplayPage";
+import PublicReceiptPage from "./views/PublicReceiptPage";
 import DisplayPage from "./views/DisplayPage";
 
 export default function App() {
@@ -152,6 +153,7 @@ export default function App() {
           <Route path="/m/:qrcode/feedback" element={<FeedbackCollectPage />} />
           <Route path="/m/:qrcode/feedback/success" element={<FeedbackCollectSuccessPage />} />
           <Route path="/order-status/:qrcode" element={<OrderStatusDisplayPage />} />
+          <Route path="/r/:token" element={<PublicReceiptPage />} />
           <Route path="/w/:code" element={<WaitlistStatusPage />} />
           <Route
             path="/customer/pos/:roomId"

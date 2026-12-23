@@ -18,6 +18,7 @@ const { hasScope, resolveManagerApproval } = require("../middlewares/register.mi
 const { sendRegisterError } = require("./register.controller");
 const { SCOPES } = require("../config/user.config");
 const { recordInvoiceReprintDB } = require("../services/invoice_audit_log.service");
+const { getOrCreateInvoicePublicTokenDB } = require("../services/public_receipt.service");
 
 exports.getInvoicesInit = async (req, res) => {
   try {
@@ -461,7 +462,6 @@ exports.getInvoiceOrders = async (req, res) => {
   }
 };
 
-
 /** Log a receipt reprint on the invoice's activity trail. Printing itself happens on the client. */
 exports.recordInvoiceReprint = async (req, res) => {
   try {
@@ -481,5 +481,33 @@ exports.recordInvoiceReprint = async (req, res) => {
   } catch (error) {
     console.error(error);
     return res.status(500).json({ success: false, message: req.__("something_went_wrong_try_later") });
+  }
+};
+
+exports.getInvoicePublicLink = async (req, res) => {
+  try {
+    const invoiceId = Number(req.params.id);
+    const tenantId = req.user.tenant_id;
+
+    if (!Number.isInteger(invoiceId) || invoiceId <= 0) {
+      return res.status(400).json({ success: false, message: "Invalid invoice ID" });
+    }
+
+    const token = await getOrCreateInvoicePublicTokenDB(invoiceId, tenantId);
+    if (!token) {
+      return res.status(404).json({ success: false, message: "Invoice not found" });
+    }
+
+    return res.status(200).json({
+      success: true,
+      token,
+      path: `/r/${token}`,
+    });
+  } catch (error) {
+    console.error("[getInvoicePublicLink] Error:", error);
+    return res.status(500).json({
+      success: false,
+      message: req.__("something_went_wrong_try_later"),
+    });
   }
 };
