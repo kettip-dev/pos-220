@@ -161,6 +161,9 @@ exports.ensureOnlineOrderingSchema = async (pool) => {
       ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
     `);
 
+    if (!(await columnExists(conn, "customer_otp_codes", "provider_request_id"))) {
+      await conn.query(`ALTER TABLE customer_otp_codes ADD COLUMN provider_request_id VARCHAR(64) NULL`);
+    }
     if (!(await columnExists(conn, "orders", "online_order_id"))) {
       await conn.query(`ALTER TABLE orders ADD COLUMN online_order_id BIGINT NULL`);
     }

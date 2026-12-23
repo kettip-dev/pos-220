@@ -5,6 +5,9 @@ class CustomerProfile {
 
   CustomerProfile({required this.phone, required this.name, this.email});
 
+  /// The server's stand-in names mean the customer has not told us theirs.
+  bool get hasName => name.isNotEmpty && name != 'Mobile Customer' && name != 'Guest';
+
   factory CustomerProfile.fromJson(Map<String, dynamic> json) => CustomerProfile(
         phone: (json['phone'] ?? '').toString(),
         name: (json['name'] ?? 'Guest').toString(),
@@ -95,6 +98,9 @@ class PaymentSession {
 
 class OnlineOrderItem {
   final int id;
+  final int itemId;
+  final int? variantId;
+  final List<int> addonIds;
   final String itemTitle;
   final String? variantTitle;
   final double unitPrice;
@@ -105,6 +111,9 @@ class OnlineOrderItem {
 
   OnlineOrderItem({
     required this.id,
+    required this.itemId,
+    this.variantId,
+    this.addonIds = const [],
     required this.itemTitle,
     this.variantTitle,
     required this.unitPrice,
@@ -116,6 +125,12 @@ class OnlineOrderItem {
 
   factory OnlineOrderItem.fromJson(Map<String, dynamic> json) => OnlineOrderItem(
         id: (json['id'] as num?)?.toInt() ?? 0,
+        itemId: (json['item_id'] as num?)?.toInt() ?? 0,
+        variantId: (json['variant_id'] as num?)?.toInt(),
+        addonIds: ((json['addons'] as List?) ?? [])
+            .whereType<Map>()
+            .map((a) => (a['id'] as num?)?.toInt() ?? 0)
+            .toList(),
         itemTitle: (json['item_title'] ?? '').toString(),
         variantTitle: json['variant_title']?.toString(),
         unitPrice: (json['unit_price'] as num?)?.toDouble() ?? 0,
@@ -151,6 +166,19 @@ class OnlineOrder {
   final DateTime? createdAt;
   final List<OnlineOrderItem> items;
   final PaymentSession? paymentPayload;
+  final String? notes;
+
+  /// Branch the order was placed at (order history covers every branch).
+  final String? storeCode;
+  final String? storeName;
+
+  static const _finished = {'delivered', 'completed', 'rejected', 'cancelled'};
+  bool get isActive => !_finished.contains(status);
+  bool get isStopped => status == 'rejected' || status == 'cancelled';
+  bool get isDelivery => fulfillmentType == 'delivery';
+
+  /// Only before the restaurant accepts it, and before any money moved.
+  bool get canCancel => status == 'pending_approval' && paymentStatus != 'paid';
 
   OnlineOrder({
     required this.id,
@@ -174,6 +202,9 @@ class OnlineOrder {
     this.createdAt,
     required this.items,
     this.paymentPayload,
+    this.notes,
+    this.storeCode,
+    this.storeName,
   });
 
   factory OnlineOrder.fromJson(Map<String, dynamic> json) => OnlineOrder(
@@ -208,5 +239,22 @@ class OnlineOrder {
         paymentPayload: json['payment_payload'] is Map<String, dynamic>
             ? PaymentSession.fromJson(json['payment_payload'] as Map<String, dynamic>)
             : null,
+        notes: json['notes']?.toString(),
+        storeCode: json['store_code']?.toString(),
+        storeName: json['store_name']?.toString(),
       );
+}
+
+/// Where the sign-in code went.
+class OtpRequest {
+  final String channel; // telegram | sms | dev
+  final int resendInSeconds;
+
+  /// Filled only by a development server, where nothing is really sent.
+  final String? devCode;
+
+  OtpRequest.fromJson(Map<String, dynamic> json)
+      : channel = (json['channel'] ?? 'telegram').toString(),
+        resendInSeconds = (json['resendInSeconds'] as num?)?.toInt() ?? 60,
+        devCode = json['devOtp']?.toString();
 }

@@ -5,7 +5,7 @@
 const { getAllMenuItemsDB, getAllAddonsDB, getAllVariantsDB } = require("../services/menu_item.service");
 const { getCategoriesDB, getStoreSettingDB } = require("../services/settings.service");
 const { getSuperAdminImageStorageConfigDB } = require("../services/image_storage.service");
-const { signCustomerToken } = require("../middlewares/mobile_auth.middleware");
+const { signCustomerToken, verifyCustomerToken } = require("../middlewares/mobile_auth.middleware");
 const { getTenantLoyaltySettingsDB, getCustomerLoyaltySummaryDB } = require("../services/loyalty.service");
 const {
   getOnlineOrderingSettingsDB,
@@ -20,14 +20,20 @@ const {
   calculateOnlineOrderQuoteDB,
   createOnlineOrderDB,
   getCustomerOnlineOrdersDB,
+  getCustomerOrdersAcrossBranchesDB,
   getOnlineOrderByIdDB,
   handlePaymentWebhookDB,
+  linkVerifiedCustomerDB,
+  cancelOnlineOrderByCustomerDB,
+  deleteCustomerAppDataDB,
+  getPopularItemIdsDB,
 } = require("../services/online_ordering.service");
+const { getMobileBranchesDB, areSiblingBranchesDB } = require("../services/mobile_branches.service");
 
 exports.getMobileStoreInit = async (req, res) => {
   try {
     const tenantId = req.mobileTenantId;
-    const [store, onlineSettings, categories, menuItems, addons, variants, storageConfig] =
+    const [store, onlineSettings, categories, menuItems, addons, variants, storageConfig, popularItemIds] =
       await Promise.all([
         getStoreSettingDB(tenantId),
         getOnlineOrderingSettingsDB(tenantId),
@@ -36,6 +42,7 @@ exports.getMobileStoreInit = async (req, res) => {
         getAllAddonsDB(tenantId),
         getAllVariantsDB(tenantId),
         getSuperAdminImageStorageConfigDB(),
+        getPopularItemIdsDB(tenantId),
       ]);
 
     const availability = evaluateStoreAvailability(onlineSettings);
@@ -105,6 +112,7 @@ exports.getMobileStoreInit = async (req, res) => {
       },
       categories: (categories || []).filter((c) => Number(c.is_enabled) !== 0),
       menuItems: formattedItems,
+      popularItemIds,
       imageStorage,
     });
   } catch (error) {
@@ -155,11 +163,84 @@ exports.verifyOtp = async (req, res) => {
   }
 };
 
+/** Branches the customer can order from. */
+exports.listBranches = async (req, res) => {
+  try {
+    const branches = await getMobileBranchesDB(req.mobileTenantId);
+    return res.status(200).json({ success: true, branches });
+  } catch (error) {
+    console.error("[mobile_ordering] listBranches error:", error);
+    return res.status(500).json({ success: false, message: "Could not load branches." });
+  }
+};
+
+/**
+ * Swap a token from another branch of the same business for one of this branch,
+ * so the customer verifies their phone only once.
+ */
+exports.exchangeBranchToken = async (req, res) => {
+  let session;
+  try {
+    session = verifyCustomerToken(String(req.headers.authorization || "").replace(/^Bearer\s+/i, ""));
+  } catch {
+    return res.status(401).json({
+      success: false,
+      code: "INVALID_CUSTOMER_TOKEN",
+      message: "Your session has expired. Please verify your phone number again.",
+    });
+  }
+  try {
+    if (!(await areSiblingBranchesDB(session.tenant_id, req.mobileTenantId))) {
+      return res.status(403).json({
+        success: false,
+        code: "TENANT_MISMATCH",
+        message: "Session does not belong to this restaurant.",
+      });
+    }
+    const customer = await linkVerifiedCustomerDB(req.mobileTenantId, session.phone, session.name);
+    const token = signCustomerToken({ tenantId: req.mobileTenantId, phone: customer.phone, name: customer.name });
+    return res.status(200).json({ success: true, token, customer });
+  } catch (error) {
+    console.error("[mobile_ordering] exchangeBranchToken error:", error);
+    return res.status(500).json({ success: false, message: "Could not switch branch." });
+  }
+};
+
+exports.cancelOrder = async (req, res) => {
+  try {
+    const order = await cancelOnlineOrderByCustomerDB(
+      req.app.get("io"),
+      req.mobileTenantId,
+      req.params.orderId,
+      req.customer.phone
+    );
+    return res.status(200).json({ success: true, order });
+  } catch (error) {
+    console.error("[mobile_ordering] cancelOrder error:", error);
+    return res.status(error.statusCode || 500).json({
+      success: false,
+      message: error.statusCode ? error.message : "Could not cancel order.",
+    });
+  }
+};
+
+exports.deleteAccount = async (req, res) => {
+  try {
+    await deleteCustomerAppDataDB(req.mobileTenantId, req.customer.phone);
+    return res.status(200).json({ success: true });
+  } catch (error) {
+    console.error("[mobile_ordering] deleteAccount error:", error);
+    return res.status(500).json({ success: false, message: "Could not delete account." });
+  }
+};
+
 exports.updateProfile = async (req, res) => {
   try {
     const { name, email } = req.body || {};
     const customer = await updateCustomerProfileDB(req.mobileTenantId, req.customer.phone, { name, email });
-    return res.status(200).json({ success: true, customer });
+    // Orders take the customer name from the token, so issue one with the new name.
+    const token = signCustomerToken({ tenantId: req.mobileTenantId, phone: customer.phone, name: customer.name });
+    return res.status(200).json({ success: true, customer, token });
   } catch (error) {
     console.error("[mobile_ordering] updateProfile error:", error);
     return res.status(500).json({ success: false, message: "Could not update profile." });
@@ -260,7 +341,15 @@ exports.createOrder = async (req, res) => {
 
 exports.listCustomerOrders = async (req, res) => {
   try {
-    const orders = await getCustomerOnlineOrdersDB(req.mobileTenantId, req.customer.phone, req.query.limit);
+    // all_branches=1: every branch of this business, for the app's order history
+    const orders =
+      req.query.all_branches === "1"
+        ? await getCustomerOrdersAcrossBranchesDB(
+            await getMobileBranchesDB(req.mobileTenantId),
+            req.customer.phone,
+            req.query.limit
+          )
+        : await getCustomerOnlineOrdersDB(req.mobileTenantId, req.customer.phone, req.query.limit);
     return res.status(200).json({ success: true, orders });
   } catch (error) {
     console.error("[mobile_ordering] listCustomerOrders error:", error);

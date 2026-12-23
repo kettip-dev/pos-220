@@ -6,7 +6,7 @@
  * - Operating hours evaluation & scheduled slot generation (UTC+7 Cambodia)
  * - Haversine distance & delivery fee calculation
  * - Authoritative server-side cart quote (menu prices, variants, addons, taxes, stock)
- * - Customer Phone + OTP verification (PlasGate SMS + dev fallback)
+ * - Customer phone verification (Telegram Gateway, then the store's PlasGate SMS, then a dev code)
  * - Saved customer addresses & FCM device tokens
  * - Online order creation, ABA PayWay / COD checkout, POS approval -> KDS bridge
  * - Real-time status sync (Kitchen -> Customer Socket.IO + FCM Push)
@@ -15,10 +15,12 @@ const crypto = require("crypto");
 const { getMySqlPromiseConnection } = require("../config/mysql.db");
 const { getMessaging } = require("../config/firebase");
 const { encrypt, decrypt } = require("../utils/crypto");
-const { normalizePhone, findCustomerPhone } = require("../utils/phone");
+const { normalizePhone, findCustomerPhone, phoneLookupVariants } = require("../utils/phone");
 const { sendTenantSms } = require("./sms.service");
+const { sendTelegramCode, reportTelegramCodeEntered } = require("./telegram_gateway.service");
 const { getStoreSettingDB } = require("./settings.service");
 const { createOrderDB } = require("./pos.service");
+const { getOrSetCache } = require("../utils/cache.util");
 const { getPaymentGateway, listPaymentGateways } = require("./payment_gateways");
 
 const DEFAULT_DELIVERY_FEE_TIERS = [
@@ -394,6 +396,10 @@ exports.setOnlineOrderingPauseDB = async (tenantId, isPaused, pauseReason = null
 // 2. Customer Phone OTP Auth & FCM Devices
 // ============================================================================
 
+const OTP_TTL_SECONDS = 5 * 60;
+const OTP_RESEND_SECONDS = 60;
+const OTP_MAX_PER_HOUR = 5;
+
 exports.requestCustomerOtpDB = async (tenantId, rawPhone) => {
   const phone = normalizePhone(rawPhone);
   if (!phone || phone.replace(/\D/g, "").length < 8) {
@@ -402,41 +408,142 @@ exports.requestCustomerOtpDB = async (tenantId, rawPhone) => {
     throw err;
   }
 
-  const code = String(crypto.randomInt(100000, 999999));
+  const code = String(crypto.randomInt(100000, 1000000));
   const codeHash = hashOtp(tenantId, phone, code);
-  const expiresAt = new Date(Date.now() + 5 * 60 * 1000);
+  const expiresAt = new Date(Date.now() + OTP_TTL_SECONDS * 1000);
 
   const conn = await getMySqlPromiseConnection();
+  let otpId;
   try {
-    await conn.query(
+    // Every delivered code costs money, so limit how often one number can ask.
+    const [[recent]] = await conn.query(
+      `SELECT COUNT(*) AS sent_last_hour,
+              TIMESTAMPDIFF(SECOND, MAX(created_at), NOW()) AS seconds_since_last
+       FROM customer_otp_codes
+       WHERE tenant_id = ? AND phone = ? AND created_at > NOW() - INTERVAL 1 HOUR`,
+      [tenantId, phone]
+    );
+    if (Number(recent.sent_last_hour) >= OTP_MAX_PER_HOUR) {
+      const err = new Error("Too many codes requested for this number. Please try again in an hour.");
+      err.statusCode = 429;
+      throw err;
+    }
+    if (recent.seconds_since_last !== null && Number(recent.seconds_since_last) < OTP_RESEND_SECONDS) {
+      const wait = OTP_RESEND_SECONDS - Number(recent.seconds_since_last);
+      const err = new Error(`Please wait ${wait} seconds before asking for a new code.`);
+      err.statusCode = 429;
+      throw err;
+    }
+
+    const [inserted] = await conn.query(
       `INSERT INTO customer_otp_codes (tenant_id, phone, code_hash, expires_at)
        VALUES (?, ?, ?, ?)`,
       [tenantId, phone, codeHash, expiresAt]
     );
+    otpId = inserted.insertId;
   } finally {
     conn.release();
   }
 
-  const store = await getStoreSettingDB(tenantId);
-  const storeName = store?.store_name || "Our Restaurant";
-  const smsResult = await sendTenantSms(
-    tenantId,
-    phone,
-    `${storeName}: Your verification code is ${code}. It expires in 5 minutes.`
-  );
+  // Telegram first; the store's own SMS account is the backup when it has one.
+  let channel = "telegram";
+  const telegram = await sendTelegramCode(phone, code, OTP_TTL_SECONDS);
+  let sent = telegram.status === "sent";
+  if (!sent) {
+    channel = "sms";
+    const store = await getStoreSettingDB(tenantId);
+    const sms = await sendTenantSms(
+      tenantId,
+      phone,
+      `${store?.store_name || "Our Restaurant"}: Your verification code is ${code}. It expires in 5 minutes.`
+    );
+    sent = sms.status === "sent";
+  }
 
-  // If SMS is disabled/unconfigured (dev or staging), log OTP and expose devCode only when not production
   const isDev = process.env.NODE_ENV !== "production";
-  if (smsResult.status !== "sent") {
-    console.log(`[online_ordering][OTP] tenant=${tenantId} phone=${phone} code=${code} (sms=${smsResult.status})`);
+  const conn2 = await getMySqlPromiseConnection();
+  try {
+    if (sent && telegram.requestId) {
+      await conn2.query(`UPDATE customer_otp_codes SET provider_request_id = ? WHERE id = ? AND tenant_id = ?`, [
+        telegram.requestId,
+        otpId,
+        tenantId,
+      ]);
+    } else if (!sent && !isDev) {
+      // Nothing reached the customer: don't count it against their limit.
+      await conn2.query(`DELETE FROM customer_otp_codes WHERE id = ? AND tenant_id = ?`, [otpId, tenantId]);
+    }
+  } finally {
+    conn2.release();
+  }
+
+  if (!sent && !isDev) {
+    const err = new Error(
+      telegram.status === "failed" && /PHONE/i.test(telegram.error || "")
+        ? "We couldn't reach this number on Telegram. Check the number, or use one that has Telegram."
+        : "We couldn't send your code right now. Please try again in a moment."
+    );
+    err.statusCode = 502;
+    throw err;
   }
 
   return {
     phone,
-    expiresInSeconds: 300,
-    delivery: smsResult.status,
-    ...(smsResult.status !== "sent" && isDev ? { devOtp: code } : {}),
+    expiresInSeconds: OTP_TTL_SECONDS,
+    resendInSeconds: OTP_RESEND_SECONDS,
+    channel: sent ? channel : "dev",
+    ...(sent ? {} : { devOtp: code }),
   };
+};
+
+/** Find this phone's POS customer row under the tenant, or create it. */
+const linkCustomerRow = async (conn, tenantId, phone, customerName) => {
+  const existingPhone = await findCustomerPhone(conn, phone, tenantId);
+  let canonicalPhone = existingPhone || phone;
+  let resolvedName = customerName ? String(customerName).trim().slice(0, 120) : null;
+
+  if (existingPhone) {
+    const [custRows] = await conn.query(
+      `SELECT phone, name, email, is_member, customer_group_id
+       FROM customers
+       WHERE tenant_id = ? AND phone = ?
+       LIMIT 1`,
+      [tenantId, existingPhone]
+    );
+    const cust = custRows[0];
+    if (resolvedName && (!cust?.name || cust.name === "Mobile Customer")) {
+      await conn.query(
+        `UPDATE customers SET name = ? WHERE tenant_id = ? AND phone = ?`,
+        [resolvedName, tenantId, existingPhone]
+      );
+    } else {
+      resolvedName = cust?.name || resolvedName || "Guest";
+    }
+  } else {
+    const [defaultGroup] = await conn.query(
+      `SELECT id FROM customer_groups WHERE tenant_id = ? AND is_default = 1 AND is_active = 1 LIMIT 1`,
+      [tenantId]
+    );
+    const groupId = defaultGroup[0]?.id || null;
+    resolvedName = resolvedName || "Mobile Customer";
+    await conn.query(
+      `INSERT INTO customers (phone, name, email, is_member, customer_group_id, tenant_id)
+       VALUES (?, ?, NULL, 1, ?, ?)`,
+      [canonicalPhone, resolvedName, groupId, tenantId]
+    );
+  }
+
+  return { phone: canonicalPhone, name: resolvedName };
+};
+
+/** Customer record for a phone already verified at another branch of the same business. */
+exports.linkVerifiedCustomerDB = async (tenantId, phone, name) => {
+  const conn = await getMySqlPromiseConnection();
+  try {
+    return await linkCustomerRow(conn, tenantId, normalizePhone(phone), name);
+  } finally {
+    conn.release();
+  }
 };
 
 exports.verifyCustomerOtpDB = async (tenantId, rawPhone, rawCode, customerName = null) => {
@@ -453,7 +560,7 @@ exports.verifyCustomerOtpDB = async (tenantId, rawPhone, rawCode, customerName =
     await conn.beginTransaction();
 
     const [rows] = await conn.query(
-      `SELECT id, code_hash, attempts, expires_at, consumed_at
+      `SELECT id, code_hash, attempts, expires_at, consumed_at, provider_request_id
        FROM customer_otp_codes
        WHERE tenant_id = ? AND phone = ? AND consumed_at IS NULL
        ORDER BY id DESC
@@ -501,47 +608,10 @@ exports.verifyCustomerOtpDB = async (tenantId, rawPhone, rawCode, customerName =
       [otpRow.id, tenantId]
     );
 
-    // Auto-link to existing POS customer row or create a new one under (phone, tenant_id)
-    const existingPhone = await findCustomerPhone(conn, phone, tenantId);
-    let canonicalPhone = existingPhone || phone;
-    let resolvedName = customerName ? String(customerName).trim().slice(0, 120) : null;
-
-    if (existingPhone) {
-      const [custRows] = await conn.query(
-        `SELECT phone, name, email, is_member, customer_group_id
-         FROM customers
-         WHERE tenant_id = ? AND phone = ?
-         LIMIT 1`,
-        [tenantId, existingPhone]
-      );
-      const cust = custRows[0];
-      if (resolvedName && (!cust?.name || cust.name === "Mobile Customer")) {
-        await conn.query(
-          `UPDATE customers SET name = ? WHERE tenant_id = ? AND phone = ?`,
-          [resolvedName, tenantId, existingPhone]
-        );
-      } else {
-        resolvedName = cust?.name || resolvedName || "Guest";
-      }
-    } else {
-      const [defaultGroup] = await conn.query(
-        `SELECT id FROM customer_groups WHERE tenant_id = ? AND is_default = 1 AND is_active = 1 LIMIT 1`,
-        [tenantId]
-      );
-      const groupId = defaultGroup[0]?.id || null;
-      resolvedName = resolvedName || "Mobile Customer";
-      await conn.query(
-        `INSERT INTO customers (phone, name, email, is_member, customer_group_id, tenant_id)
-         VALUES (?, ?, NULL, 1, ?, ?)`,
-        [canonicalPhone, resolvedName, groupId, tenantId]
-      );
-    }
-
+    const customer = await linkCustomerRow(conn, tenantId, phone, customerName);
     await conn.commit();
-    return {
-      phone: canonicalPhone,
-      name: resolvedName,
-    };
+    reportTelegramCodeEntered(otpRow.provider_request_id, code);
+    return customer;
   } catch (err) {
     try { await conn.rollback(); } catch {}
     throw err;
@@ -1087,6 +1157,34 @@ exports.getCustomerOnlineOrdersDB = async (tenantId, customerPhone, limit = 30) 
   }
 };
 
+/** One customer's orders across several branches, newest first, labelled with the branch. */
+exports.getCustomerOrdersAcrossBranchesDB = async (branches, customerPhone, limit = 50) => {
+  const byTenant = new Map(branches.map((b) => [Number(b.tenant_id), b]));
+  const conn = await getMySqlPromiseConnection();
+  try {
+    const [rows] = await conn.query(
+      `SELECT * FROM online_orders
+       WHERE tenant_id IN (?) AND customer_phone IN (?)
+       ORDER BY created_at DESC, id DESC
+       LIMIT ?`,
+      [[...byTenant.keys()], phoneLookupVariants(customerPhone), Math.min(100, Number(limit) || 50)]
+    );
+    const hydrated = [];
+    for (const tenantId of new Set(rows.map((r) => Number(r.tenant_id)))) {
+      hydrated.push(...(await hydrateOnlineOrders(conn, tenantId, rows.filter((r) => Number(r.tenant_id) === tenantId))));
+    }
+    return hydrated
+      .sort((a, b) => new Date(b.created_at) - new Date(a.created_at) || b.id - a.id)
+      .map((o) => ({
+        ...o,
+        store_code: byTenant.get(Number(o.tenant_id)).store_code,
+        store_name: byTenant.get(Number(o.tenant_id)).name,
+      }));
+  } finally {
+    conn.release();
+  }
+};
+
 exports.getPosOnlineOrdersDB = async (tenantId, { status = "active", limit = 60 } = {}) => {
   const conn = await getMySqlPromiseConnection();
   try {
@@ -1432,6 +1530,67 @@ exports.rejectOnlineOrderDB = async (io, tenantId, onlineOrderId, { reason = "De
   await notifyCustomerOnlineOrderStatus(io, tenantId, updated);
   return updated;
 };
+
+/** Customer cancels their own order while the restaurant has not accepted it yet. */
+exports.cancelOnlineOrderByCustomerDB = async (io, tenantId, onlineOrderId, customerPhone) => {
+  const conn = await getMySqlPromiseConnection();
+  try {
+    const [res] = await conn.query(
+      `UPDATE online_orders
+       SET status = 'cancelled', rejection_reason = 'Cancelled by customer'
+       WHERE id = ? AND tenant_id = ? AND customer_phone = ?
+         AND status = 'pending_approval' AND payment_status <> 'paid' AND approved_order_id IS NULL`,
+      [Number(onlineOrderId), tenantId, customerPhone]
+    );
+    if (res.affectedRows === 0) {
+      const err = new Error("This order can no longer be cancelled here. Please call the restaurant.");
+      err.statusCode = 409;
+      throw err;
+    }
+  } finally {
+    conn.release();
+  }
+
+  const updated = await exports.getOnlineOrderByIdDB(tenantId, onlineOrderId);
+  if (io) io.to(String(tenantId)).emit("online_order_updated", updated);
+  await notifyCustomerOnlineOrderStatus(io, tenantId, updated);
+  return updated;
+};
+
+/**
+ * Remove what the app stored about a customer. The POS customer record, orders
+ * and receipts stay: they are the restaurant's sales history.
+ */
+exports.deleteCustomerAppDataDB = async (tenantId, customerPhone) => {
+  const conn = await getMySqlPromiseConnection();
+  try {
+    await conn.query(`DELETE FROM customer_addresses WHERE tenant_id = ? AND customer_phone = ?`, [tenantId, customerPhone]);
+    await conn.query(`DELETE FROM customer_devices WHERE tenant_id = ? AND customer_phone = ?`, [tenantId, customerPhone]);
+  } finally {
+    conn.release();
+  }
+};
+
+/** Best sellers of the last 30 days, most ordered first. */
+exports.getPopularItemIdsDB = async (tenantId, limit = 10) =>
+  getOrSetCache(`tenant:${tenantId}:mobile:popular`, 3600, async () => {
+    const conn = await getMySqlPromiseConnection();
+    try {
+      const [rows] = await conn.query(
+        `SELECT oi.item_id, SUM(oi.quantity) AS qty
+         FROM orders o
+         JOIN order_items oi ON oi.order_id = o.id AND oi.tenant_id = o.tenant_id
+         WHERE o.tenant_id = ? AND o.date > NOW() - INTERVAL 30 DAY AND o.status <> 'cancelled' AND oi.item_id IS NOT NULL
+         GROUP BY oi.item_id
+         ORDER BY qty DESC
+         LIMIT ?`,
+        [tenantId, limit]
+      );
+      return rows.map((r) => Number(r.item_id));
+    } finally {
+      conn.release();
+    }
+  });
 
 const ALLOWED_POS_STATUS_UPDATES = new Set([
   "confirmed",

@@ -1,38 +1,29 @@
 import 'store_models.dart';
 
 class CartItem {
-  final String lineKey;
   final MenuItemModel item;
   final MenuVariant? variant;
   final List<MenuAddon> addons;
   final int quantity;
   final String? notes;
 
-  CartItem({
-    required this.lineKey,
-    required this.item,
-    this.variant,
-    this.addons = const [],
-    this.quantity = 1,
-    this.notes,
-  });
+  CartItem({required this.item, this.variant, this.addons = const [], this.quantity = 1, this.notes});
 
-  double get unitPrice {
-    final base = variant?.price ?? item.price;
-    final addonsTotal = addons.fold<double>(0, (sum, a) => sum + a.price);
-    return base + addonsTotal;
+  /// Same dish with the same choices and note is one line.
+  String get lineKey {
+    final addonIds = addons.map((a) => a.id).toList()..sort();
+    return '${item.id}_${variant?.id ?? 0}_${addonIds.join(",")}_${notes ?? ""}';
   }
+
+  double get unitPrice => (variant?.price ?? item.price) + addons.fold<double>(0, (sum, a) => sum + a.price);
 
   double get lineTotal => unitPrice * quantity;
 
-  CartItem copyWith({int? quantity, String? notes}) => CartItem(
-        lineKey: lineKey,
-        item: item,
-        variant: variant,
-        addons: addons,
-        quantity: quantity ?? this.quantity,
-        notes: notes ?? this.notes,
-      );
+  /// Chosen size and add-ons, e.g. "Large, Fried egg".
+  String get choices => [if (variant != null) variant!.title, ...addons.map((a) => a.title)].join(', ');
+
+  CartItem withQuantity(int q) =>
+      CartItem(item: item, variant: variant, addons: addons, quantity: q, notes: notes);
 
   Map<String, dynamic> toApiJson() => {
         'item_id': item.id,
@@ -41,37 +32,44 @@ class CartItem {
         'quantity': quantity,
         'notes': notes,
       };
+
+  /// Rebuild a saved or past line against today's menu. Null when the dish is
+  /// gone, sold out, or the chosen size no longer exists.
+  static CartItem? fromMenu(
+    List<MenuItemModel> menu, {
+    required int itemId,
+    int? variantId,
+    List<int> addonIds = const [],
+    int quantity = 1,
+    String? notes,
+  }) {
+    final item = menu.where((m) => m.id == itemId && !m.isSoldOut).firstOrNull;
+    if (item == null) return null;
+    final variant = item.variants.where((v) => v.id == variantId).firstOrNull;
+    if (variant == null && item.variants.isNotEmpty) return null;
+    return CartItem(
+      item: item,
+      variant: variant,
+      addons: item.addons.where((a) => addonIds.contains(a.id)).toList(),
+      quantity: quantity,
+      notes: notes,
+    );
+  }
 }
 
 class OrderQuote {
-  final String fulfillmentType;
   final double subtotal;
   final double taxTotal;
   final double? distanceKm;
   final double deliveryFee;
   final bool deliverable;
-  final String? deliveryError;
   final double grandTotal;
 
-  OrderQuote({
-    required this.fulfillmentType,
-    required this.subtotal,
-    required this.taxTotal,
-    required this.distanceKm,
-    required this.deliveryFee,
-    required this.deliverable,
-    required this.deliveryError,
-    required this.grandTotal,
-  });
-
-  factory OrderQuote.fromJson(Map<String, dynamic> json) => OrderQuote(
-        fulfillmentType: (json['fulfillment_type'] ?? 'pickup').toString(),
-        subtotal: (json['subtotal'] as num?)?.toDouble() ?? 0,
-        taxTotal: (json['tax_total'] as num?)?.toDouble() ?? 0,
-        distanceKm: (json['distance_km'] as num?)?.toDouble(),
-        deliveryFee: (json['delivery_fee'] as num?)?.toDouble() ?? 0,
-        deliverable: json['deliverable'] != false,
-        deliveryError: json['delivery_error']?.toString(),
-        grandTotal: (json['grand_total'] as num?)?.toDouble() ?? 0,
-      );
+  OrderQuote.fromJson(Map<String, dynamic> json)
+      : subtotal = (json['subtotal'] as num?)?.toDouble() ?? 0,
+        taxTotal = (json['tax_total'] as num?)?.toDouble() ?? 0,
+        distanceKm = (json['distance_km'] as num?)?.toDouble(),
+        deliveryFee = (json['delivery_fee'] as num?)?.toDouble() ?? 0,
+        deliverable = json['deliverable'] != false,
+        grandTotal = (json['grand_total'] as num?)?.toDouble() ?? 0;
 }

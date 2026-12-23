@@ -1,0 +1,6 @@
+{
+  "APP_NAME": "POS AllKh",
+  "API_BASE_URL": "https://pos.allkh.app",
+  "STORE_CODE": "REPLACE_WITH_STORE_CODE",
+  "PRIMARY_COLOR": "#44A13D"
+}

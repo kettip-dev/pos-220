@@ -1,3 +1,5 @@
+import '../l10n/l10n.dart';
+
 class StoreInitResponse {
   final StoreInfo store;
   final OrderingConfig ordering;
@@ -5,12 +7,16 @@ class StoreInitResponse {
   final List<MenuItemModel> menuItems;
   final String imageBaseUrl;
 
+  /// Best sellers of the last 30 days, most ordered first.
+  final List<int> popularItemIds;
+
   StoreInitResponse({
     required this.store,
     required this.ordering,
     required this.categories,
     required this.menuItems,
     required this.imageBaseUrl,
+    this.popularItemIds = const [],
   });
 
   factory StoreInitResponse.fromJson(Map<String, dynamic> json, String apiBaseUrl) {
@@ -29,6 +35,7 @@ class StoreInitResponse {
           .map((e) => MenuItemModel.fromJson(e as Map<String, dynamic>))
           .toList(),
       imageBaseUrl: publicUrl,
+      popularItemIds: ((json['popularItemIds'] as List?) ?? []).map((e) => (e as num).toInt()).toList(),
     );
   }
 
@@ -78,7 +85,7 @@ class StoreInfo {
         logo: json['logo']?.toString(),
         currency: (json['currency'] ?? 'USD').toString(),
         exchangeRateUsdToKhr: (json['exchange_rate_usd_to_khr'] as num?)?.toDouble() ?? 4100,
-        brandPrimaryColor: (json['brand_primary_color'] ?? '#E11D48').toString(),
+        brandPrimaryColor: (json['brand_primary_color'] ?? '').toString(),
         bannerUrl: (json['brand_banner_url']?.toString().trim().isEmpty ?? true)
             ? null
             : json['brand_banner_url'].toString(),
@@ -106,6 +113,9 @@ class OrderingConfig {
   final bool paymentSandbox;
   final List<DeliveryFeeTier> deliveryFeeTiers;
   final List<ScheduledSlot> scheduledSlots;
+  final Map<String, dynamic> operatingHours;
+
+  String? get hoursToday => hoursTodayFrom(operatingHours);
 
   OrderingConfig({
     required this.isEnabled,
@@ -126,6 +136,7 @@ class OrderingConfig {
     required this.paymentSandbox,
     required this.deliveryFeeTiers,
     required this.scheduledSlots,
+    this.operatingHours = const {},
   });
 
   factory OrderingConfig.fromJson(Map<String, dynamic> json) => OrderingConfig(
@@ -151,6 +162,7 @@ class OrderingConfig {
         scheduledSlots: ((json['scheduledSlots'] as List?) ?? [])
             .map((e) => ScheduledSlot.fromJson(e as Map<String, dynamic>))
             .toList(),
+        operatingHours: (json['operating_hours'] as Map?)?.cast<String, dynamic>() ?? const {},
       );
 }
 
@@ -189,7 +201,10 @@ class ScheduledSlot {
 
 class MenuCategory {
   final int id;
-  final String title;
+  final String _title;
+  final Map<String, dynamic>? translations;
+
+  String get title => localized(translations, 'title', _title);
 
   /// Emoji icon set in POS Settings → Categories (optional).
   final String? icon;
@@ -197,7 +212,7 @@ class MenuCategory {
   /// Uploaded category photo path (optional).
   final String? image;
 
-  MenuCategory({required this.id, required this.title, this.icon, this.image});
+  MenuCategory({required this.id, required String title, this.icon, this.image, this.translations}) : _title = title;
 
   factory MenuCategory.fromJson(Map<String, dynamic> json) {
     String? clean(dynamic v) {
@@ -208,6 +223,7 @@ class MenuCategory {
     return MenuCategory(
       id: (json['id'] as num?)?.toInt() ?? 0,
       title: (json['title'] ?? '').toString(),
+      translations: json['translations'] as Map<String, dynamic>?,
       icon: clean(json['icon']),
       image: clean(json['image']),
     );
@@ -242,8 +258,9 @@ class LoyaltyInfo {
 
 class MenuItemModel {
   final int id;
-  final String title;
-  final String description;
+  final String _title;
+  final String _description;
+  final Map<String, dynamic>? translations;
   final double price;
   final int? categoryId;
   final String? categoryTitle;
@@ -253,10 +270,31 @@ class MenuItemModel {
   final List<MenuVariant> variants;
   final List<MenuAddon> addons;
 
+  String get title => localized(translations, 'title', _title);
+  String get description => localized(translations, 'description', _description);
+
+  /// The customer has something to choose before adding it.
+  bool get hasOptions => variants.isNotEmpty || addons.isNotEmpty;
+
+  double get fromPrice =>
+      variants.isEmpty ? price : variants.map((v) => v.price).reduce((a, b) => a < b ? a : b);
+
+  /// Matches in any language, so an English search works in the Khmer menu too.
+  bool matches(String query) {
+    final names = [
+      _title,
+      _description,
+      for (final t in (translations ?? const {}).values)
+        if (t is Map) ...t.values,
+    ];
+    return names.any((n) => n.toString().toLowerCase().contains(query));
+  }
+
   MenuItemModel({
     required this.id,
-    required this.title,
-    required this.description,
+    required String title,
+    required String description,
+    this.translations,
     required this.price,
     required this.categoryId,
     required this.categoryTitle,
@@ -265,12 +303,14 @@ class MenuItemModel {
     required this.stockLimit,
     required this.variants,
     required this.addons,
-  });
+  })  : _title = title,
+        _description = description;
 
   factory MenuItemModel.fromJson(Map<String, dynamic> json) => MenuItemModel(
         id: (json['id'] as num?)?.toInt() ?? 0,
         title: (json['title'] ?? '').toString(),
         description: (json['description'] ?? '').toString(),
+        translations: json['translations'] as Map<String, dynamic>?,
         price: (json['price'] as num?)?.toDouble() ?? 0,
         categoryId: (json['category_id'] as num?)?.toInt(),
         categoryTitle: json['category_title']?.toString(),
@@ -313,3 +353,50 @@ class MenuAddon {
         price: (json['price'] as num?)?.toDouble() ?? 0,
       );
 }
+
+/// One location of the business, as listed on the branch picker.
+class Branch {
+  final String storeCode;
+  final String name;
+  final String address;
+  final String phone;
+  final String? image;
+  final double? lat;
+  final double? lng;
+  final bool isOpenNow;
+  final bool isPaused;
+  final bool canSchedule;
+  final bool pickupEnabled;
+  final bool deliveryEnabled;
+  final int prepTimeMinutes;
+  final Map<String, dynamic> operatingHours;
+
+  Branch.fromJson(Map<String, dynamic> json)
+      : storeCode = (json['store_code'] ?? '').toString(),
+        name = (json['name'] ?? '').toString(),
+        address = (json['address'] ?? '').toString(),
+        phone = (json['phone'] ?? '').toString(),
+        image = json['image']?.toString(),
+        lat = (json['store_lat'] as num?)?.toDouble(),
+        lng = (json['store_lng'] as num?)?.toDouble(),
+        isOpenNow = json['isOpenNow'] == true,
+        isPaused = json['isPaused'] == true,
+        canSchedule = json['canSchedule'] == true,
+        pickupEnabled = json['pickup_enabled'] != false,
+        deliveryEnabled = json['delivery_enabled'] != false,
+        prepTimeMinutes = (json['prep_time_minutes'] as num?)?.toInt() ?? 20,
+        operatingHours = (json['operating_hours'] as Map?)?.cast<String, dynamic>() ?? const {};
+
+  /// Today's hours in Cambodia, e.g. "08:00 – 22:00"; null when closed all day.
+  String? get hoursToday => hoursTodayFrom(operatingHours);
+}
+
+String? hoursTodayFrom(Map<String, dynamic> hours) {
+  const days = ['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun'];
+  final today = hours[days[cambodiaTime(DateTime.now()).weekday - 1]];
+  if (today is! Map || today['enabled'] != true) return null;
+  return '${today['open']} – ${today['close']}';
+}
+
+/// Stores run on Cambodia time (UTC+7) wherever the phone is.
+DateTime cambodiaTime(DateTime t) => t.toUtc().add(const Duration(hours: 7));

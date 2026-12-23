@@ -1,12 +1,19 @@
+import 'dart:async';
 import 'dart:convert';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
+import 'package:geolocator/geolocator.dart';
+import 'package:latlong2/latlong.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import '../models/cart_models.dart';
 import '../models/order_models.dart';
 import '../models/store_models.dart';
 import '../services/api_client.dart';
 import '../services/push_service.dart';
 import '../services/socket_service.dart';
+
+/// Loaded in main() before the app starts.
+final prefsProvider = Provider<SharedPreferences>((ref) => throw UnimplementedError());
 
 final apiClientProvider = Provider<MobileApiClient>((ref) => MobileApiClient());
 
@@ -16,210 +23,307 @@ final socketServiceProvider = Provider<CustomerSocketService>((ref) {
   return svc;
 });
 
-// ============================================================================
-// Store & Catalog Provider
-// ============================================================================
+// Branch --------------------------------------------------------------------
 
-final storeInitProvider = FutureProvider<StoreInitResponse>((ref) async {
-  final api = ref.watch(apiClientProvider);
-  return api.fetchStoreInit();
+/// Store code of the branch the customer orders from; null until chosen.
+class BranchNotifier extends Notifier<String?> {
+  static const _key = 'branch_code';
+
+  @override
+  String? build() {
+    final saved = ref.watch(prefsProvider).getString(_key);
+    if (saved != null) ref.read(apiClientProvider).storeCode = saved;
+    return saved;
+  }
+
+  void select(String code) {
+    if (code == state) return;
+    ref.read(apiClientProvider).storeCode = code;
+    ref.read(prefsProvider).setString(_key, code);
+    state = code;
+  }
+}
+
+final branchProvider = NotifierProvider<BranchNotifier, String?>(BranchNotifier.new);
+
+final branchesProvider = FutureProvider<List<Branch>>((ref) => ref.watch(apiClientProvider).fetchBranches());
+
+/// Where the customer is, once they allow it. Used to sort branches.
+class LocationNotifier extends Notifier<LatLng?> {
+  @override
+  LatLng? build() => null;
+
+  /// Returns false when location is off or not allowed.
+  Future<bool> locate() async {
+    try {
+      var permission = await Geolocator.checkPermission();
+      if (permission == LocationPermission.denied) permission = await Geolocator.requestPermission();
+      if (permission == LocationPermission.denied || permission == LocationPermission.deniedForever) return false;
+      final p = await Geolocator.getCurrentPosition(
+        locationSettings: const LocationSettings(timeLimit: Duration(seconds: 15)),
+      );
+      state = LatLng(p.latitude, p.longitude);
+      return true;
+    } catch (_) {
+      return false;
+    }
+  }
+}
+
+final locationProvider = NotifierProvider<LocationNotifier, LatLng?>(LocationNotifier.new);
+
+/// Store details and menu of the chosen branch.
+final storeInitProvider = FutureProvider<StoreInitResponse>((ref) {
+  ref.watch(branchProvider);
+  return ref.watch(apiClientProvider).fetchStoreInit();
 });
 
-// ============================================================================
-// Customer Auth State (Phone + OTP JWT persisted in Secure Storage)
-// ============================================================================
+// Sign-in -------------------------------------------------------------------
 
 class AuthState {
   final String? token;
   final CustomerProfile? customer;
-  final bool initialized;
+  const AuthState({this.token, this.customer});
 
-  const AuthState({this.token, this.customer, this.initialized = false});
-
-  bool get isLoggedIn => token != null && token!.isNotEmpty && customer != null;
+  bool get isLoggedIn => token != null && customer != null;
 }
 
-class AuthNotifier extends StateNotifier<AuthState> {
+class AuthNotifier extends Notifier<AuthState> {
   static const _kToken = 'bongpos_customer_jwt';
   static const _kProfile = 'bongpos_customer_profile';
-  final MobileApiClient _api;
-  final CustomerSocketService _socket;
-  final FlutterSecureStorage _storage = const FlutterSecureStorage();
+  static const _storage = FlutterSecureStorage();
 
-  AuthNotifier(this._api, this._socket) : super(const AuthState()) {
+  MobileApiClient get _api => ref.read(apiClientProvider);
+
+  @override
+  AuthState build() {
+    _api.onSessionExpired = signOut;
     _restore();
+    return const AuthState();
   }
 
   Future<void> _restore() async {
     try {
       final token = await _storage.read(key: _kToken);
-      final rawProfile = await _storage.read(key: _kProfile);
-      if (token != null && token.isNotEmpty && rawProfile != null) {
-        final profile = CustomerProfile.fromJson(
-          jsonDecode(rawProfile) as Map<String, dynamic>,
-        );
-        _api.setToken(token);
-        _socket.connectAndJoin(token: token);
-        PushNotificationService.syncTokenToBackend(_api);
-        state = AuthState(token: token, customer: profile, initialized: true);
-        return;
-      }
-    } catch (_) {}
-    state = const AuthState(initialized: true);
+      final profile = await _storage.read(key: _kProfile);
+      if (token == null || profile == null || state.isLoggedIn) return;
+      _start(token, CustomerProfile.fromJson(jsonDecode(profile) as Map<String, dynamic>));
+    } catch (_) {
+      // Unreadable storage (e.g. restored backup): the customer signs in again.
+    }
   }
 
-  Future<Map<String, dynamic>> requestOtp(String phone) => _api.requestOtp(phone);
+  void _start(String token, CustomerProfile customer) {
+    _api.setSession(token);
+    state = AuthState(token: token, customer: customer);
+    PushNotificationService.register(_api);
+  }
 
-  Future<void> verifyOtp({
-    required String phone,
-    required String code,
-    String? name,
-  }) async {
-    final fcmToken = await PushNotificationService.initAndGetToken();
-    final res = await _api.verifyOtp(
-      phone: phone,
-      code: code,
-      name: name,
-      fcmToken: fcmToken,
-    );
-    await _storage.write(key: _kToken, value: res.token);
+  Future<void> _save(({String token, CustomerProfile customer}) s) async {
+    _start(s.token, s.customer);
+    await _storage.write(key: _kToken, value: s.token);
     await _storage.write(
       key: _kProfile,
-      value: jsonEncode({'phone': res.customer.phone, 'name': res.customer.name, 'email': res.customer.email}),
+      value: jsonEncode({'phone': s.customer.phone, 'name': s.customer.name, 'email': s.customer.email}),
     );
-    _socket.connectAndJoin(token: res.token);
-    state = AuthState(token: res.token, customer: res.customer, initialized: true);
   }
 
-  Future<void> logout() async {
+  Future<void> verifyOtp(String phone, String code) async => _save(await _api.verifyOtp(phone: phone, code: code));
+
+  Future<void> updateName(String name) async => _save(await _api.updateName(name));
+
+  Future<void> signOut() async {
+    _api.setSession(null);
+    ref.read(socketServiceProvider).disconnect();
+    state = const AuthState();
     await _storage.delete(key: _kToken);
     await _storage.delete(key: _kProfile);
-    _api.setToken(null);
-    _socket.disconnect();
-    state = const AuthState(initialized: true);
+  }
+
+  /// Removes saved addresses and devices at every branch, then signs out.
+  Future<void> deleteAccount() async {
+    for (final b in await _api.fetchBranches()) {
+      await _api.deleteAccount(b.storeCode);
+    }
+    await signOut();
   }
 }
 
-final authProvider = StateNotifierProvider<AuthNotifier, AuthState>((ref) {
-  return AuthNotifier(ref.watch(apiClientProvider), ref.watch(socketServiceProvider));
-});
+final authProvider = NotifierProvider<AuthNotifier, AuthState>(AuthNotifier.new);
 
-// ============================================================================
-// Cart & Fulfillment State (Pickup / Delivery + Delivery Address)
-// ============================================================================
+// Cart ----------------------------------------------------------------------
 
 class CartState {
   final List<CartItem> items;
-  final String fulfillmentType; // 'pickup' | 'delivery'
+  final String fulfillmentType; // pickup | delivery
   final CustomerAddress? deliveryAddress;
 
-  const CartState({
-    this.items = const [],
-    this.fulfillmentType = 'pickup',
-    this.deliveryAddress,
-  });
+  const CartState({this.items = const [], this.fulfillmentType = 'pickup', this.deliveryAddress});
 
+  bool get isDelivery => fulfillmentType == 'delivery';
   int get totalCount => items.fold(0, (sum, i) => sum + i.quantity);
   double get subtotal => items.fold(0, (sum, i) => sum + i.lineTotal);
   bool get isEmpty => items.isEmpty;
 
-  CartState copyWith({
-    List<CartItem>? items,
-    String? fulfillmentType,
-    CustomerAddress? deliveryAddress,
-    bool clearAddress = false,
-  }) =>
-      CartState(
-        items: items ?? this.items,
-        fulfillmentType: fulfillmentType ?? this.fulfillmentType,
-        deliveryAddress: clearAddress ? null : (deliveryAddress ?? this.deliveryAddress),
-      );
+  int countOf(int itemId) => items.where((i) => i.item.id == itemId).fold(0, (sum, i) => sum + i.quantity);
 }
 
-class CartNotifier extends StateNotifier<CartState> {
-  CartNotifier() : super(const CartState());
+/// The cart belongs to one branch: menus and item ids differ between branches.
+/// It is saved on the phone and rebuilt against the current menu.
+class CartNotifier extends Notifier<CartState> {
+  static const _kCart = 'cart';
+  static const _kAddress = 'delivery_address';
 
-  void setFulfillmentType(String type) {
-    state = state.copyWith(fulfillmentType: type == 'delivery' ? 'delivery' : 'pickup');
+  @override
+  CartState build() {
+    ref.listen(storeInitProvider, (_, next) {
+      if (next.hasValue && !next.isLoading) _rebuild(next.requireValue);
+    });
+    final saved = ref.read(prefsProvider).getString(_kAddress);
+    return CartState(
+      deliveryAddress: saved == null ? null : CustomerAddress.fromJson(jsonDecode(saved) as Map<String, dynamic>),
+    );
   }
 
-  void setDeliveryAddress(CustomerAddress address) {
-    state = state.copyWith(deliveryAddress: address, fulfillmentType: 'delivery');
-  }
-
-  void addItem({
-    required MenuItemModel item,
-    MenuVariant? variant,
-    List<MenuAddon> addons = const [],
-    int quantity = 1,
-    String? notes,
-  }) {
-    final sortedAddonIds = addons.map((a) => a.id).toList()..sort();
-    final key = '${item.id}_${variant?.id ?? 0}_${sortedAddonIds.join(",")}_${(notes ?? "").trim()}';
-
-    final existingIdx = state.items.indexWhere((c) => c.lineKey == key);
-    if (existingIdx >= 0) {
-      final updated = [...state.items];
-      updated[existingIdx] = updated[existingIdx].copyWith(
-        quantity: updated[existingIdx].quantity + quantity,
-      );
-      state = state.copyWith(items: updated);
-    } else {
-      state = state.copyWith(
-        items: [
-          ...state.items,
-          CartItem(
-            lineKey: key,
-            item: item,
-            variant: variant,
-            addons: addons,
-            quantity: quantity,
-            notes: notes,
+  void _rebuild(StoreInitResponse data) {
+    final raw = ref.read(prefsProvider).getString(_kCart);
+    final saved = raw == null ? const <String, dynamic>{} : jsonDecode(raw) as Map<String, dynamic>;
+    final sameBranch = saved['store'] == ref.read(branchProvider);
+    final lines = [
+      if (sameBranch)
+        for (final l in (saved['items'] as List).cast<Map<String, dynamic>>())
+          CartItem.fromMenu(
+            data.menuItems,
+            itemId: l['item_id'] as int,
+            variantId: l['variant_id'] as int?,
+            addonIds: (l['addon_ids'] as List).cast<int>(),
+            quantity: l['quantity'] as int,
+            notes: l['notes'] as String?,
           ),
-        ],
-      );
+    ].nonNulls.toList();
+
+    final o = data.ordering;
+    var type = sameBranch && saved['type'] == 'delivery' ? 'delivery' : state.fulfillmentType;
+    if (type == 'delivery' && !o.deliveryEnabled) type = 'pickup';
+    if (type == 'pickup' && !o.pickupEnabled && o.deliveryEnabled) type = 'delivery';
+    _set(CartState(items: lines, fulfillmentType: type, deliveryAddress: state.deliveryAddress));
+  }
+
+  void _set(CartState next) {
+    state = next;
+    ref.read(prefsProvider).setString(
+          _kCart,
+          jsonEncode({
+            'store': ref.read(branchProvider),
+            'type': next.fulfillmentType,
+            'items': next.items.map((i) => i.toApiJson()).toList(),
+          }),
+        );
+  }
+
+  void _setItems(List<CartItem> items) => _set(CartState(
+        items: items,
+        fulfillmentType: state.fulfillmentType,
+        deliveryAddress: state.deliveryAddress,
+      ));
+
+  void setFulfillmentType(String type) =>
+      _set(CartState(items: state.items, fulfillmentType: type, deliveryAddress: state.deliveryAddress));
+
+  void setDeliveryAddress(CustomerAddress? address) {
+    _set(CartState(items: state.items, fulfillmentType: state.fulfillmentType, deliveryAddress: address));
+    final prefs = ref.read(prefsProvider);
+    if (address == null) {
+      prefs.remove(_kAddress);
+    } else {
+      prefs.setString(_kAddress, jsonEncode({'id': address.id, ...address.toJson()}));
     }
   }
 
-  void updateQuantity(String lineKey, int delta) {
-    final updated = <CartItem>[];
-    for (final ci in state.items) {
-      if (ci.lineKey == lineKey) {
-        final next = ci.quantity + delta;
-        if (next > 0) updated.add(ci.copyWith(quantity: next));
-      } else {
-        updated.add(ci);
-      }
-    }
-    state = state.copyWith(items: updated);
+  void add(CartItem line) {
+    final i = state.items.indexWhere((c) => c.lineKey == line.lineKey);
+    if (i < 0) return _setItems([...state.items, line]);
+    final items = [...state.items];
+    items[i] = items[i].withQuantity(items[i].quantity + line.quantity);
+    _setItems(items);
   }
 
-  void clearCart() {
-    state = state.copyWith(items: const []);
+  void changeQuantity(String lineKey, int delta) => _setItems([
+        for (final c in state.items)
+          if (c.lineKey != lineKey) c else if (c.quantity + delta > 0) c.withQuantity(c.quantity + delta),
+      ]);
+
+  void clear() => _setItems(const []);
+
+  /// Put a past order in the cart. Returns how many of its lines are no longer
+  /// on the menu.
+  int reorder(OnlineOrder order, StoreInitResponse data) {
+    final lines = [
+      for (final i in order.items)
+        CartItem.fromMenu(
+          data.menuItems,
+          itemId: i.itemId,
+          variantId: i.variantId,
+          addonIds: i.addonIds,
+          quantity: i.quantity,
+          notes: i.notes,
+        ),
+    ];
+    final available = lines.nonNulls.toList();
+    if (available.isNotEmpty) _setItems(available);
+    return lines.length - available.length;
   }
 }
 
-final cartProvider = StateNotifierProvider<CartNotifier, CartState>((ref) => CartNotifier());
+final cartProvider = NotifierProvider<CartNotifier, CartState>(CartNotifier.new);
 
-// ============================================================================
-// Customer Addresses & Orders Providers
-// ============================================================================
+// Favourites ----------------------------------------------------------------
+
+/// Favourite dishes at the chosen branch, kept on the phone.
+class FavouritesNotifier extends Notifier<Set<int>> {
+  String get _key => 'favourites_${ref.read(branchProvider)}';
+
+  @override
+  Set<int> build() {
+    ref.watch(branchProvider);
+    return (ref.watch(prefsProvider).getStringList(_key) ?? const []).map(int.parse).toSet();
+  }
+
+  void toggle(int itemId) {
+    state = state.contains(itemId) ? ({...state}..remove(itemId)) : {...state, itemId};
+    ref.read(prefsProvider).setStringList(_key, state.map((i) => '$i').toList());
+  }
+}
+
+final favouritesProvider = NotifierProvider<FavouritesNotifier, Set<int>>(FavouritesNotifier.new);
+
+// Customer data -------------------------------------------------------------
 
 final customerAddressesProvider = FutureProvider<List<CustomerAddress>>((ref) async {
-  final auth = ref.watch(authProvider);
-  if (!auth.isLoggedIn) return const [];
+  ref.watch(branchProvider);
+  if (!ref.watch(authProvider).isLoggedIn) return const [];
   return ref.watch(apiClientProvider).fetchAddresses();
 });
 
+/// Orders at every branch. Refreshes by itself when a restaurant changes one.
 final customerOrdersProvider = FutureProvider<List<OnlineOrder>>((ref) async {
-  final auth = ref.watch(authProvider);
-  if (!auth.isLoggedIn) return const [];
-  return ref.watch(apiClientProvider).fetchOrders();
+  if (!ref.watch(authProvider).isLoggedIn) return const [];
+  final api = ref.watch(apiClientProvider);
+  final socket = ref.watch(socketServiceProvider);
+  final updates = socket.statusUpdates.listen((_) => ref.invalidateSelf());
+  ref.onDispose(updates.cancel);
+
+  final orders = await api.fetchOrders();
+  for (final store in {for (final o in orders) if (o.isActive) o.storeCode!}) {
+    final token = await api.tokenFor(store);
+    if (token != null) socket.follow(token);
+  }
+  return orders;
 });
 
 /// Loyalty points for the signed-in customer; null when signed out.
 final customerLoyaltyProvider = FutureProvider<LoyaltyInfo?>((ref) async {
-  final auth = ref.watch(authProvider);
-  if (!auth.isLoggedIn) return null;
+  ref.watch(branchProvider);
+  if (!ref.watch(authProvider).isLoggedIn) return null;
   return ref.watch(apiClientProvider).fetchLoyalty();
 });

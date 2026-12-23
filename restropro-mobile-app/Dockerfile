@@ -3,6 +3,7 @@ FROM ghcr.io/cirruslabs/flutter:stable AS builder
 WORKDIR /app
 COPY pubspec.yaml analysis_options.yaml ./
 COPY brands ./brands
+COPY assets ./assets
 COPY lib ./lib
 
 # Generate platform runners (web + android + ios) cleanly inside the Linux container
