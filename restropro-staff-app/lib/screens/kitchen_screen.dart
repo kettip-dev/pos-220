@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:audioplayers/audioplayers.dart';
 import 'package:flutter/material.dart';
+import '../widgets/loading.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -304,7 +305,7 @@ class _KitchenScreenState extends State<KitchenScreen> {
           ),
           Expanded(
             child: _loading
-                ? const Center(child: CircularProgressIndicator())
+                ? const SkeletonGrid(count: 6, maxExtent: 320, height: 220)
                 : _error != null && _orders.isEmpty
                     ? ErrorView(message: _error!, onRetry: _load)
                     : tickets.isEmpty

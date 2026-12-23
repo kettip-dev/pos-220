@@ -106,7 +106,7 @@ if ($Action -eq "deploy") {
     # Execute remote deployment
     Write-Info "Triggering ./deploy.sh on $RemoteHost..."
     # Strip Windows CRLF line endings so shebangs and env files parse on Linux
-    ssh -t $SSH_TARGET "cd $RemoteDir && find . -maxdepth 3 -path ./restropro-saas-frontend-main/node_modules -prune -o \( -name '*.sh' -o -name '.env*' \) -type f -exec sed -i 's/\r$//' {} + && chmod +x deploy.sh && ./deploy.sh"
+    ssh -t $SSH_TARGET "cd $RemoteDir && find . -maxdepth 3 \( -path ./restropro-saas-frontend-main/node_modules -o -path ./print-agent-releases -o -path ./staff-app-releases \) -prune -o \( -name '*.sh' -o -name '.env*' \) -type f -exec sed -i 's/\r$//' {} + && chmod +x deploy.sh && ./deploy.sh"
     if ($LASTEXITCODE -ne 0) {
         Write-Err "Remote deploy.sh failed with exit code $LASTEXITCODE."
         exit $LASTEXITCODE

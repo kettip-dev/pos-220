@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../widgets/loading.dart';
 import '../l10n/l10n.dart';
 import '../widgets/app_icon.dart';
 import 'package:provider/provider.dart';
@@ -151,7 +152,7 @@ class _TablesScreenState extends State<TablesScreen>
 
   @override
   Widget build(BuildContext context) {
-    if (loadingFirst) return const Center(child: CircularProgressIndicator());
+    if (loadingFirst) return const SkeletonGrid();
     if (loadError != null && value == null) {
       return ErrorView(message: loadError!, onRetry: refresh);
     }

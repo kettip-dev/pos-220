@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'loading.dart';
 import '../l10n/l10n.dart';
 import 'app_icon.dart';
 import 'package:provider/provider.dart';
@@ -112,7 +113,7 @@ class _PickerBodyState extends State<_PickerBody> {
         child: _error != null
             ? Center(child: Text(_error!))
             : tables == null
-                ? const Center(child: CircularProgressIndicator())
+                ? const SkeletonGrid(count: 8, height: 90)
                 : shown.isEmpty
                     ? Center(child: Text(tr('No tables')))
                     : TableGrid(

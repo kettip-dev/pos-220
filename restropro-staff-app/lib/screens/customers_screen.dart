@@ -2,6 +2,7 @@ import 'dart:async';
 import '../l10n/l10n.dart';
 
 import 'package:flutter/material.dart';
+import '../widgets/loading.dart';
 import 'package:provider/provider.dart';
 
 import '../core/api.dart';
@@ -174,7 +175,7 @@ class _CustomersScreenState extends State<CustomersScreen> {
       }
       if (_list.isEmpty) {
         return _loading
-            ? const Center(child: CircularProgressIndicator())
+            ? const SkeletonList()
             : EmptyView(
                 icon: Icons.person_outline, text: tr('No customers found'));
       }
