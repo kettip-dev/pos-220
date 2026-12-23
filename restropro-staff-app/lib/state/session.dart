@@ -8,7 +8,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../core/api.dart';
 import '../core/app_config.dart';
 
-enum StaffMode { cashier, waiter }
+enum StaffMode { cashier, waiter, kitchen }
 
 /// Signed-in staff member, their permissions and the chosen working mode.
 class Session extends ChangeNotifier {
@@ -58,6 +58,18 @@ class Session extends ChangeNotifier {
   bool get canWaiter =>
       isAdmin || scopes.contains('WAITER') || scopes.contains('POS');
 
+  /// Kitchen screen (GET /kitchen needs KITCHEN or KITCHEN_DISPLAY).
+  bool get canKitchen =>
+      isAdmin ||
+      scopes.contains('KITCHEN') ||
+      scopes.contains('KITCHEN_DISPLAY');
+
+  List<StaffMode> get availableModes => [
+        if (canCashier) StaffMode.cashier,
+        if (canWaiter) StaffMode.waiter,
+        if (canKitchen) StaffMode.kitchen,
+      ];
+
   /// Placing orders goes through /pos/create-order, which needs the POS scope.
   bool get canTakeOrders => isAdmin || scopes.contains('POS');
 
@@ -96,7 +108,11 @@ class Session extends ChangeNotifier {
     notifyListeners();
   }
 
-  bool _allowed(StaffMode m) => m == StaffMode.cashier ? canCashier : canWaiter;
+  bool _allowed(StaffMode m) => switch (m) {
+        StaffMode.cashier => canCashier,
+        StaffMode.waiter => canWaiter,
+        StaffMode.kitchen => canKitchen,
+      };
 
   Future<void> setServerUrl(String url) async {
     api.setBaseUrl(url);
@@ -126,15 +142,15 @@ class Session extends ChangeNotifier {
         .where((s) => s.isNotEmpty)
         .toSet();
 
-    if (!canCashier && !canWaiter) {
+    if (availableModes.isEmpty) {
       await signOut();
       throw ApiException(
-          'This account has no POS or Waiter permission. Ask your manager to add it in Settings → Users.');
+          'This account has no POS, Waiter or Kitchen permission. Ask your manager to add it in Settings → Users.');
     }
 
-    mode = canCashier && !canWaiter
-        ? StaffMode.cashier
-        : (!canCashier ? StaffMode.waiter : null);
+    // One possible mode: go straight in; otherwise the picker asks.
+    final modes = availableModes;
+    mode = modes.length == 1 ? modes.first : null;
 
     await _storage.write(key: 'accessToken', value: api.accessToken);
     await _storage.write(key: 'refreshToken', value: api.refreshToken);

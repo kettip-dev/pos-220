@@ -79,3 +79,21 @@ lib/
                             tables, table detail, open orders, pickup, requests
 test/totals_test.dart       tax / service charge / discount maths
 ```
+
+## In-app updates (Android)
+
+Phones and tablets check `<POS address>/staff-app/latest.json` when the app opens (and
+from ⋮ → Check for updates). When a higher build is there, staff tap **Update** and the app
+downloads the APK and opens Android's installer. Saved data stays, as long as every release
+is built on the same computer (same signing key).
+
+Publish a release from this folder:
+
+```powershell
+powershell -ExecutionPolicy Bypass -File scripts\release.ps1 -Notes "What changed"
+```
+
+One-time server setup: `docker-compose.prod.yml` mounts `./staff-app-releases` into the
+frontend container and `default.conf` serves it at `/staff-app/`. Deploy those once; after
+that a release needs no web rebuild. New phones can download
+`<POS address>/staff-app/POSAllKh-Staff.apk`.

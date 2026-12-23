@@ -73,6 +73,7 @@ if ($Action -eq "deploy") {
         '--exclude=*/tmp/*',
         '--exclude=backups',
         '--exclude=desktop-releases',
+        '--exclude=staff-app-releases',
         '--exclude=restropro-desktop',
         '--exclude=*.log',
         '--exclude=*.zip',

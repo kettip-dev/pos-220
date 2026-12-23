@@ -48,6 +48,13 @@ class ModePickerScreen extends StatelessWidget {
                         'Tables, take orders, serve ready food, guest requests'),
                     onTap: () => s.chooseMode(StaffMode.waiter),
                   ),
+                if (s.canKitchen)
+                  _ModeCard(
+                    icon: Icons.soup_kitchen_outlined,
+                    title: tr('Kitchen'),
+                    subtitle: tr('Kitchen screen: new tickets, cooking, ready'),
+                    onTap: () => s.chooseMode(StaffMode.kitchen),
+                  ),
               ]),
         ),
       ),
@@ -69,33 +76,37 @@ class _ModeCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = Theme.of(context).colorScheme.primary;
-    return Card(
-      margin: const EdgeInsets.only(bottom: 12),
-      child: InkWell(
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 12),
+      child: Material(
+        color: const Color(0xFFF1F5F9),
         borderRadius: BorderRadius.circular(16),
-        onTap: onTap,
-        child: Padding(
-          padding: const EdgeInsets.all(20),
-          child: Row(children: [
-            CircleAvatar(
-                radius: 28,
-                backgroundColor: c.withValues(alpha: 0.12),
-                child: AppIcon(icon, color: c, size: 28)),
-            const SizedBox(width: 16),
-            Expanded(
-              child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(title,
-                        style: const TextStyle(
-                            fontSize: 18, fontWeight: FontWeight.w700)),
-                    const SizedBox(height: 4),
-                    Text(subtitle,
-                        style: TextStyle(color: Colors.grey.shade600)),
-                  ]),
-            ),
-            const AppIcon(Icons.chevron_right),
-          ]),
+        child: InkWell(
+          borderRadius: BorderRadius.circular(16),
+          onTap: onTap,
+          child: Padding(
+            padding: const EdgeInsets.all(20),
+            child: Row(children: [
+              CircleAvatar(
+                  radius: 28,
+                  backgroundColor: Colors.white,
+                  child: AppIcon(icon, color: c, size: 28)),
+              const SizedBox(width: 16),
+              Expanded(
+                child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(title,
+                          style: const TextStyle(
+                              fontSize: 18, fontWeight: FontWeight.w700)),
+                      const SizedBox(height: 4),
+                      Text(subtitle,
+                          style: TextStyle(color: Colors.grey.shade600)),
+                    ]),
+              ),
+              const AppIcon(Icons.chevron_right),
+            ]),
+          ),
         ),
       ),
     );

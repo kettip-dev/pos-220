@@ -6,6 +6,7 @@ import 'package:provider/provider.dart';
 import 'core/app_config.dart';
 import 'core/staff_api.dart';
 import 'screens/home_shell.dart';
+import 'screens/kitchen_screen.dart';
 import 'screens/login_screen.dart';
 import 'screens/lock_screen.dart';
 import 'screens/mode_picker_screen.dart';
@@ -110,7 +111,9 @@ class _Root extends StatelessWidget {
     return Listener(
       behavior: HitTestBehavior.translucent,
       onPointerDown: (_) => lastStaffTouch = DateTime.now(),
-      child: HomeShell(key: ValueKey('${s.username}-${s.mode}'), mode: s.mode!),
+      child: s.mode == StaffMode.kitchen
+          ? KitchenScreen(key: ValueKey('${s.username}-kitchen'))
+          : HomeShell(key: ValueKey('${s.username}-${s.mode}'), mode: s.mode!),
     );
   }
 }

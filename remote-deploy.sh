@@ -68,6 +68,7 @@ if [ "$ACTION" = "deploy" ]; then
         --exclude="*/tmp/*" \
         --exclude="backups" \
         --exclude="desktop-releases" \
+        --exclude="staff-app-releases" \
         --exclude="restropro-desktop" \
         --exclude="*.log" \
         --exclude=".gemini" \

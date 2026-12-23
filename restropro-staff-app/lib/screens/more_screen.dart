@@ -72,10 +72,12 @@ class MoreScreen extends StatelessWidget {
           onTap: () => open(const PrintAgentScreen()),
         ),
         const Divider(),
-        if (session.canCashier && session.canWaiter)
+        if (session.availableModes.length > 1)
           ListTile(
             leading: const AppIcon(Icons.swap_horiz),
-            title: Text(tr('Switch to waiter')),
+            title: Text(session.canKitchen
+                ? tr('Change mode')
+                : tr('Switch to waiter')),
             onTap: () => session.chooseMode(null),
           ),
         ListTile(

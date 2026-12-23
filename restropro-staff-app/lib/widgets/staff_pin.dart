@@ -191,3 +191,41 @@ Future<bool> managerApproves(BuildContext context, String why) async {
   );
   return ok == true;
 }
+
+/// Asks for a manager's Quick PIN and returns it unchecked, for calls where
+/// the server checks the PIN itself (like a clock-in override).
+Future<String?> askManagerPin(BuildContext context, String why) {
+  return showModalBottomSheet<String>(
+    context: context,
+    isScrollControlled: true,
+    useSafeArea: true,
+    backgroundColor: Colors.white,
+    shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(20))),
+    builder: (ctx) => Padding(
+      padding: EdgeInsets.fromLTRB(
+          20, 18, 20, 20 + MediaQuery.paddingOf(ctx).bottom),
+      child: Column(mainAxisSize: MainAxisSize.min, children: [
+        Text(tr('Manager approval'),
+            style: const TextStyle(
+                fontSize: 20,
+                fontWeight: FontWeight.w900,
+                color: Color(0xFF0F172A))),
+        const SizedBox(height: 4),
+        Text(why,
+            textAlign: TextAlign.center,
+            style: const TextStyle(color: Color(0xFF64748B))),
+        const SizedBox(height: 16),
+        PinPad(
+          variable: true,
+          onDone: (pin) async {
+            Navigator.pop(ctx, pin);
+            return true;
+          },
+        ),
+        TextButton(
+            onPressed: () => Navigator.pop(ctx), child: Text(tr('Cancel'))),
+      ]),
+    ),
+  );
+}

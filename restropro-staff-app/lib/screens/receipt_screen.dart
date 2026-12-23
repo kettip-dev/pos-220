@@ -5,7 +5,12 @@ import '../widgets/app_icon.dart';
 import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
 
+import 'package:share_plus/share_plus.dart';
+
+import '../core/api.dart';
+import '../core/staff_api.dart';
 import '../models/receipt.dart';
+import '../widgets/common.dart';
 import '../state/pos_data.dart';
 
 class ReceiptScreen extends StatefulWidget {
@@ -31,6 +36,38 @@ class _ReceiptScreenState extends State<ReceiptScreen> {
     await printReceiptAndReport(context, widget.receipt,
         cashSale: cash, quietIfNoPrinter: auto);
     if (mounted) setState(() => _printing = false);
+  }
+
+  bool _sharing = false;
+
+  int? get _invoiceId => int.tryParse(
+      RegExp(r'\d+').stringMatch(widget.receipt.invoiceNo ?? '') ?? '');
+
+  /// Sends the customer a link to their receipt (Telegram, SMS, ...),
+  /// using the server's public receipt page (/r/<token>).
+  Future<void> _send() async {
+    final id = _invoiceId;
+    if (id == null) return;
+    setState(() => _sharing = true);
+    try {
+      final api = context.read<StaffApi>().api;
+      final r = await api.get('/invoices/$id/public-link');
+      final path = r is Map ? '${r['path'] ?? ''}' : '';
+      if (path.isEmpty)
+        throw ApiException(tr('Could not make a receipt link.'));
+      final m = context.read<PosData>().money;
+      final rc = widget.receipt;
+      await SharePlus.instance.share(ShareParams(
+        subject: '${rc.storeName} ${tr('receipt')}',
+        text: '${rc.storeName}\n'
+            '${tr('Receipt')} #${rc.tokenNo ?? id} · ${m.format(rc.total)}\n'
+            '${api.baseUrl}$path',
+      ));
+    } on ApiException catch (e) {
+      if (mounted) showMessage(context, e.message, error: true);
+    } finally {
+      if (mounted) setState(() => _sharing = false);
+    }
   }
 
   @override
@@ -149,9 +186,26 @@ class _ReceiptScreenState extends State<ReceiptScreen> {
                           height: 18,
                           child: CircularProgressIndicator(strokeWidth: 2))
                       : const AppIcon(Icons.print_outlined),
-                  label: Text(tr('Print receipt')),
+                  label: Text(tr('Print')),
                 ),
               ),
+              if (_invoiceId != null) ...[
+                const SizedBox(width: 12),
+                Expanded(
+                  child: OutlinedButton.icon(
+                    style: OutlinedButton.styleFrom(
+                        minimumSize: const Size(0, 52)),
+                    onPressed: _sharing ? null : _send,
+                    icon: _sharing
+                        ? const SizedBox(
+                            width: 18,
+                            height: 18,
+                            child: CircularProgressIndicator(strokeWidth: 2))
+                        : const AppIcon(Icons.send),
+                    label: Text(tr('Send')),
+                  ),
+                ),
+              ],
               const SizedBox(width: 12),
               Expanded(
                 child: FilledButton(

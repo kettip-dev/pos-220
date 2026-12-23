@@ -402,6 +402,20 @@ class _OwnerScreenState extends State<OwnerScreen> {
       ]),
     );
 
+    final low = ((d['lowStockAlerts'] as List?) ?? [])
+        .whereType<Map>()
+        .map((e) => Map<String, dynamic>.from(e))
+        .toList();
+    final lowBlock = _block(
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        _title('Low stock'),
+        if (low.isEmpty)
+          Text(tr('Nothing is running low.'),
+              style: const TextStyle(color: _slate)),
+        for (final it in low) _lowRow(it),
+      ]),
+    );
+
     final gap = const SizedBox(height: 10, width: 10);
     return [
       if (wide)
@@ -452,7 +466,36 @@ class _OwnerScreenState extends State<OwnerScreen> {
         gap,
         cashBlock,
       ],
+      gap,
+      lowBlock,
     ];
+  }
+
+  Widget _lowRow(Map<String, dynamic> it) {
+    final qty = toDouble(it['quantity']);
+    final min = toDouble(it['min_quantity_threshold']);
+    final out = qty <= 0 || '${it['status']}' == 'out';
+    final c = out ? const Color(0xFFDC2626) : const Color(0xFFEA580C);
+    String n(double v) =>
+        v == v.roundToDouble() ? v.toInt().toString() : v.toStringAsFixed(2);
+    final unit = it['unit'] == null ? '' : ' ${it['unit']}';
+    return Container(
+      margin: const EdgeInsets.only(bottom: 8),
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+      decoration: BoxDecoration(
+          color: c.withValues(alpha: 0.08),
+          borderRadius: BorderRadius.circular(12)),
+      child: Row(children: [
+        Expanded(
+          child: Text('${it['title'] ?? ''}',
+              style: const TextStyle(fontWeight: FontWeight.w700, color: _ink)),
+        ),
+        Text(out ? tr('Out of stock') : '${n(qty)}$unit ${tr('left')}',
+            style: TextStyle(fontWeight: FontWeight.w800, color: c)),
+        Text('  / ${tr('min')} ${n(min)}',
+            style: const TextStyle(fontSize: 12, color: _slate)),
+      ]),
+    );
   }
 
   Widget _sessionRow(Map<String, dynamic> s, Money m) {

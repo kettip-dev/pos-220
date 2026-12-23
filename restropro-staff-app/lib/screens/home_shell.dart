@@ -11,6 +11,8 @@ import '../core/print_agent.dart';
 import '../widgets/staff_pin.dart';
 import 'print_agent_screen.dart';
 import 'owner_screen.dart';
+import '../widgets/attendance.dart';
+import '../core/updater.dart';
 import '../state/alerts.dart';
 import '../widgets/offline_banner.dart';
 import '../state/background_alerts.dart';
@@ -77,6 +79,78 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
     _idleTimer =
         Timer.periodic(const Duration(seconds: 15), (_) => _checkIdle());
     _maybeAskPin();
+    _checkClock();
+    _checkUpdate();
+    if (context.read<Session>().canSeeOwner) {
+      _checkLowStock();
+      _lowStockTimer =
+          Timer.periodic(const Duration(minutes: 10), (_) => _checkLowStock());
+    }
+  }
+
+  // ── In-app update: the server's /staff-app/latest.json ──
+  Future<void> _checkUpdate({bool force = false}) async {
+    final server = context.read<StaffApi>().api.baseUrl;
+    final rel = await Updater.check(server, force: force);
+    if (!mounted) return;
+    if (rel == null) {
+      if (force) showMessage(context, tr('This app is up to date.'));
+      return;
+    }
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+      duration: const Duration(seconds: 15),
+      content: Text('${tr('A new version is ready')}'
+          '${rel['version'] != null ? ' (${rel['version']})' : ''}'
+          '${rel['notes'] != null ? ' · ${rel['notes']}' : ''}'),
+      action: SnackBarAction(
+          label: tr('Update'),
+          onPressed: () => Updater.install(context, server)),
+    ));
+  }
+
+  // ── Low stock: managers get a heads-up when an ingredient runs low ──
+  Timer? _lowStockTimer;
+  static final _lowSeen = <String>{};
+
+  Future<void> _checkLowStock() async {
+    try {
+      final d = await context.read<StaffApi>().api.get('/dashboard');
+      final low = ((d is Map ? d['lowStockAlerts'] : null) as List? ?? [])
+          .whereType<Map>()
+          .toList();
+      final today = DateTime.now().toIso8601String().substring(0, 10);
+      final fresh = low
+          .where((e) => _lowSeen.add('$today-${e['id']}-${e['status']}'))
+          .toList();
+      if (fresh.isEmpty || !mounted) return;
+      final names = fresh.map((e) => '${e['title']}').take(3).join(', ');
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+        backgroundColor: const Color(0xFFEA580C),
+        duration: const Duration(seconds: 10),
+        content: Text('${tr('Low stock')}: $names'
+            '${fresh.length > 3 ? ' +${fresh.length - 3}' : ''}'),
+        action: SnackBarAction(
+            label: tr('View'),
+            textColor: Colors.white,
+            onPressed: () => Navigator.of(context)
+                .push(MaterialPageRoute(builder: (_) => const OwnerScreen()))),
+      ));
+    } catch (_) {}
+  }
+
+  /// After sign-in or a staff switch, remind a person who has a shift today
+  /// but hasn't clocked in.
+  Future<void> _checkClock() async {
+    await Attendance.refresh(context.read<StaffApi>());
+    if (!mounted || Attendance.clockedIn || Attendance.shiftName == null) {
+      return;
+    }
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+      content: Text('${tr('Not clocked in')} · ${Attendance.subtitle()}'),
+      duration: const Duration(seconds: 8),
+      action: SnackBarAction(
+          label: tr('Clock in'), onPressed: () => Attendance.toggle(context)),
+    ));
   }
 
   // ── Staff PIN: ask once after a password sign-in; lock when idle ──
@@ -206,6 +280,7 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
     OfflineQueue.instance.stop();
     PrintAgent.instance.disconnect();
     _idleTimer?.cancel();
+    _lowStockTimer?.cancel();
     _sale.dispose();
     super.dispose();
   }
@@ -446,6 +521,16 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
           case 'owner':
             await Navigator.of(context)
                 .push(MaterialPageRoute(builder: (_) => const OwnerScreen()));
+          case 'update':
+            if (Updater.available.value != null) {
+              await Updater.install(
+                  context, context.read<StaffApi>().api.baseUrl);
+            } else {
+              await _checkUpdate(force: true);
+            }
+          case 'clock':
+            await Attendance.toggle(context);
+            if (mounted) setState(() {});
           case 'lock':
             if (!session.hasPin) {
               final ok = await setPinFlow(context, firstTime: true);
@@ -498,6 +583,15 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
                   title: Text(tr('Owner view')),
                   subtitle: Text(tr('Today at a glance')))),
         PopupMenuItem(
+            value: 'clock',
+            child: ListTile(
+                leading: AppIcon(Icons.timer_outlined,
+                    color:
+                        Attendance.clockedIn ? const Color(0xFF44A13D) : null),
+                title: Text(
+                    Attendance.clockedIn ? tr('Clock out') : tr('Clock in')),
+                subtitle: Text(Attendance.subtitle()))),
+        PopupMenuItem(
             value: 'lock',
             child: ListTile(
                 leading: const AppIcon(Icons.switch_account),
@@ -525,6 +619,19 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
                 subtitle: Text(
                     AlertWatcher.sound ? tr('Sound on') : tr('Sound off')))),
         PopupMenuItem(
+            value: 'update',
+            child: ListTile(
+                leading: AppIcon(Icons.system_update,
+                    color: Updater.available.value != null
+                        ? const Color(0xFF44A13D)
+                        : null),
+                title: Text(Updater.available.value != null
+                    ? tr('Update app')
+                    : tr('Check for updates')),
+                subtitle: Text(Updater.available.value != null
+                    ? '${tr('New version')} ${Updater.available.value!['version'] ?? ''}'
+                    : tr('Get the newest version from your server')))),
+        PopupMenuItem(
             value: 'agent',
             child: ListTile(
                 leading: const AppIcon(Icons.print_outlined),
@@ -539,13 +646,16 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
             child: ListTile(
                 leading: AppIcon(Icons.refresh),
                 title: Text(tr('Refresh menu')))),
-        if (both)
+        if (both || session.canKitchen)
           PopupMenuItem(
             value: 'switch',
             child: ListTile(
               leading: const AppIcon(Icons.swap_horiz),
-              title:
-                  Text(_cashier ? tr('Switch to waiter') : 'Switch to cashier'),
+              title: Text(session.canKitchen
+                  ? tr('Change mode')
+                  : (_cashier
+                      ? tr('Switch to waiter')
+                      : tr('Switch to cashier'))),
             ),
           ),
         PopupMenuItem(
