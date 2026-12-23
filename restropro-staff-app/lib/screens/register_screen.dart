@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../widgets/loading.dart';
 import '../l10n/l10n.dart';
 import '../widgets/app_icon.dart';
 import 'package:provider/provider.dart';
@@ -214,7 +215,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
       body: _error != null && st == null
           ? ErrorView(message: _error!, onRetry: _load)
           : st == null
-              ? const Center(child: CircularProgressIndicator())
+              ? const SkeletonDetail()
               : RefreshIndicator(
                   onRefresh: _load,
                   child: ListView(padding: const EdgeInsets.all(16), children: [

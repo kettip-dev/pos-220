@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'loading.dart';
 import '../l10n/l10n.dart';
 import 'app_icon.dart';
 import 'package:provider/provider.dart';
@@ -145,7 +146,7 @@ class _RoomPickerState extends State<_RoomPicker> {
         const SizedBox(height: 10),
         Expanded(
           child: _loading
-              ? const Center(child: CircularProgressIndicator())
+              ? const SkeletonList(rows: 5)
               : _error != null
                   ? Center(
                       child: Text(_error!,

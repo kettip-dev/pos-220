@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../widgets/loading.dart';
 import '../l10n/l10n.dart';
 import '../widgets/app_icon.dart';
 import 'package:provider/provider.dart';
@@ -953,7 +954,7 @@ class _TableDetailScreenState extends State<TableDetailScreen>
         ],
       ),
       body: loadingFirst
-          ? const Center(child: CircularProgressIndicator())
+          ? const SkeletonDetail()
           : loadError != null && g == null
               ? ErrorView(message: loadError!, onRetry: refresh)
               : RefreshIndicator(

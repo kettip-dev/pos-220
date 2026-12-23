@@ -1,6 +1,7 @@
 // Khmer wording; most entries reuse the web POS translations
 // (restropro-saas-frontend-main/public/locales/km).
 const Map<String, String> km = {
+  'Loading menu and tables': 'កំពុងផ្ទុកម៉ឺនុយ និងតុ',
   "This app is up to date.": "កម្មវិធីនេះជាកំណែចុងក្រោយហើយ។",
   "A new version is ready": "មានកំណែថ្មីរួចរាល់",
   "Update": "ធ្វើបច្ចុប្បន្នភាព",

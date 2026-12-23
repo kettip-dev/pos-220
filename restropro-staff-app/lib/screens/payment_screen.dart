@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../widgets/loading.dart';
 import '../widgets/print_helpers.dart';
 import '../widgets/staff_pin.dart';
 import '../l10n/l10n.dart';
@@ -1543,7 +1544,7 @@ class _PaymentScreenState extends State<PaymentScreen> {
                   setState(() => _loadError = null);
                   _loadSummary();
                 })
-            : const Center(child: CircularProgressIndicator()),
+            : const SkeletonDetail(),
       );
     }
 

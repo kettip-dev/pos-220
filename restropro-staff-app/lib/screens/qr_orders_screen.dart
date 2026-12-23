@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../widgets/loading.dart';
 import '../l10n/l10n.dart';
 import '../widgets/app_icon.dart';
 import 'package:intl/intl.dart';
@@ -131,7 +132,7 @@ class _QrOrdersScreenState extends State<QrOrdersScreen>
   }
 
   Widget _body(List<QrOrder> list) {
-    if (loadingFirst) return const Center(child: CircularProgressIndicator());
+    if (loadingFirst) return const SkeletonList();
     if (loadError != null && value == null) {
       return ErrorView(message: loadError!, onRetry: refresh);
     }

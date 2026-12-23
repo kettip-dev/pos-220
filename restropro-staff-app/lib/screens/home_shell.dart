@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../widgets/loading.dart';
 import '../l10n/l10n.dart';
 import '../widgets/app_icon.dart';
 import 'package:provider/provider.dart';
@@ -309,7 +310,7 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
         body: data.error != null
             ? ErrorView(
                 message: data.error!, onRetry: () => data.load(force: true))
-            : const Center(child: CircularProgressIndicator()),
+            : const BrandLoader(message: 'Loading menu and tables'),
       );
     }
 
