@@ -2,6 +2,7 @@ import 'dart:async';
 import '../l10n/l10n.dart';
 
 import 'package:flutter/material.dart';
+import '../widgets/loading.dart';
 import '../widgets/app_icon.dart';
 import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
@@ -118,7 +119,7 @@ class _InvoicesScreenState extends State<InvoicesScreen> {
           child: _error != null && rows == null
               ? ErrorView(message: _error!, onRetry: _load)
               : rows == null
-                  ? const Center(child: CircularProgressIndicator())
+                  ? const SkeletonList()
                   : RefreshIndicator(
                       onRefresh: _load,
                       child: rows.isEmpty
@@ -362,7 +363,7 @@ class _InvoiceDetailScreenState extends State<InvoiceDetailScreen> {
       body: d == null
           ? (_error != null
               ? ErrorView(message: _error!, onRetry: _load)
-              : const Center(child: CircularProgressIndicator()))
+              : const SkeletonDetail())
           : ListView(padding: const EdgeInsets.all(16), children: [
               if (_isVoid)
                 Card(

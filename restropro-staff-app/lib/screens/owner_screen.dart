@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import '../widgets/loading.dart';
 import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
 
@@ -201,7 +202,7 @@ class _OwnerScreenState extends State<OwnerScreen> {
         ],
       ),
       body: _loading
-          ? const Center(child: CircularProgressIndicator())
+          ? const SkeletonDetail()
           : _error != null && d == null
               ? ErrorView(message: _error!, onRetry: _load)
               : RefreshIndicator(
@@ -529,7 +530,7 @@ class _OwnerScreenState extends State<OwnerScreen> {
             Text(
                 [
                   open ? tr('Open') : tr('Closed'),
-                  if (s['current_cashier'] ?? s['opened_by'] != null)
+                  if ((s['current_cashier'] ?? s['opened_by']) != null)
                     '${s['current_cashier'] ?? s['opened_by']}',
                   if (s['net_sales'] != null)
                     '${tr('Sales')} ${m.format(toDouble(s['net_sales']))}',

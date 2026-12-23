@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'widgets/loading.dart';
 import 'state/alerts.dart';
 import 'l10n/l10n.dart';
 import 'package:provider/provider.dart';
@@ -101,7 +102,7 @@ class _Root extends StatelessWidget {
   Widget build(BuildContext context) {
     final s = context.watch<Session>();
     if (!s.ready) {
-      return const Scaffold(body: Center(child: CircularProgressIndicator()));
+      return const Scaffold(body: BrandLoader());
     }
     final picker = s.profiles.isNotEmpty && !s.wantPassword;
     if (picker && (s.locked || !s.isSignedIn)) return const LockScreen();
