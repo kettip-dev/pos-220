@@ -206,7 +206,7 @@ class TableCard extends StatelessWidget {
                 SizedBox(
                   width: narrow ? 40 : 46,
                   child: Material(
-                    color: _slate100,
+                    color: Colors.white,
                     borderRadius: BorderRadius.circular(10),
                     child: InkWell(
                       borderRadius: BorderRadius.circular(10),
@@ -224,7 +224,10 @@ class TableCard extends StatelessWidget {
     return Opacity(
       opacity: dimmed ? 0.4 : 1,
       child: Material(
-        color: Colors.white,
+        // Busy tables are filled with a light tint of their status colour.
+        color: busy
+            ? Color.alphaBlend(c.withValues(alpha: 0.10), Colors.white)
+            : Colors.white,
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(14),
           side: selected
@@ -234,11 +237,7 @@ class TableCard extends StatelessWidget {
         clipBehavior: Clip.antiAlias,
         child: InkWell(
           onTap: dimmed ? null : onTap,
-          child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-            // Status strip on the left edge of busy tables.
-            Container(width: 4, color: busy ? c : Colors.transparent),
-            Expanded(child: body),
-          ]),
+          child: body,
         ),
       ),
     );
