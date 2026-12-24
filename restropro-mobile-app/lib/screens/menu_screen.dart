@@ -340,8 +340,8 @@ class _RailItem extends StatelessWidget {
         borderRadius: BorderRadius.circular(AppTheme.radius),
         onTap: onTap,
         child: Container(
-          width: 92,
-          padding: const EdgeInsets.fromLTRB(6, 6, 2, 8),
+          width: 76,
+          padding: const EdgeInsets.fromLTRB(4, 4, 0, 6),
           child: Column(
             children: [
               // The ring marks the category in view.
@@ -349,9 +349,9 @@ class _RailItem extends StatelessWidget {
                 padding: const EdgeInsets.all(2.5),
                 decoration: BoxDecoration(
                   border: Border.all(color: selected ? brand : Colors.transparent, width: 2.5),
-                  borderRadius: BorderRadius.circular(23),
+                  borderRadius: BorderRadius.circular(19),
                 ),
-                child: CategoryPhoto(data: data, category: category, size: 58, radius: 18),
+                child: CategoryPhoto(data: data, category: category, size: 46, radius: 14),
               ),
               const SizedBox(height: 4),
               Text(category.title,
@@ -359,7 +359,7 @@ class _RailItem extends StatelessWidget {
                   maxLines: 2,
                   overflow: TextOverflow.ellipsis,
                   style: TextStyle(
-                      fontSize: 12.5,
+                      fontSize: 11,
                       height: 1.25,
                       fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
                       color: selected ? brand : AppTheme.muted)),
