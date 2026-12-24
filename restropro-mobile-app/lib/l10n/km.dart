@@ -51,7 +51,7 @@ const Map<String, String> km = {
 
   // Menu and dishes
   'Search the menu': 'ស្វែងរកម្ហូប',
-  'Clear search': 'លុបការស្វែងរក',
+  'Close search': 'បិទការស្វែងរក',
   'Nothing found': 'រកមិនឃើញ',
   'Try a shorter word or another spelling.': 'សូមសាកពាក្យខ្លីជាងនេះ ឬសរសេរបែបផ្សេង។',
   'The menu is empty': 'មិនទាន់មានម៉ឺនុយ',
@@ -74,7 +74,10 @@ const Map<String, String> km = {
 
   // Cart and checkout
   'Your order': 'ការកម្មង់របស់អ្នក',
-  'View order ({n})': 'មើលការកម្មង់ ({n})',
+  'View cart': 'មើលកន្ត្រក',
+  'View cart, {n} items': 'មើលកន្ត្រក មាន {n} មុខ',
+  'Photos': 'រូបភាព',
+  'List': 'បញ្ជី',
   'Your order is empty': 'មិនទាន់មានម្ហូបក្នុងការកម្មង់',
   'Add a dish from the menu to get started.': 'ជ្រើសរើសម្ហូបពីម៉ឺនុយ ដើម្បីចាប់ផ្ដើម។',
   'Add more dishes': 'បន្ថែមម្ហូបទៀត',
