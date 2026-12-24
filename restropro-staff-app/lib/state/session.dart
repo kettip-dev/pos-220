@@ -2,6 +2,7 @@ import 'dart:convert';
 
 import 'package:crypto/crypto.dart';
 import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -78,13 +79,29 @@ class Session extends ChangeNotifier {
 
   String get serverUrl => api.baseUrl;
 
+  /// A saved secret, or null when this device can no longer decrypt it (for
+  /// example after Android restored a backup without its key). The unreadable
+  /// value is dropped, so staff just sign in again; nothing else is touched.
+  Future<String?> _readSecret(String key) async {
+    try {
+      return await _storage.read(key: key);
+    } on PlatformException {
+      try {
+        await _storage.delete(key: key);
+      } on PlatformException {
+        // Signing in overwrites it.
+      }
+      return null;
+    }
+  }
+
   Future<void> restore() async {
     final prefs = await SharedPreferences.getInstance();
     api.setBaseUrl(prefs.getString('serverUrl') ?? AppConfig.defaultApiBaseUrl);
     final rid = prefs.getInt('registerId');
     api.registerId = rid;
-    api.accessToken = await _storage.read(key: 'accessToken');
-    api.refreshToken = await _storage.read(key: 'refreshToken');
+    api.accessToken = await _readSecret('accessToken');
+    api.refreshToken = await _readSecret('refreshToken');
     username = prefs.getString('username');
     name = prefs.getString('name');
     role = prefs.getString('role');
@@ -94,7 +111,7 @@ class Session extends ChangeNotifier {
     if (mode != null && !_allowed(mode!)) mode = null;
     autoLockMinutes = prefs.getInt('autoLockMinutes') ?? 0;
     try {
-      final raw = await _storage.read(key: 'staffProfiles');
+      final raw = await _readSecret('staffProfiles');
       profiles = raw == null
           ? []
           : (jsonDecode(raw) as List)
