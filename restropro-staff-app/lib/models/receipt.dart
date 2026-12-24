@@ -53,6 +53,8 @@ class ReceiptData {
   final double discount;
   final double total;
   final List<ReceiptPayment> payments;
+
+  /// Change handed back in the store currency, and in riel on top of that.
   final double changeDue;
   final double? changeDueKhr;
 }

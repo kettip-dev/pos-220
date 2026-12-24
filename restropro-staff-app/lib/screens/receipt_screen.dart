@@ -93,11 +93,11 @@ class _ReceiptScreenState extends State<ReceiptScreen> {
                       .textTheme
                       .titleLarge
                       ?.copyWith(fontWeight: FontWeight.w800)),
-              if (r.changeDue > 0)
+              if (r.changeDue > 0 || (r.changeDueKhr ?? 0) > 0)
                 Padding(
                   padding: const EdgeInsets.only(top: 6),
                   child: Text(
-                      'Give change: ${m.format(r.changeDue)}${r.changeDueKhr != null ? '  (${m.khr(r.changeDueKhr!)})' : ''}',
+                      '${tr('Give change')}: ${m.change(r.changeDue, r.changeDueKhr ?? 0)}',
                       style: const TextStyle(
                           fontSize: 18,
                           fontWeight: FontWeight.w700,
@@ -162,6 +162,8 @@ class _ReceiptScreenState extends State<ReceiptScreen> {
                             _lr(p.title, m.format(p.amount)),
                           if (r.changeDue > 0)
                             _lr('Change', m.format(r.changeDue)),
+                          if ((r.changeDueKhr ?? 0) > 0)
+                            _lr('Change (KHR)', m.khr(r.changeDueKhr!)),
                           const Divider(),
                           Text(tr('Thank you!'), textAlign: TextAlign.center),
                         ]),

@@ -7,10 +7,10 @@ import '../core/api.dart';
 import '../core/money.dart';
 import '../core/staff_api.dart';
 import '../models/cart.dart';
-import '../screens/register_screen.dart' show askManagerPin;
 import '../state/cart.dart';
 import '../state/pos_data.dart';
 import 'common.dart';
+import 'staff_pin.dart' show askManagerPin;
 
 const _reasons = {
   'comp': [
@@ -104,7 +104,7 @@ class _LineAdjustState extends State<_LineAdjust> {
         quantity: l.quantity,
         amount: round2((_base - unit) * l.quantity),
         discountType:
-            _action == 'discount' ? (_percent ? 'percent' : 'amount') : null,
+            _action == 'discount' ? (_percent ? 'percent' : 'fixed') : null,
         discountValue:
             _action == 'discount' ? (double.tryParse(_value.text) ?? 0) : null,
         managerPin: pin,
@@ -116,9 +116,8 @@ class _LineAdjustState extends State<_LineAdjust> {
             'approval': r['token'],
             'original_price': _base,
             'reason_code': _reason,
-            'discount_type': _action == 'discount'
-                ? (_percent ? 'percent' : 'amount')
-                : null,
+            'discount_type':
+                _action == 'discount' ? (_percent ? 'percent' : 'fixed') : null,
             'discount_value': _action == 'discount'
                 ? (double.tryParse(_value.text) ?? 0)
                 : null,

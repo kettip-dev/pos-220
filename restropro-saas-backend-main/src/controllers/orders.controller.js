@@ -1,5 +1,6 @@
 const { translateError } = require("./customer_credit.controller");
-const { getOrdersDB, updateOrderItemStatusDB, cancelOrderDB, completeOrderDB, getOrdersPaymentSummaryDB, createInvoiceDB, completeOrdersAndSaveInvoiceIdDB, getInvoiceIdFromOrderIdsDB, getEncryptedInvoiceIdDB, getCustomerPhoneFromOrderIdsDB, updateOrderCustomerDB, transferTableOrderDB, moveOrderItemsDB, splitCheckByItemsDB, createSplitSubInvoicesDB, getOrderSubInvoicesDB, settleSubInvoiceDB, cancelSplitPlanDB, mergeTablesDB, unlinkTablesDB } = require("../services/orders.service");
+const { getOrdersDB, updateOrderItemStatusDB, cancelOrderDB, completeOrderDB, getOrdersPaymentSummaryDB, createInvoiceDB, releaseTablesOfOrdersDB, cleanOrderIds, getInvoiceIdFromOrderIdsDB, getEncryptedInvoiceIdDB, getCustomerPhoneFromOrderIdsDB, updateOrderCustomerDB, transferTableOrderDB, moveOrderItemsDB, splitCheckByItemsDB, createSplitSubInvoicesDB, getOrderSubInvoicesDB, settleSubInvoiceDB, cancelSplitPlanDB, mergeTablesDB, unlinkTablesDB } = require("../services/orders.service");
+const { SCOPES } = require("../config/user.config");
 const { hasUnbilledAppOrderDB } = require("../services/online_order_benefits.service");
 const {
   getPaymentTypesDB,
@@ -161,16 +162,36 @@ exports.updateKitchenOrderItemStatus = async (req, res) => {
 exports.cancelKitchenOrder = async (req, res) => {
   try {
     const tenantId = req.user.tenant_id;
-    const { orderIds } = req.body
+    const { reasonCode, note } = req.body;
 
-    if(!orderIds || orderIds?.length == 0) {
+    if(!req.body.orderIds || req.body.orderIds?.length == 0) {
       return res.status(400).json({
         success: false,
         message: req.__("invalid_request") // Translate message
       });
     }
+    const orderIds = cleanOrderIds(req.body.orderIds);
 
-    await cancelOrderDB(orderIds, tenantId);
+    // Same rule as voiding one sent item: a reason, and a manager.
+    const { resolveManagerApproval } = require("../middlewares/register.middleware");
+    const { validateVoidReason } = require("../services/line_adjustment.service");
+    validateVoidReason(reasonCode, note);
+    const approval = await resolveManagerApproval(req, SCOPES.VOID_INVOICES);
+    if (!approval.approved) {
+      return res.status(403).json({
+        success: false,
+        code: approval.reason,
+        message: approval.reason === "INVALID_MANAGER_PIN" ? "Invalid manager PIN." : "Manager approval required.",
+      });
+    }
+
+    await cancelOrderDB(orderIds, tenantId, { reasonCode, note, username: req.user.username, approvedBy: approval.approvedBy });
+
+    const io = req.app.get("io");
+    if (io) {
+      io.to(String(tenantId)).emit("order_update", { action: "order_cancelled", orderIds });
+      io.to(String(tenantId)).emit("table_status_update", { action: "order_cancelled" });
+    }
 
     // Auto-void any posted PMS charges for cancelled orders
     try {
@@ -184,9 +205,13 @@ exports.cancelKitchenOrder = async (req, res) => {
 
     return res.status(200).json({
       success: true,
-      message: req.__("order_cancelled_successfully") // Translate message
+      message: req.__("order_cancelled_successfully"), // Translate message
+      approvedBy: approval.approvedBy,
     });
   } catch (error) {
+    if (error?.isOrderError || error?.statusCode) {
+      return res.status(error.status || error.statusCode).json({ success: false, code: error.code, message: error.message });
+    }
     console.error(error);
     return res.status(500).json({
       success: false,
@@ -369,14 +394,15 @@ exports.payAndCompleteKitchenOrder = async (req, res) => {
   try {
     const tenantId = req.user.tenant_id;
     const username = req.user.username;
-    const { orderIds, subTotal, taxTotal, serviceChargeTotal, total, selectedPaymentType, discountType, discountValue, discountTotal, appliedPromotions, promotionDiscountTotal, loyaltyPointsRedeemed, customerId, customerGroupId, customerGroupName, customerGroupDiscountTotal, payments, payLater } = req.body;
+    const { subTotal, taxTotal, serviceChargeTotal, total, selectedPaymentType, discountType, discountValue, discountTotal, appliedPromotions, promotionDiscountTotal, loyaltyPointsRedeemed, customerId, customerGroupId, customerGroupName, customerGroupDiscountTotal, payments, payLater, clientPaymentId } = req.body;
 
-    if(!orderIds || orderIds?.length == 0) {
+    if(!req.body.orderIds || req.body.orderIds?.length == 0) {
       return res.status(400).json({
         success: false,
         message: req.__("invalid_request") // Translate message
       });
     }
+    const orderIds = cleanOrderIds(req.body.orderIds);
 
     if (await hasUnbilledAppOrderDB(tenantId, orderIds)) {
       return res.status(409).json({
@@ -399,12 +425,15 @@ exports.payAndCompleteKitchenOrder = async (req, res) => {
     const roomLink = await getRoomLinkForOrdersDB(tenantId, orderIds);
     await assertRoomChargeAllowedDB(tenantId, { payments, selectedPaymentType, total, payLater, reservationId: roomLink?.pms_reservation_id, roomNumber: roomLink?.pms_room_number });
 
-    // get invoice id
-    const invoiceId = await createInvoiceDB(subTotal, taxTotal, serviceChargeTotal, total, date, selectedPaymentType, tenantId, username, discountType || null, discountValue || 0, discountTotal || null, appliedPromotions || null, promotionDiscountTotal || 0, loyaltyPointsRedeemed || 0, custPhone, orderIds[0] || null, customerGroupId || null, customerGroupName || null, customerGroupDiscountTotal || 0, { session: req.registerSession, payments, payLater: payLater || null });
+    // Writes the invoice and marks the orders paid together; refuses a bill that is already paid.
+    const created = await createInvoiceDB(subTotal, taxTotal, serviceChargeTotal, total, date, selectedPaymentType, tenantId, username, discountType || null, discountValue || 0, discountTotal || null, appliedPromotions || null, promotionDiscountTotal || 0, loyaltyPointsRedeemed || 0, custPhone, orderIds[0] || null, customerGroupId || null, customerGroupName || null, customerGroupDiscountTotal || 0, { session: req.registerSession, payments, payLater: payLater || null, settleOrderIds: orderIds, clientPaymentId: clientPaymentId || null });
+    // The terminal repeated a payment whose reply it never got: answer with the first invoice.
+    const duplicate = Boolean(created?.duplicateOf);
+    const invoiceId = duplicate ? created.duplicateOf : created;
 
-    await completeOrdersAndSaveInvoiceIdDB(orderIds, invoiceId, tenantId, customerGroupId || null, customerGroupName || null, customerGroupDiscountTotal || 0);
+    if (!duplicate) await releaseTablesOfOrdersDB(orderIds, tenantId);
 
-    const pmsCharge = roomLink ? await autoPostRoomChargeDB(tenantId, roomLink.id, username) : null;
+    const pmsCharge = roomLink && !duplicate ? await autoPostRoomChargeDB(tenantId, roomLink.id, username) : null;
 
     // get encrypted invoice id and customer id.
     const result = await getEncryptedInvoiceIdDB(invoiceId, tenantId);
@@ -416,8 +445,12 @@ exports.payAndCompleteKitchenOrder = async (req, res) => {
       invoiceNo: invoiceId,
       customerId: result?.customer_id || null,
       pmsCharge,
+      duplicate,
     });
   } catch (error) {
+    if (error?.isOrderError) {
+      return res.status(error.status).json({ success: false, code: error.code, message: error.message, invoiceNo: error.invoiceId || null });
+    }
     if (error?.isRegisterError) {
       return res.status(400).json({ success: false, code: error.code, message: translateError(req, error) });
     }

@@ -16,7 +16,7 @@ const {
   getAllRecipeItemsDB,
 } = require("../services/menu_item.service");
 const { createOrderDB, getPOSQROrdersCountDB, getPOSQROrdersDB, updateQROrderStatusDB, approveQROrderDB, cancelAllQROrdersDB } = require("../services/pos.service");
-const { createInvoiceDB } = require("../services/orders.service");
+const { createInvoiceDB, findInvoiceByClientPaymentIdDB } = require("../services/orders.service");
 const { assertRoomChargeAllowedDB, autoPostRoomChargeDB } = require("../services/pms.service");
 
 const ROOM_SERVICE = "roomservice";
@@ -67,6 +67,24 @@ function knownErrorResponse(res, error) {
     return res.status(error.statusCode).json({ success: false, code: error.code, message: error.message });
   }
   return null;
+}
+
+/**
+ * Two copies of one sale arrived together and the other one won. Answer with
+ * its order, or ask the terminal to retry when that order is still being saved.
+ */
+async function sameSaleResponse(req, res, error) {
+  const clientOrderId = req.body?.clientOrderId;
+  if (error?.code !== "ER_DUP_ENTRY" || !clientOrderId) return false;
+  if (!/uq_orders_client_order|uq_invoices_client_payment/.test(error.sqlMessage || "")) return false;
+  const { findOrderByClientIdDB } = require("../services/pos.service");
+  const existing = await findOrderByClientIdDB(req.user.tenant_id, clientOrderId);
+  if (existing) {
+    res.status(200).json({ success: true, duplicate: true, message: req.__("order_created_token", { token: existing.tokenNo }), tokenNo: existing.tokenNo, orderId: existing.orderId, invoiceId: existing.invoiceId });
+  } else {
+    res.status(503).json({ success: false, code: "SALE_IN_PROGRESS", message: "This sale is still being saved. Try again in a moment." });
+  }
+  return true;
 }
 
 exports.getPOSInitData = async (req, res) => {
@@ -195,6 +213,7 @@ exports.createOrder = async (req, res) => {
     });
 
   } catch (error) {
+    if (await sameSaleResponse(req, res, error)) return;
     const known = knownErrorResponse(res, error);
     if (known) return known;
     console.error(error);
@@ -296,7 +315,8 @@ exports.createOrderAndInvoice = async (req, res) => {
     const date = `${now.getFullYear()}-${(now.getMonth()+1).toString().padStart(2, '0')}-${now.getDate().toString().padStart(2, '0')} ${now.getHours().toString().padStart(2, '0')}:${now.getMinutes().toString().padStart(2, '0')}:${now.getSeconds().toString().padStart(2, '0')}`;
 
     const custPhone = customerId?.phone || (typeof customerId === 'string' ? customerId : null);
-    const invoiceId = await createInvoiceDB(netTotal, taxTotal, serviceChargeTotal, total, date, selectedPaymentType, tenantId, username, discountType || null, discountValue || 0, discountTotal || null, appliedPromotions || null, promotionDiscountTotal || 0, loyaltyPointsRedeemed || 0, custPhone, null, customerGroupId || null, customerGroupName || null, customerGroupDiscountTotal || 0, { session: req.registerSession, payments, payLater: payLater || null });
+    // A retry after the invoice was saved but the order was not: finish that sale, never bill it twice.
+    const invoiceId = (await findInvoiceByClientPaymentIdDB(tenantId, clientOrderId)) || await createInvoiceDB(netTotal, taxTotal, serviceChargeTotal, total, date, selectedPaymentType, tenantId, username, discountType || null, discountValue || 0, discountTotal || null, appliedPromotions || null, promotionDiscountTotal || 0, loyaltyPointsRedeemed || 0, custPhone, null, customerGroupId || null, customerGroupName || null, customerGroupDiscountTotal || 0, { session: req.registerSession, payments, payLater: payLater || null, clientPaymentId: clientOrderId || null });
     // create invoice
 
     const storeSettings = await getStoreSettingDB(tenantId);
@@ -325,6 +345,7 @@ exports.createOrderAndInvoice = async (req, res) => {
     });
 
   } catch (error) {
+    if (await sameSaleResponse(req, res, error)) return;
     const known = knownErrorResponse(res, error);
     if (known) return known;
     if (error?.isRegisterError) {

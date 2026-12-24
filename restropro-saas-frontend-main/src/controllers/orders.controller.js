@@ -33,14 +33,17 @@ export async function updateKitchenOrderItemStatus(
 }
 
 /**
+ * Cancelling is recorded: it needs a reason, and a manager PIN when the signed-in user cannot approve it.
  * @param {Array<Number>} orderIds - list of orders to cancel
+ * @param {{reasonCode: string, note?: string, managerPin?: string}} details
  *  */
 export async function cancelKitchenOrder(
     orderIds,
+    { reasonCode, note, managerPin } = {},
 ) {
     try {
         const response = await ApiClient.post(`/orders/cancel`, {
-            orderIds
+            orderIds, reasonCode, note, managerPin
         });
         return response;
     } catch (error) {

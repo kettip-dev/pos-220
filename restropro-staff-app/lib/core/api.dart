@@ -8,6 +8,16 @@ class ApiException implements Exception {
 
   /// No reply from the server at all (Wi-Fi down, server unreachable).
   bool get isNetwork => statusCode == null;
+
+  /// The server is restarting or too busy: the same request can work later.
+  bool get isTemporary =>
+      isNetwork || const {408, 429, 502, 503, 504}.contains(statusCode);
+
+  /// No clear answer, so the request may or may not have been carried out.
+  bool get isUncertain => isNetwork || statusCode == 408 || statusCode! >= 500;
+
+  bool get needsManagerPin =>
+      code == 'MANAGER_PIN_REQUIRED' || code == 'INVALID_MANAGER_PIN';
   @override
   String toString() => message;
 }

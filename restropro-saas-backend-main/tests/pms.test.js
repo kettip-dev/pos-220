@@ -320,7 +320,7 @@ test("postRoomChargeForOrderDB falls back to pms_sync_queue when PMS is offline"
     category: "ROOM_SERVICE",
     description_en: "Room Service - Order #1044 (Room 105)",
     amount_usd_cents: 1500,
-    posted_by_name: "Bong POS",
+    posted_by_name: "POS AllKh",
   }));
 });
 

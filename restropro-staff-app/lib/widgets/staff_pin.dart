@@ -229,3 +229,24 @@ Future<String?> askManagerPin(BuildContext context, String why) {
     ),
   );
 }
+
+/// Runs [action]; when the server asks for a manager, asks for the PIN and
+/// tries again. False when nobody approved. Other errors are thrown.
+Future<bool> withManagerPin(BuildContext context,
+    Future<void> Function(String? pin) action, String why) async {
+  String? pin;
+  while (true) {
+    try {
+      await action(pin);
+      return true;
+    } on ApiException catch (e) {
+      if (!e.needsManagerPin || !context.mounted) rethrow;
+      pin = await askManagerPin(
+          context,
+          e.code == 'INVALID_MANAGER_PIN'
+              ? tr("That PIN didn't work. Try again.")
+              : why);
+      if (pin == null || !context.mounted) return false;
+    }
+  }
+}

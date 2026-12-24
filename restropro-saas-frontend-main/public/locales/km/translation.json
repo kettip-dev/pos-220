@@ -1038,6 +1038,9 @@
     "try_again_message": "សូមព្យាយាមម្តងទៀត!"
   },
   "orders": {
+    "cancel_needs_manager": "ត្រូវការលេខ PIN អ្នកគ្រប់គ្រង ដើម្បីបោះបង់ការកម្ម៉ង់។",
+    "cancel_note": "កំណត់ចំណាំ (ស្រេចចិត្ត)",
+    "cancel_note_required": "សូមសរសេរមូលហេតុ",
     "showing_count_other": "កំពុងបង្ហាញការបញ្ជាទិញ {{count}}",
     "back_to_top": "ត្រឡប់ទៅខាងលើ",
     "title": "ការបញ្ជាទិញ",

@@ -5,6 +5,8 @@ import '../widgets/staff_pin.dart';
 import '../l10n/l10n.dart';
 import '../widgets/app_icon.dart';
 import 'package:provider/provider.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+import 'package:uuid/uuid.dart';
 
 import '../core/api.dart';
 import '../core/money.dart';
@@ -57,6 +59,33 @@ class _PaymentScreenState extends State<PaymentScreen> {
   final _receivedKhr = TextEditingController();
   final _reference = TextEditingController();
   bool _busy = false;
+
+  /// Same id for every try at paying this bill, so it is only billed once.
+  final String _paymentId = const Uuid().v4();
+
+  /// How change is given back; the device remembers the last choice.
+  ChangeMode _changeMode = ChangeMode.mixed;
+
+  Future<void> _loadChangeMode() async {
+    final p = await SharedPreferences.getInstance();
+    final m = ChangeMode.values
+        .where((e) => e.name == p.getString('changeMode'))
+        .firstOrNull;
+    if (m != null && mounted) setState(() => _changeMode = m);
+  }
+
+  Future<void> _setChangeMode(ChangeMode m) async {
+    setState(() => _changeMode = m);
+    final p = await SharedPreferences.getInstance();
+    await p.setString('changeMode', m.name);
+  }
+
+  /// [change] as it leaves the drawer. Only dollar stores mix in riel.
+  ({double usd, double khr}) _changeOut(PosData data, double change) =>
+      data.currency == '\$'
+          ? splitChange(change, data.usdToKhr, _changeMode)
+          : (usd: change, khr: 0);
+
   LoyaltySettings? _loyalty;
   Customer? _customer;
   int _points = 0; // customer's balance
@@ -104,6 +133,7 @@ class _PaymentScreenState extends State<PaymentScreen> {
     if (!_isNew) _loadSummary();
     _customer = widget.cart?.customer;
     _loadLoyalty();
+    _loadChangeMode();
     WidgetsBinding.instance.addPostFrameCallback((_) => _resetAmount());
   }
 
@@ -217,8 +247,9 @@ class _PaymentScreenState extends State<PaymentScreen> {
         usd = double.tryParse(_received.text) ?? 0;
         khr = double.tryParse(_receivedKhr.text) ?? 0;
         if (data.currency == '\$') {
-          changeUsd = change;
-          changeKhr = 0;
+          final out = _changeOut(data, change);
+          changeUsd = out.usd;
+          changeKhr = out.khr;
         }
       }
     } else {
@@ -277,6 +308,7 @@ class _PaymentScreenState extends State<PaymentScreen> {
     setState(() => _busy = true);
     try {
       ReceiptData receipt;
+      final given = _changeOut(data, change);
       if (_isNew) {
         final cart = widget.cart!;
         final t = cart.totals(data.serviceChargePct);
@@ -332,16 +364,33 @@ class _PaymentScreenState extends State<PaymentScreen> {
                   'Pay later${payLater['dueDate'] != null ? ' (due ${payLater['dueDate']})' : ''}',
                   _remaining),
           ],
-          changeDue: change,
-          changeDueKhr: data.currency == '\$' && change > 0
-              ? (change * data.usdToKhr / 100).round() * 100.0
-              : null,
+          changeDue: given.usd,
+          changeDueKhr: given.khr > 0 ? given.khr : null,
         );
       } else {
         final s = _summary!;
-        final invoiceNo = await api.payOrders(
-            widget.orderIds!, s, _discount, _paid,
-            loyaltyPoints: _redeem, customer: _customer, payLater: payLater);
+        dynamic invoiceNo;
+        while (true) {
+          try {
+            invoiceNo = await api.payOrders(
+                widget.orderIds!, s, _discount, _paid,
+                paymentId: _paymentId,
+                loyaltyPoints: _redeem,
+                customer: _customer,
+                payLater: payLater);
+            break;
+          } on ApiException catch (e) {
+            if (!e.isUncertain) rethrow;
+            if (!mounted) return;
+            // The payment may already be saved. Only the very same payment can
+            // be sent again from here, never a changed one.
+            if (await _askCheckAgain() != true) {
+              if (mounted) Navigator.of(context).pop(false);
+              return;
+            }
+            if (!mounted) return;
+          }
+        }
         final first = s.orders.isNotEmpty ? s.orders.first : null;
         receipt = ReceiptData(
           storeName: data.storeName,
@@ -384,10 +433,8 @@ class _PaymentScreenState extends State<PaymentScreen> {
                   'Pay later${payLater['dueDate'] != null ? ' (due ${payLater['dueDate']})' : ''}',
                   _remaining),
           ],
-          changeDue: change,
-          changeDueKhr: data.currency == '\$' && change > 0
-              ? (change * data.usdToKhr / 100).round() * 100.0
-              : null,
+          changeDue: given.usd,
+          changeDueKhr: given.khr > 0 ? given.khr : null,
         );
       }
       if (!mounted) return;
@@ -395,6 +442,22 @@ class _PaymentScreenState extends State<PaymentScreen> {
           MaterialPageRoute(builder: (_) => ReceiptScreen(receipt: receipt)));
       if (mounted) Navigator.of(context).pop(true);
     } on ApiException catch (e) {
+      if (e.code == 'ORDER_ALREADY_PAID' && mounted) {
+        await showDialog<void>(
+          context: context,
+          builder: (ctx) => AlertDialog(
+            title: Text(tr('Already paid')),
+            content:
+                Text('${e.message}\n\n${tr('Do not take the money again.')}'),
+            actions: [
+              FilledButton(
+                  onPressed: () => Navigator.pop(ctx), child: Text(tr('OK'))),
+            ],
+          ),
+        );
+        if (mounted) Navigator.of(context).pop(true);
+        return;
+      }
       _paid.clear();
       _resetAmount();
       if (!mounted) return;
@@ -426,6 +489,28 @@ class _PaymentScreenState extends State<PaymentScreen> {
       if (mounted) setState(() => _busy = false);
     }
   }
+
+  /// The reply to a payment never came: it may or may not be saved.
+  Future<bool?> _askCheckAgain() => showDialog<bool>(
+        context: context,
+        barrierDismissible: false,
+        builder: (ctx) => PopScope(
+          canPop: false,
+          child: AlertDialog(
+            title: Text(tr('Payment not confirmed')),
+            content: Text(tr(
+                'The server did not answer, so this bill may already be paid. Do not take the money again. Check the Wi-Fi, then tap Check again. It will never charge twice.')),
+            actions: [
+              TextButton(
+                  onPressed: () => Navigator.pop(ctx, false),
+                  child: Text(tr('Close'))),
+              FilledButton(
+                  onPressed: () => Navigator.pop(ctx, true),
+                  child: Text(tr('Check again'))),
+            ],
+          ),
+        ),
+      );
 
   /// Hotel room of a room-service bill (Charge to Room needs one).
   String? get _roomNumber => _isNew
@@ -1324,6 +1409,8 @@ class _PaymentScreenState extends State<PaymentScreen> {
   Widget _footer(PosData data, Money m, double received, double change) {
     final usdStore = data.currency == '\$';
     final cash = _type?.isCash == true;
+    final out = _changeOut(data, change);
+    final changeText = m.change(out.usd, out.khr);
     final chargeAmount = cash
         ? (received > 0 && received < _remaining ? received : _remaining)
         : (double.tryParse(_amount.text) ?? _remaining);
@@ -1425,65 +1512,115 @@ class _PaymentScreenState extends State<PaymentScreen> {
               ]),
       ),
     );
+    // Give the change in dollars, riel, or whole dollars plus riel.
+    final pickMode = cash && usdStore && change > 0.004;
+    final modes = [
+      for (final (mode, label) in const [
+        (ChangeMode.mixed, '\$ + ៛'),
+        (ChangeMode.riel, '៛'),
+        (ChangeMode.dollars, '\$'),
+      ])
+        Expanded(
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 3),
+            child: Material(
+              color: wide
+                  ? (_changeMode == mode ? const Color(0xFFDCF2D8) : _soft)
+                  : (_changeMode == mode ? Colors.white : Colors.transparent),
+              borderRadius: BorderRadius.circular(10),
+              child: InkWell(
+                borderRadius: BorderRadius.circular(10),
+                onTap: () => _setChangeMode(mode),
+                child: SizedBox(
+                  height: 44,
+                  child: Center(
+                    child: Text(label,
+                        style: TextStyle(
+                            fontSize: 16,
+                            fontWeight: FontWeight.w800,
+                            color: _changeMode == mode ? _greenDark : _slate)),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+    ];
     return Container(
       color: Colors.white,
       padding: EdgeInsets.fromLTRB(
           12, 10, 12, 10 + MediaQuery.paddingOf(context).bottom),
-      child: wide
-          ? IntrinsicHeight(
-              child: Row(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                  if (cash) ...[
-                    stat(
-                        tr('Change due'),
-                        change > 0 ? m.format(change) : '—',
-                        change > 0 && usdStore
-                            ? '${tr('or')} ${m.khr((change * data.usdToKhr / 100).round() * 100)}'
-                            : null,
-                        color: change > 0 ? _greenDark : null),
+      child: Column(mainAxisSize: MainAxisSize.min, children: [
+        if (wide && pickMode) ...[
+          Row(children: [
+            Text(tr('Give change in'),
+                style: const TextStyle(
+                    fontSize: 13, fontWeight: FontWeight.w700, color: _slate)),
+            const SizedBox(width: 8),
+            ...modes,
+          ]),
+          const SizedBox(height: 8),
+        ],
+        wide
+            ? IntrinsicHeight(
+                child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                    if (cash) ...[
+                      stat(tr('Change due'),
+                          changeText.isEmpty ? '—' : changeText, null,
+                          color: changeText.isEmpty ? null : _greenDark),
+                      const SizedBox(width: 8),
+                    ] else
+                      const Spacer(),
+                    Center(child: payLaterBtn),
                     const SizedBox(width: 8),
-                  ] else
-                    const Spacer(),
-                  Center(child: payLaterBtn),
+                    Expanded(flex: 2, child: Center(child: button)),
+                  ]))
+            : Column(mainAxisSize: MainAxisSize.min, children: [
+                // The cash cards above already show what was received, so the
+                // footer only adds the change to give back.
+                if (cash && changeText.isNotEmpty) ...[
+                  Container(
+                    padding: const EdgeInsets.fromLTRB(14, 4, 4, 4),
+                    decoration: BoxDecoration(
+                        color: const Color(0xFFDCF2D8),
+                        borderRadius: BorderRadius.circular(12)),
+                    // One bar, so the keypad above keeps its last row.
+                    child: Row(children: [
+                      Expanded(
+                        flex: 5,
+                        child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(tr('Change due'),
+                                  style: const TextStyle(
+                                      fontSize: 12,
+                                      fontWeight: FontWeight.w700,
+                                      color: _greenDark)),
+                              FittedBox(
+                                fit: BoxFit.scaleDown,
+                                child: Text(changeText,
+                                    style: const TextStyle(
+                                        fontSize: 18,
+                                        fontWeight: FontWeight.w900,
+                                        color: _greenDark)),
+                              ),
+                            ]),
+                      ),
+                      if (pickMode)
+                        Expanded(flex: 6, child: Row(children: modes)),
+                    ]),
+                  ),
+                  const SizedBox(height: 8),
+                ],
+                Row(children: [
+                  payLaterBtn,
                   const SizedBox(width: 8),
-                  Expanded(flex: 2, child: Center(child: button)),
-                ]))
-          : Column(mainAxisSize: MainAxisSize.min, children: [
-              // The cash cards above already show what was received, so the
-              // footer only adds the change to give back.
-              if (cash && change > 0) ...[
-                Container(
-                  padding:
-                      const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-                  decoration: BoxDecoration(
-                      color: const Color(0xFFDCF2D8),
-                      borderRadius: BorderRadius.circular(12)),
-                  child: Row(children: [
-                    Text(tr('Change due'),
-                        style: const TextStyle(
-                            fontWeight: FontWeight.w700, color: _greenDark)),
-                    const Spacer(),
-                    Text(m.format(change),
-                        style: const TextStyle(
-                            fontSize: 20,
-                            fontWeight: FontWeight.w900,
-                            color: _greenDark)),
-                    if (usdStore)
-                      Text(
-                          '  ${tr('or')} ${m.khr((change * data.usdToKhr / 100).round() * 100)}',
-                          style: const TextStyle(
-                              fontWeight: FontWeight.w700, color: _greenDark)),
-                  ]),
-                ),
-                const SizedBox(height: 8),
-              ],
-              Row(children: [
-                payLaterBtn,
-                const SizedBox(width: 8),
-                Expanded(child: button),
+                  Expanded(child: button),
+                ]),
               ]),
-            ]),
+      ]),
     );
   }
 
