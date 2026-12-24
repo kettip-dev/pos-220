@@ -21,6 +21,7 @@ import {
   useOnlineOrderingSettings,
   saveOnlineOrderingSettings,
 } from "../../controllers/online_orders.controller";
+import MobileBannersSection from "./MobileBannersSection";
 
 const inputClass =
   "w-full h-[46px] px-4 rounded-2xl bg-gray-50 dark:bg-[#1e1e1e] border border-gray-200 dark:border-gray-700 text-sm text-slate-900 dark:text-white focus:outline-none focus:border-[#59A352]";
@@ -529,6 +530,11 @@ export default function OnlineOrderingSettingsPage() {
             })}
           </div>
         </section>
+
+        <MobileBannersSection
+          banners={form.banners || []}
+          onChange={(change) => setForm((prev) => ({ ...prev, banners: change(prev.banners || []) }))}
+        />
 
         {/* Brand Color */}
         <section className="rounded-3xl border border-gray-200/80 dark:border-gray-800 bg-white dark:bg-[#252525] p-5 space-y-4">

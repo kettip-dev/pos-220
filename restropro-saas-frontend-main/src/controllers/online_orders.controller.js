@@ -35,6 +35,12 @@ export function useOnlineOrders({ status = "active", refreshInterval = 15000 } =
 export const saveOnlineOrderingSettings = (payload) =>
   ApiClient.post("/online-orders/settings", payload);
 
+export const uploadMobileBanner = (file) => {
+  const body = new FormData();
+  body.append("image", file);
+  return ApiClient.post("/online-orders/banner-image", body);
+};
+
 export const toggleOnlineOrderingPause = (is_paused, pause_reason = "") =>
   ApiClient.post("/online-orders/pause", { is_paused, pause_reason });
 

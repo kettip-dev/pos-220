@@ -165,6 +165,7 @@ exports.ensureOnlineOrderingSchema = async (pool) => {
       await conn.query(`ALTER TABLE customer_otp_codes ADD COLUMN provider_request_id VARCHAR(64) NULL`);
     }
     const newColumns = [
+      ["store_online_ordering_settings", "banners_json", "JSON NULL"],
       ["online_orders", "promo_code", "VARCHAR(50) NULL"],
       ["online_orders", "applied_promotions_json", "JSON NULL"],
       ["online_orders", "promotion_discount", "DECIMAL(10, 2) NOT NULL DEFAULT 0.00"],

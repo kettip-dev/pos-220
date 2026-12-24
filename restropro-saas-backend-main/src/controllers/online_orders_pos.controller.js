@@ -12,6 +12,7 @@ const {
   rejectOnlineOrderDB,
   updateOnlineOrderStatusDB,
 } = require("../services/online_ordering.service");
+const { uploadBannerImage } = require("../services/mobile_banners.service");
 const { getStoreSettingDB } = require("../services/settings.service");
 
 exports.getSettings = async (req, res) => {
@@ -51,6 +52,19 @@ exports.updateSettings = async (req, res) => {
     return res.status(error.statusCode || 500).json({
       success: false,
       message: error.statusCode ? error.message : "Could not save online ordering settings.",
+    });
+  }
+};
+
+exports.uploadBanner = async (req, res) => {
+  try {
+    const image = await uploadBannerImage(req.user.tenant_id, req.files?.image);
+    return res.status(200).json({ success: true, image });
+  } catch (error) {
+    if (!error.statusCode) console.error("[online_orders_pos] uploadBanner error:", error);
+    return res.status(error.statusCode || 500).json({
+      success: false,
+      message: error.statusCode ? error.message : "Could not upload the picture.",
     });
   }
 };

@@ -29,7 +29,8 @@ const {
   getPopularItemIdsDB,
 } = require("../services/online_ordering.service");
 const { getComboGroupsDB } = require("../services/combo.service");
-const { getMobileOffersDB, rateOnlineOrderDB, releaseUnpaidHoldsDB } = require("../services/online_order_benefits.service");
+const { bannersForApp } = require("../services/mobile_banners.service");
+const { cambodiaClock, getMobileOffersDB, rateOnlineOrderDB, releaseUnpaidHoldsDB } = require("../services/online_order_benefits.service");
 const { getMobileBranchesDB, areSiblingBranchesDB } = require("../services/mobile_branches.service");
 
 exports.getMobileStoreInit = async (req, res) => {
@@ -93,6 +94,15 @@ exports.getMobileStoreInit = async (req, res) => {
           .map((a) => ({ id: a.id, title: a.title, price: Number(a.price || 0) })),
       }));
 
+    const visibleCategories = (categories || []).filter((c) => Number(c.is_enabled) !== 0);
+    const now = cambodiaClock();
+    const two = (n) => String(n).padStart(2, "0");
+    const banners = bannersForApp(onlineSettings.banners, {
+      today: `${now.getFullYear()}-${two(now.getMonth() + 1)}-${two(now.getDate())}`,
+      itemIds: new Set(formattedItems.map((i) => Number(i.id))),
+      categoryIds: new Set(visibleCategories.map((c) => Number(c.id))),
+    });
+
     let imageStorage = { mode: "local", publicUrl: null };
     if (storageConfig && storageConfig.status === 1 && storageConfig.credentials) {
       imageStorage = {
@@ -131,10 +141,11 @@ exports.getMobileStoreInit = async (req, res) => {
         payment_provider: onlineSettings.payment_provider,
         payment_sandbox: onlineSettings.payment_sandbox,
       },
-      categories: (categories || []).filter((c) => Number(c.is_enabled) !== 0),
+      categories: visibleCategories,
       menuItems: formattedItems,
       popularItemIds,
       offers,
+      banners,
       imageStorage,
     });
   } catch (error) {

@@ -301,4 +301,13 @@ const Map<String, String> km = {
   'This order cannot be rated.': 'មិនអាចវាយតម្លៃការកម្មង់នេះបានទេ។',
   'You can use your points on this order.': 'អ្នកអាចប្រើពិន្ទុលើការកម្មង់នេះបាន។',
   'Your price has changed. Please check it.': 'តម្លៃបានប្ដូរ។ សូមពិនិត្យម្ដងទៀត។',
+  'Promotions': 'ប្រូម៉ូសិន',
+  'Order ahead, skip the queue': 'កម្មង់ទុកមុន មិនបាច់តម្រង់ជួរ',
+  'Ready to pick up in about {n} min': 'មកយកបានក្នុងរយៈពេលប្រហែល {n} នាទី',
+  'Delivered to your door': 'ដឹកដល់មុខផ្ទះអ្នក',
+  'Free delivery within {n} km': 'ដឹកឥតគិតថ្លៃក្នុងចម្ងាយ {n} គ.ម.',
+  'Order from home or work': 'កម្មង់ពីផ្ទះ ឬកន្លែងធ្វើការ',
+  'Welcome to {store}': 'សូមស្វាគមន៍មកកាន់ {store}',
+  'No promotions right now': 'មិនទាន់មានប្រូម៉ូសិនទេ',
+  'New offers from this branch will show here.': 'ប្រូម៉ូសិនថ្មីពីសាខានេះនឹងបង្ហាញនៅទីនេះ។',
 };
