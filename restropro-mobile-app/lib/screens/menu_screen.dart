@@ -276,7 +276,11 @@ class _MenuHeader extends ConsumerWidget {
                     overflow: TextOverflow.ellipsis,
                     style: TextStyle(
                         fontSize: store.name.length > 18 ? 15.5 : 18, height: 1.25, fontWeight: FontWeight.w700)),
-                OpenLabel(open: o.isOpenNow, paused: o.isPaused, hours: o.hoursToday, size: 13.5),
+                // Shrinks a little on narrow phones, so the closing time is never cut off.
+                FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: OpenLabel(open: o.isOpenNow, paused: o.isPaused, hours: o.hoursToday, size: 13.5),
+                ),
               ],
             ),
           ),
