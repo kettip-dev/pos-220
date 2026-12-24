@@ -85,7 +85,7 @@ const Map<String, String> km = {
   'When do you want it?': 'តើអ្នកចង់បាននៅពេលណា?',
   'As soon as possible': 'ឆាប់បំផុត',
   'Now, about {n} min': 'ឥឡូវនេះ ប្រហែល {n} នាទី',
-  'About {n} min': 'ប្រហែល {n} នាទី',
+  '{n} min': '{n} នាទី',
   'Today': 'ថ្ងៃនេះ',
   'Tomorrow': 'ថ្ងៃស្អែក',
   'Choose delivery address': 'ជ្រើសរើសអាសយដ្ឋានដឹកជញ្ជូន',

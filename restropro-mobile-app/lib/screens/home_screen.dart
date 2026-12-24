@@ -101,8 +101,16 @@ class _HomeBody extends ConsumerWidget {
                 padding: const EdgeInsets.fromLTRB(20, 12, 20, 0),
                 child: _OfferPanel(offer: offer),
               ),
-            const SizedBox(height: 22),
-            _Categories(data: data),
+            if (data.menuItems.isEmpty)
+              Padding(
+                padding: const EdgeInsets.only(top: 48),
+                child: MessageView(
+                  icon: Solar.menu,
+                  title: tr('The menu is empty'),
+                  body: tr('This branch has not added any dishes yet.'),
+                ),
+              )
+            else ...[const SizedBox(height: 22), _Categories(data: data)],
             if (last != null)
               Padding(
                 padding: const EdgeInsets.fromLTRB(20, 24, 20, 0),
@@ -239,7 +247,7 @@ class FulfillmentPicker extends ConsumerWidget {
     return Row(
       children: [
         if (ordering.pickupEnabled)
-          side('pickup', Solar.shop, tr('Pickup'), tr('About {n} min', {'n': ordering.prepTimeMinutes}),
+          side('pickup', Solar.shop, tr('Pickup'), tr('{n} min', {'n': ordering.prepTimeMinutes}),
               () => notifier.setFulfillmentType('pickup')),
         if (ordering.pickupEnabled && ordering.deliveryEnabled) const SizedBox(width: 10),
         if (ordering.deliveryEnabled)
