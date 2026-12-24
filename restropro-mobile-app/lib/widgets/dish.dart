@@ -98,11 +98,95 @@ class DishTile extends StatelessWidget {
       );
 }
 
-/// Row used in the menu, search and favourites.
-class DishRow extends StatelessWidget {
-  const DishRow({super.key, required this.item, required this.imageUrl});
+/// Square photo tile for the two-column menu.
+class MenuTile extends StatelessWidget {
+  const MenuTile({super.key, required this.item, required this.imageUrl});
   final MenuItemModel item;
   final String? imageUrl;
+
+  @override
+  Widget build(BuildContext context) {
+    final off = item.isSoldOut;
+    const muted = TextStyle(fontSize: 13.5, fontWeight: FontWeight.w400, color: AppTheme.muted);
+    return InkWell(
+      borderRadius: BorderRadius.circular(AppTheme.radius),
+      onTap: () => openItem(context, item, imageUrl),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          AspectRatio(
+            aspectRatio: 1,
+            child: Stack(
+              fit: StackFit.expand,
+              children: [
+                Opacity(opacity: off ? 0.4 : 1, child: NetImage(imageUrl, radius: 18)),
+                if (!off) Positioned(right: 8, bottom: 8, child: _AddButton(item: item, imageUrl: imageUrl)),
+              ],
+            ),
+          ),
+          const SizedBox(height: 8),
+          Text(item.title,
+              maxLines: 2,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(
+                  fontSize: 15.5,
+                  height: 1.3,
+                  fontWeight: FontWeight.w600,
+                  color: off ? AppTheme.muted : AppTheme.ink)),
+          const SizedBox(height: 2),
+          if (off)
+            Text(tr('Sold out today'), style: muted)
+          else ...[
+            Text.rich(
+              TextSpan(children: [
+                if (item.variants.length > 1) TextSpan(text: '${tr('from')} ', style: muted),
+                TextSpan(text: riel(item.fromPrice)),
+              ]),
+              style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
+            ),
+            Text(money(item.fromPrice), style: muted),
+          ],
+        ],
+      ),
+    );
+  }
+}
+
+/// Photo of a category: its own, or the one of its first dish that has any.
+class CategoryPhoto extends StatelessWidget {
+  const CategoryPhoto({super.key, required this.data, required this.category, required this.size, required this.radius});
+  final StoreInitResponse data;
+  final MenuCategory category;
+  final double size;
+  final double radius;
+
+  @override
+  Widget build(BuildContext context) {
+    final known = data.categories.any((c) => c.id == category.id);
+    bool inside(MenuItemModel i) =>
+        known ? i.categoryId == category.id : !data.categories.any((c) => c.id == i.categoryId);
+    final photo = category.image ?? data.menuItems.where((i) => inside(i) && i.image != null).firstOrNull?.image;
+    if (photo == null && category.icon != null) {
+      return Container(
+        width: size,
+        height: size,
+        alignment: Alignment.center,
+        decoration: BoxDecoration(color: AppTheme.fill, borderRadius: BorderRadius.circular(radius)),
+        child: Text(category.icon!, style: TextStyle(fontSize: size * 0.44)),
+      );
+    }
+    return NetImage(data.resolveImageUrl(photo), width: size, height: size, radius: radius);
+  }
+}
+
+/// Row used in the menu, search and favourites.
+class DishRow extends StatelessWidget {
+  const DishRow({super.key, required this.item, required this.imageUrl, this.narrow = false});
+  final MenuItemModel item;
+  final String? imageUrl;
+
+  /// Beside the categories there is less room: smaller photo and margins.
+  final bool narrow;
 
   @override
   Widget build(BuildContext context) {
@@ -110,7 +194,7 @@ class DishRow extends StatelessWidget {
     return InkWell(
       onTap: () => openItem(context, item, imageUrl),
       child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 10),
+        padding: EdgeInsets.symmetric(horizontal: narrow ? 14 : 20, vertical: 10),
         child: Row(
           children: [
             Expanded(
@@ -131,14 +215,15 @@ class DishRow extends StatelessWidget {
                   off
                       ? Text(tr('Sold out today'),
                           style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600, color: AppTheme.muted))
-                      : DishPrice(item, style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600)),
+                      : DishPrice(item,
+                          style: TextStyle(fontSize: narrow ? 14 : 15, fontWeight: FontWeight.w600)),
                 ],
               ),
             ),
-            const SizedBox(width: 16),
+            SizedBox(width: narrow ? 12 : 16),
             SizedBox(
-              width: 112,
-              height: 104,
+              width: narrow ? 92 : 112,
+              height: narrow ? 92 : 104,
               child: Stack(
                 fit: StackFit.expand,
                 children: [

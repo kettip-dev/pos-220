@@ -47,6 +47,21 @@ class BranchNotifier extends Notifier<String?> {
 
 final branchProvider = NotifierProvider<BranchNotifier, String?>(BranchNotifier.new);
 
+/// Menu as photo tiles or as a list, remembered on the phone.
+class MenuGridNotifier extends Notifier<bool> {
+  static const _key = 'menu_grid';
+
+  @override
+  bool build() => ref.watch(prefsProvider).getBool(_key) ?? true;
+
+  void set(bool grid) {
+    ref.read(prefsProvider).setBool(_key, grid);
+    state = grid;
+  }
+}
+
+final menuGridProvider = NotifierProvider<MenuGridNotifier, bool>(MenuGridNotifier.new);
+
 final branchesProvider = FutureProvider<List<Branch>>((ref) => ref.watch(apiClientProvider).fetchBranches());
 
 /// Where the customer is, once they allow it. Used to sort branches.

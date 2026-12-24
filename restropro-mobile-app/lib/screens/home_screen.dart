@@ -8,6 +8,7 @@ import '../models/store_models.dart';
 import '../providers/app_providers.dart';
 import '../theme/app_theme.dart';
 import '../widgets/app_icon.dart';
+import '../widgets/cart_button.dart';
 import '../widgets/common.dart';
 import '../widgets/dish.dart';
 import '../widgets/promotions.dart';
@@ -61,7 +62,7 @@ class _HomeBody extends ConsumerWidget {
       },
       child: ContentWidth(
         child: ListView(
-          padding: const EdgeInsets.only(bottom: 24),
+          padding: EdgeInsets.only(bottom: ref.watch(cartProvider.select((c) => c.isEmpty)) ? 24 : CartButton.space),
           children: [
             _BranchHeader(data: data),
             const SizedBox(height: 6),
@@ -376,8 +377,6 @@ class _Categories extends ConsumerWidget {
         separatorBuilder: (_, __) => const SizedBox(width: 14),
         itemBuilder: (_, i) {
           final c = cats[i];
-          final photo =
-              c.image ?? data.menuItems.where((m) => m.categoryId == c.id && m.image != null).firstOrNull?.image;
           return InkWell(
             borderRadius: BorderRadius.circular(AppTheme.radius),
             onTap: () => openMenu(context, ref, category: c.id),
@@ -385,15 +384,7 @@ class _Categories extends ConsumerWidget {
               width: 82,
               child: Column(
                 children: [
-                  photo == null && c.icon != null
-                      ? Container(
-                          width: 72,
-                          height: 72,
-                          alignment: Alignment.center,
-                          decoration: const BoxDecoration(color: AppTheme.fill, shape: BoxShape.circle),
-                          child: Text(c.icon!, style: const TextStyle(fontSize: 32)),
-                        )
-                      : NetImage(data.resolveImageUrl(photo), width: 72, height: 72, radius: 36),
+                  CategoryPhoto(data: data, category: c, size: 72, radius: 20),
                   const SizedBox(height: 6),
                   Text(c.title,
                       textAlign: TextAlign.center,
