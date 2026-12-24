@@ -41,6 +41,12 @@ flutter build appbundle --release --dart-define-from-file=brands/production.json
 flutter build ipa --release --dart-define-from-file=brands/production.json         # on a Mac
 ```
 
+A demo build that sits beside the real app on the same Android phone (its own app ID and name):
+
+```bash
+flutter build apk --release --dart-define-from-file=brands/<demo>.json -P appIdSuffix=.demo -P appLabel="POS AllKh Demo"
+```
+
 Release builds are signed with the debug key until a signing config is added in `android/app/build.gradle.kts`. Google Play needs a real one.
 
 ## Check

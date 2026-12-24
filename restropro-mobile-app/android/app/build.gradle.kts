@@ -17,6 +17,10 @@ android {
     defaultConfig {
         // TODO: Specify your own unique Application ID (https://developer.android.com/studio/build/application-id.html).
         applicationId = "app.allkh.pos.restropro_mobile_app"
+        // Lets a second build, such as a demo, sit beside the real app on one phone:
+        // flutter build apk -P appIdSuffix=.demo -P appLabel="POS AllKh Demo"
+        (project.findProperty("appIdSuffix") as String?)?.let { applicationIdSuffix = it }
+        manifestPlaceholders["appLabel"] = project.findProperty("appLabel") ?: "POS AllKh"
         // You can update the following values to match your application needs.
         // For more information, see: https://flutter.dev/to/review-gradle-config.
         minSdk = flutter.minSdkVersion
