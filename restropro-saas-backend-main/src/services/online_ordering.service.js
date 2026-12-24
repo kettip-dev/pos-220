@@ -31,6 +31,7 @@ const {
   retakePointsAfterLatePaymentDB,
   settleOnlineOrderDB,
 } = require("./online_order_benefits.service");
+const { normalizeBanners, deleteUnusedBannerImages } = require("./mobile_banners.service");
 
 const DEFAULT_DELIVERY_FEE_TIERS = [
   { max_km: 2, fee: 0 },
@@ -259,6 +260,7 @@ const formatSettingsRow = (tenantId, row, { includeSecrets = false } = {}) => {
     ...(includeSecrets ? { payment_credentials: decryptedCreds } : {}),
     brand_primary_color: row?.brand_primary_color || "#E11D48",
     brand_banner_url: row?.brand_banner_url || "",
+    banners: safeParseJson(row?.banners_json, []),
     available_payment_gateways: listPaymentGateways(),
   };
 };
@@ -277,6 +279,7 @@ exports.getOnlineOrderingSettingsDB = async (tenantId, { includeSecrets = false 
 };
 
 exports.upsertOnlineOrderingSettingsDB = async (tenantId, data = {}) => {
+  let removedBanners;
   const conn = await getMySqlPromiseConnection();
   try {
     const [existingRows] = await conn.query(
@@ -314,14 +317,17 @@ exports.upsertOnlineOrderingSettingsDB = async (tenantId, data = {}) => {
         ? data.operating_hours
         : safeParseJson(existing?.operating_hours_json, DEFAULT_OPERATING_HOURS);
 
-    const storeLat =
-      data.store_lat === "" || data.store_lat === null || data.store_lat === undefined
-        ? existing?.store_lat ?? null
-        : Number(data.store_lat);
-    const storeLng =
-      data.store_lng === "" || data.store_lng === null || data.store_lng === undefined
-        ? existing?.store_lng ?? null
-        : Number(data.store_lng);
+    const oldBanners = safeParseJson(existing?.banners_json, []);
+    const banners = data.banners !== undefined ? normalizeBanners(tenantId, data.banners) : oldBanners;
+    removedBanners = () => deleteUnusedBannerImages(tenantId, oldBanners, banners);
+
+    // Left out keeps the saved position (the database returns it as text); empty clears it.
+    const coordinate = (key) => {
+      const value = data[key] === undefined ? existing?.[key] : data[key];
+      return value === "" || value === null || value === undefined ? null : Number(value);
+    };
+    const storeLat = coordinate("store_lat");
+    const storeLng = coordinate("store_lng");
 
     await conn.query(
       `INSERT INTO store_online_ordering_settings (
@@ -330,8 +336,8 @@ exports.upsertOnlineOrderingSettingsDB = async (tenantId, data = {}) => {
         max_schedule_days, store_lat, store_lng, max_delivery_radius_km,
         min_order_amount, delivery_fee_tiers_json, operating_hours_json,
         cod_enabled, online_payment_enabled, payment_provider, payment_sandbox,
-        payment_credentials_enc, brand_primary_color, brand_banner_url
-      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+        payment_credentials_enc, brand_primary_color, brand_banner_url, banners_json
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
       ON DUPLICATE KEY UPDATE
         is_enabled = VALUES(is_enabled),
         is_paused = VALUES(is_paused),
@@ -354,7 +360,8 @@ exports.upsertOnlineOrderingSettingsDB = async (tenantId, data = {}) => {
         payment_sandbox = VALUES(payment_sandbox),
         payment_credentials_enc = VALUES(payment_credentials_enc),
         brand_primary_color = VALUES(brand_primary_color),
-        brand_banner_url = VALUES(brand_banner_url)`,
+        brand_banner_url = VALUES(brand_banner_url),
+        banners_json = VALUES(banners_json)`,
       [
         tenantId,
         data.is_enabled !== undefined ? (data.is_enabled ? 1 : 0) : existing?.is_enabled ? 1 : 0,
@@ -385,12 +392,14 @@ exports.upsertOnlineOrderingSettingsDB = async (tenantId, data = {}) => {
         data.brand_banner_url !== undefined
           ? String(data.brand_banner_url || "").slice(0, 512) || null
           : existing?.brand_banner_url ?? null,
+        JSON.stringify(banners),
       ]
     );
   } finally {
     conn.release();
   }
 
+  await removedBanners();
   return exports.getOnlineOrderingSettingsDB(tenantId);
 };
 

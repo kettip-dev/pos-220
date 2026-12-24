@@ -11,6 +11,7 @@ const {
   getSettings,
   updateSettings,
   togglePause,
+  uploadBanner,
   listPosOnlineOrders,
   approveOrder,
   rejectOrder,
@@ -26,6 +27,7 @@ const posOpsGuard = [...base, authorize([SCOPES.POS, SCOPES.ORDERS, SCOPES.UPDAT
 
 router.get("/settings", ...settingsReadGuard, getSettings);
 router.post("/settings", ...settingsWriteGuard, updateSettings);
+router.post("/banner-image", ...settingsWriteGuard, uploadBanner);
 router.post("/pause", ...posOpsGuard, togglePause);
 
 router.get("/", ...posOpsGuard, listPosOnlineOrders);

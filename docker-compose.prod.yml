@@ -139,6 +139,8 @@ services:
       - ./desktop-releases:/usr/share/nginx/desktop:ro
       # Staff app APK + in-app update feed, served at /staff-app/
       - ./staff-app-releases:/usr/share/nginx/staff-app:ro
+      # Print agent installers + install guide, served at /print-agent/
+      - ./print-agent-releases:/usr/share/nginx/print-agent:ro
     networks:
       - restropro_network
     healthcheck:

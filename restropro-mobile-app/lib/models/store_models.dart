@@ -13,6 +13,11 @@ class StoreInitResponse {
   /// Discounts the server gives by itself, without a code.
   final List<Offer> offers;
 
+  /// Promotion pictures the restaurant uploaded, in the order to show them.
+  final List<PromoBanner> banners;
+
+  final String _apiBaseUrl;
+
   StoreInitResponse({
     required this.store,
     required this.ordering,
@@ -21,13 +26,16 @@ class StoreInitResponse {
     required this.imageBaseUrl,
     this.popularItemIds = const [],
     this.offers = const [],
-  });
+    this.banners = const [],
+    String apiBaseUrl = '',
+  }) : _apiBaseUrl = apiBaseUrl;
 
   factory StoreInitResponse.fromJson(Map<String, dynamic> json, String apiBaseUrl) {
     final storage = json['imageStorage'] as Map<String, dynamic>?;
+    final api = apiBaseUrl.replaceAll(RegExp(r'/$'), '');
     final publicUrl = storage?['mode'] == 'cloud' && storage?['publicUrl'] != null
         ? storage!['publicUrl'].toString().replaceAll(RegExp(r'/$'), '')
-        : '${apiBaseUrl.replaceAll(RegExp(r'/$'), '')}/public';
+        : '$api/public';
 
     return StoreInitResponse(
       store: StoreInfo.fromJson(json['store'] as Map<String, dynamic>),
@@ -41,12 +49,17 @@ class StoreInitResponse {
       imageBaseUrl: publicUrl,
       popularItemIds: ((json['popularItemIds'] as List?) ?? []).map((e) => (e as num).toInt()).toList(),
       offers: ((json['offers'] as List?) ?? []).map((e) => Offer.fromJson(e as Map<String, dynamic>)).toList(),
+      banners:
+          ((json['banners'] as List?) ?? []).map((e) => PromoBanner.fromJson(e as Map<String, dynamic>)).toList(),
+      apiBaseUrl: api,
     );
   }
 
   String? resolveImageUrl(String? rawPath) {
     if (rawPath == null || rawPath.trim().isEmpty) return null;
     if (rawPath.startsWith('http://') || rawPath.startsWith('https://')) return rawPath;
+    // Pictures kept on the server itself are stored with their full path.
+    if (rawPath.startsWith('/public/')) return '$_apiBaseUrl$rawPath';
     final clean = rawPath.startsWith('/') ? rawPath.substring(1) : rawPath;
     return '$imageBaseUrl/$clean';
   }
@@ -59,6 +72,21 @@ class Offer {
   Offer.fromJson(Map<String, dynamic> json)
       : title = (json['title'] ?? '').toString(),
         description = (json['description'] ?? '').toString();
+}
+
+class PromoBanner {
+  final String image;
+  final String title;
+
+  /// What a tap opens: "none", "menu", "category" or "item".
+  final String linkType;
+  final int? linkId;
+
+  PromoBanner.fromJson(Map<String, dynamic> json)
+      : image = (json['image'] ?? '').toString(),
+        title = (json['title'] ?? '').toString(),
+        linkType = (json['link_type'] ?? 'none').toString(),
+        linkId = (json['link_id'] as num?)?.toInt();
 }
 
 class StoreInfo {

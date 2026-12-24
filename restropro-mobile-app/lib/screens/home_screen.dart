@@ -1,3 +1,4 @@
+import 'dart:math';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -9,6 +10,7 @@ import '../theme/app_theme.dart';
 import '../widgets/app_icon.dart';
 import '../widgets/common.dart';
 import '../widgets/dish.dart';
+import '../widgets/promotions.dart';
 import 'branches_screen.dart';
 import 'menu_screen.dart';
 import 'orders_screen.dart';
@@ -62,47 +64,62 @@ class _HomeBody extends ConsumerWidget {
           padding: const EdgeInsets.only(bottom: 24),
           children: [
             _BranchHeader(data: data),
+            const SizedBox(height: 6),
+            BannerCarousel(slides: _slides(context, ref)),
             Padding(
-              padding: const EdgeInsets.fromLTRB(20, 8, 20, 0),
+              padding: const EdgeInsets.fromLTRB(20, 14, 20, 0),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  FulfillmentPicker(ordering: data.ordering),
-                  const SizedBox(height: 12),
-                  Panel(
-                    onTap: () => openMenu(context, ref, search: true),
-                    padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
-                    child: Row(
-                      children: [
-                        const AppIcon(Solar.search, color: AppTheme.muted),
-                        const SizedBox(width: 12),
-                        Text(tr('Search the menu'), style: const TextStyle(fontSize: 16, color: AppTheme.muted)),
-                      ],
-                    ),
-                  ),
+                  for (final o in active) ...[ActiveOrderCard(order: o), const SizedBox(height: 12)],
                   if (data.ordering.isPaused || !data.ordering.isOpenNow || !data.ordering.isEnabled) ...[
-                    const SizedBox(height: 12),
                     ClosedNotice(ordering: data.ordering),
+                    const SizedBox(height: 12),
                   ],
-                  for (final o in active) ...[const SizedBox(height: 12), ActiveOrderCard(order: o)],
+                  FulfillmentPicker(ordering: data.ordering, large: true),
+                  if (loyalty != null && loyalty.enabled) ...[
+                    const SizedBox(height: 12),
+                    PointsPanel(loyalty: loyalty),
+                  ],
                 ],
               ),
             ),
-            if (data.store.bannerUrl != null)
+            if (data.offers.isNotEmpty) ...[
               Padding(
-                padding: const EdgeInsets.fromLTRB(20, 20, 20, 0),
-                child: AspectRatio(
-                  aspectRatio: 2.1,
-                  child: NetImage(data.resolveImageUrl(data.store.bannerUrl), radius: AppTheme.radius),
+                padding: const EdgeInsets.fromLTRB(20, 22, 8, 4),
+                child: SectionTitle(
+                  tr('Promotions'),
+                  action: tr('See all'),
+                  onAction: () => context.push('/promotions'),
                 ),
               ),
-            for (final offer in data.offers.take(3))
+              OfferRow(offers: data.offers),
+            ],
+            if (data.menuItems.isNotEmpty)
               Padding(
-                padding: const EdgeInsets.fromLTRB(20, 12, 20, 0),
-                child: _OfferPanel(offer: offer),
+                padding: const EdgeInsets.fromLTRB(20, 22, 20, 0),
+                child: Panel(
+                  onTap: () => openMenu(context, ref, search: true),
+                  padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+                  child: Row(
+                    children: [
+                      const AppIcon(Solar.search, color: AppTheme.muted),
+                      const SizedBox(width: 12),
+                      Text(tr('Search the menu'), style: const TextStyle(fontSize: 16, color: AppTheme.muted)),
+                    ],
+                  ),
+                ),
               ),
-            const SizedBox(height: 22),
-            _Categories(data: data),
+            if (data.menuItems.isEmpty)
+              Padding(
+                padding: const EdgeInsets.only(top: 8),
+                child: MessageView(
+                  icon: Solar.menu,
+                  title: tr('The menu is empty'),
+                  body: tr('This branch has not added any dishes yet.'),
+                ),
+              )
+            else ...[const SizedBox(height: 22), _Categories(data: data)],
             if (last != null)
               Padding(
                 padding: const EdgeInsets.fromLTRB(20, 24, 20, 0),
@@ -134,12 +151,56 @@ class _HomeBody extends ConsumerWidget {
                 ),
               ),
             ],
-            if (loyalty != null && loyalty.enabled)
-              Padding(padding: const EdgeInsets.fromLTRB(20, 24, 20, 0), child: PointsPanel(loyalty: loyalty)),
           ],
         ),
       ),
     );
+  }
+
+  /// The restaurant's own banners. Until it uploads any, slides made from what
+  /// the branch really offers, so the page is never bare.
+  List<Widget> _slides(BuildContext context, WidgetRef ref) {
+    if (data.banners.isNotEmpty) return [for (final b in data.banners) PromoBannerCard(banner: b, data: data)];
+
+    final photos = {for (final i in data.menuItems) if (!i.isSoldOut && i.image != null) i.image!}.toList();
+    String? photo(int n) => photos.isEmpty ? null : data.resolveImageUrl(photos[n % photos.length]);
+    final o = data.ordering;
+    final canOrder = o.isEnabled && data.menuItems.isNotEmpty;
+    final freeKm = o.deliveryFeeTiers.where((t) => t.fee == 0).fold(0.0, (km, t) => max(km, t.maxKm));
+    final km = freeKm == freeKm.roundToDouble() ? freeKm.round() : freeKm;
+    return [
+      if (data.store.bannerUrl != null)
+        NetImage(data.resolveImageUrl(data.store.bannerUrl), radius: AppTheme.radius),
+      if (canOrder && o.pickupEnabled)
+        TextBanner(
+          icon: Solar.shop,
+          title: tr('Order ahead, skip the queue'),
+          detail: tr('Ready to pick up in about {n} min', {'n': o.prepTimeMinutes}),
+          photoUrl: photo(0),
+          onTap: () {
+            ref.read(cartProvider.notifier).setFulfillmentType('pickup');
+            openMenu(context, ref);
+          },
+        ),
+      if (canOrder && o.deliveryEnabled)
+        TextBanner(
+          icon: Solar.delivery,
+          title: tr('Delivered to your door'),
+          detail: freeKm > 0 ? tr('Free delivery within {n} km', {'n': km}) : tr('Order from home or work'),
+          photoUrl: photo(1),
+          onTap: () {
+            ref.read(cartProvider.notifier).setFulfillmentType('delivery');
+            openMenu(context, ref);
+          },
+        ),
+      if (!canOrder && data.store.bannerUrl == null)
+        TextBanner(
+          icon: Solar.shop,
+          title: tr('Welcome to {store}', {'store': data.store.name}),
+          detail: data.store.address,
+          photoUrl: photo(0),
+        ),
+    ];
   }
 }
 
@@ -153,12 +214,15 @@ class _BranchHeader extends ConsumerWidget {
     final o = data.ordering;
     return Row(
       children: [
+        const SizedBox(width: 20),
+        if (data.store.logo != null)
+          BrandMark(name: data.store.name, logoUrl: data.resolveImageUrl(data.store.logo), size: 46),
         Expanded(
           child: InkWell(
             onTap: several ? () => context.push('/branches') : null,
             borderRadius: BorderRadius.circular(AppTheme.radius),
             child: Padding(
-              padding: const EdgeInsets.fromLTRB(20, 10, 12, 10),
+              padding: EdgeInsets.fromLTRB(data.store.logo != null ? 12 : 0, 10, 12, 10),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
@@ -166,9 +230,12 @@ class _BranchHeader extends ConsumerWidget {
                     children: [
                       Flexible(
                         child: Text(data.store.name,
-                            maxLines: 1,
+                            maxLines: 2,
                             overflow: TextOverflow.ellipsis,
-                            style: const TextStyle(fontSize: 21, fontWeight: FontWeight.w700)),
+                            style: TextStyle(
+                                fontSize: switch (data.store.name.length) { > 28 => 15.5, > 22 => 17.5, _ => 21 },
+                                height: 1.25,
+                                fontWeight: FontWeight.w700)),
                       ),
                       if (several) ...[const SizedBox(width: 4), const AppIcon(Solar.down, size: 20)],
                     ],
@@ -192,8 +259,11 @@ class _BranchHeader extends ConsumerWidget {
 
 /// Pickup or delivery, with where the food goes underneath.
 class FulfillmentPicker extends ConsumerWidget {
-  const FulfillmentPicker({super.key, required this.ordering});
+  const FulfillmentPicker({super.key, required this.ordering, this.large = false});
   final OrderingConfig ordering;
+
+  /// Tall tiles with the icon on top, for the home page.
+  final bool large;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -210,17 +280,24 @@ class FulfillmentPicker extends ConsumerWidget {
             onTap: onTap,
             color: on ? brand : AppTheme.fill,
             padding: const EdgeInsets.all(14),
-            child: Row(
+            child: Flex(
+              direction: large ? Axis.vertical : Axis.horizontal,
+              mainAxisSize: large ? MainAxisSize.min : MainAxisSize.max,
+              crossAxisAlignment: large ? CrossAxisAlignment.start : CrossAxisAlignment.center,
               children: [
-                AppIcon(icon, size: 30, color: on ? Colors.white : brand),
-                const SizedBox(width: 10),
-                Expanded(
+                AppIcon(icon, size: large ? 44 : 30, color: on ? Colors.white : brand),
+                const SizedBox(width: 10, height: 10),
+                Flexible(
+                  flex: large ? 0 : 1,
+                  fit: large ? FlexFit.loose : FlexFit.tight,
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(title,
                           style: TextStyle(
-                              fontSize: 16, fontWeight: FontWeight.w700, color: on ? Colors.white : AppTheme.ink)),
+                              fontSize: large ? 18 : 16,
+                              fontWeight: FontWeight.w700,
+                              color: on ? Colors.white : AppTheme.ink)),
                       Text(detail,
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
@@ -239,7 +316,7 @@ class FulfillmentPicker extends ConsumerWidget {
     return Row(
       children: [
         if (ordering.pickupEnabled)
-          side('pickup', Solar.shop, tr('Pickup'), tr('About {n} min', {'n': ordering.prepTimeMinutes}),
+          side('pickup', Solar.shop, tr('Pickup'), tr('{n} min', {'n': ordering.prepTimeMinutes}),
               () => notifier.setFulfillmentType('pickup')),
         if (ordering.pickupEnabled && ordering.deliveryEnabled) const SizedBox(width: 10),
         if (ordering.deliveryEnabled)
@@ -328,37 +405,6 @@ class _Categories extends ConsumerWidget {
             ),
           );
         },
-      ),
-    );
-  }
-}
-
-class _OfferPanel extends StatelessWidget {
-  const _OfferPanel({required this.offer});
-  final Offer offer;
-
-  @override
-  Widget build(BuildContext context) {
-    final brand = Theme.of(context).colorScheme.primary;
-    return Panel(
-      color: AppTheme.tint(brand),
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
-      child: Row(
-        children: [
-          AppIcon(Solar.ticket, size: 32, color: brand),
-          const SizedBox(width: 14),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(offer.title, style: const TextStyle(fontSize: 16.5, fontWeight: FontWeight.w700)),
-                if (offer.description.isNotEmpty)
-                  Text(offer.description,
-                      style: const TextStyle(fontSize: 14.5, height: 1.35, color: AppTheme.muted)),
-              ],
-            ),
-          ),
-        ],
       ),
     );
   }

@@ -18,6 +18,7 @@ import 'screens/menu_screen.dart';
 import 'screens/orders_screen.dart';
 import 'screens/payment_screen.dart';
 import 'screens/points_screen.dart';
+import 'screens/promotions_screen.dart';
 import 'screens/splash_screen.dart';
 import 'theme/app_theme.dart';
 
@@ -60,6 +61,7 @@ final _router = GoRouter(
     ),
     GoRoute(path: '/branches', builder: (_, __) => const BranchesScreen()),
     GoRoute(path: '/points', builder: (_, __) => const PointsScreen()),
+    GoRoute(path: '/promotions', builder: (_, __) => const PromotionsScreen()),
     GoRoute(path: '/favourites', builder: (_, __) => const FavouritesScreen()),
     GoRoute(path: '/checkout', builder: (_, __) => const CheckoutScreen()),
     GoRoute(
