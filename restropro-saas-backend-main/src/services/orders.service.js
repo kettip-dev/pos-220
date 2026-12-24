@@ -223,25 +223,79 @@ const autoUnlinkTablesByOrderIdsDB = async (tenantId, orderIds, conn) => {
   }
 };
 
-exports.cancelOrderDB = async (orderIds, tenantId) => {
+/** Business-rule errors of the pay / cancel calls; sent to the client as-is. */
+const orderError = (code, message, status = 409, extra = {}) =>
+  Object.assign(new Error(message), { isOrderError: true, code, status, ...extra });
+
+/** Request body ids -> whole numbers only. */
+const cleanOrderIds = (exports.cleanOrderIds = (orderIds) => {
+  const ids = [...new Set((Array.isArray(orderIds) ? orderIds : [orderIds]).map(Number))];
+  if (!ids.length || ids.some((id) => !Number.isSafeInteger(id) || id <= 0)) {
+    throw orderError("INVALID_ORDER", "Unknown order.", 400);
+  }
+  return ids;
+});
+
+/**
+ * Cancel whole orders. Every line still on the order is written to
+ * pos_line_adjustments as a void, with the reason, who did it and which manager
+ * approved, so cancelled orders show up in the same reports as voided items.
+ */
+exports.cancelOrderDB = async (orderIds, tenantId, { reasonCode, note = null, username = null, approvedBy = null } = {}) => {
+  const ids = cleanOrderIds(orderIds);
+  const { validateVoidReason, insertAudit } = require("./line_adjustment.service");
+  validateVoidReason(reasonCode, note);
+  const cleanNote = note ? String(note).trim().slice(0, 255) || null : null;
+
   const conn = await getMySqlPromiseConnection();
   try {
-    const orderIdsText = orderIds.join(",");
-
-    await conn.query(
-      `UPDATE orders SET status = 'cancelled' WHERE id IN (${orderIdsText}) AND tenant_id = ?;`,
-      [tenantId]
+    await conn.beginTransaction();
+    const [orders] = await conn.query(
+      `SELECT id, payment_status FROM orders WHERE id IN (?) AND tenant_id = ? AND status <> 'cancelled' FOR UPDATE`,
+      [ids, tenantId]
     );
-    await conn.query(
-      `UPDATE order_items SET status = 'cancelled' WHERE order_id IN (${orderIdsText}) AND tenant_id = ?;`,
-      [tenantId]
-    );
+    if (orders.length) {
+      const open = orders.map((o) => o.id);
+      // A paid bill keeps its money until it is refunded, so nothing is written off here.
+      const paid = new Set(orders.filter((o) => o.payment_status === "paid").map((o) => o.id));
+      const [items] = await conn.query(
+        `SELECT oi.id, oi.order_id, oi.item_id, oi.price, oi.quantity, oi.fire_status, mi.title
+         FROM order_items oi
+         LEFT JOIN menu_items mi ON mi.id = oi.item_id AND mi.tenant_id = oi.tenant_id
+         WHERE oi.order_id IN (?) AND oi.tenant_id = ? AND oi.status <> 'cancelled'
+         FOR UPDATE OF oi`,
+        [open, tenantId]
+      );
+      for (const item of items) {
+        await insertAudit(conn, tenantId, {
+          action: "void",
+          reasonCode,
+          note: cleanNote ? `Order cancelled: ${cleanNote}` : "Order cancelled",
+          orderId: item.order_id,
+          orderItemId: item.id,
+          itemId: item.item_id,
+          itemTitle: item.title,
+          quantity: item.quantity,
+          amount: paid.has(item.order_id) ? 0 : Number(item.price || 0) * Number(item.quantity || 1),
+          sentToKitchen: item.fire_status !== "held",
+          performedBy: username,
+          approvedBy,
+        });
+      }
+      await conn.query(`UPDATE orders SET status = 'cancelled' WHERE id IN (?) AND tenant_id = ?`, [open, tenantId]);
+      await conn.query(
+        `UPDATE order_items
+         SET status = 'cancelled', adjust_type = 'void', adjust_reason = ?, adjust_note = ?,
+             adjusted_by = ?, adjust_approved_by = ?, adjusted_at = NOW()
+         WHERE order_id IN (?) AND tenant_id = ? AND status <> 'cancelled'`,
+        [reasonCode, cleanNote, username, approvedBy, open, tenantId]
+      );
+    }
+    await conn.commit();
 
-    await autoUnlinkTablesByOrderIdsDB(tenantId, orderIds, conn);
-
-    return;
+    await autoUnlinkTablesByOrderIdsDB(tenantId, ids, conn);
   } catch (error) {
-    console.error(error);
+    await conn.rollback();
     throw error;
   } finally {
     conn.release();
@@ -569,11 +623,55 @@ exports.getOrdersPaymentSummaryDB = async (orderIdsToFindSummary, tenantId) => {
  * tender lines (split tender, cash tendered/change) are checked against the
  * server-verified total and written to the drawer ledger in this transaction.
  * `register.reservedPoints` = { points, discount } already taken from the balance.
+ * `register.settleOrderIds`: open orders this invoice pays. They are locked,
+ * checked and marked paid in this same transaction, so one bill can never get
+ * two invoices. When the same payment (`register.clientPaymentId`) was already
+ * saved, nothing is written and `{ duplicateOf: invoiceId }` is returned.
  */
+const settleCheckTx = async (conn, tenantId, orderIds, clientPaymentId) => {
+  const [orders] = await conn.query(
+    `SELECT id, status, payment_status, invoice_id FROM orders WHERE id IN (?) AND tenant_id = ? FOR UPDATE`,
+    [orderIds, tenantId]
+  );
+  if (orders.length !== orderIds.length) throw orderError("INVALID_ORDER", "Unknown order.", 404);
+
+  const paid = orders.filter((o) => o.payment_status === "paid");
+  if (paid.length) {
+    const invoiceId = paid.find((o) => o.invoice_id)?.invoice_id || null;
+    if (clientPaymentId && invoiceId && paid.length === orders.length && orders.every((o) => o.invoice_id === invoiceId)) {
+      const [[invoice]] = await conn.query(
+        `SELECT id FROM invoices WHERE id = ? AND tenant_id = ? AND client_payment_id = ?`,
+        [invoiceId, tenantId, clientPaymentId]
+      );
+      if (invoice) return invoiceId;
+    }
+    throw orderError(
+      "ORDER_ALREADY_PAID",
+      invoiceId ? `This bill is already paid (invoice #${invoiceId}).` : "This bill is already paid.",
+      409,
+      { invoiceId }
+    );
+  }
+  if (orders.some((o) => o.status === "cancelled")) {
+    throw orderError("ORDER_CANCELLED", "This order was cancelled. Open the bill again.");
+  }
+  return null;
+};
+
 exports.createInvoiceDB = async (subtotal, taxTotal, serviceChargeTotal, total, date, selectedPaymentType, tenantId, username = null, discountType = null, discountValue = 0, discountTotal = null, appliedPromotions = null, promotionDiscountTotal = 0, loyaltyPointsRedeemed = 0, customerPhone = null, orderId = null, customerGroupId = null, customerGroupName = null, customerGroupDiscountTotal = 0, register = null) => {
   const conn = await getMySqlPromiseConnection();
   try {
     await conn.beginTransaction();
+
+    const settleIds = register?.settleOrderIds ? cleanOrderIds(register.settleOrderIds) : null;
+    const clientPaymentId = register?.clientPaymentId ? String(register.clientPaymentId).slice(0, 64) : null;
+    if (settleIds) {
+      const duplicateOf = await settleCheckTx(conn, tenantId, settleIds, clientPaymentId);
+      if (duplicateOf) {
+        await conn.rollback();
+        return { duplicateOf };
+      }
+    }
 
     let invoiceId = 0;
 
@@ -652,9 +750,9 @@ exports.createInvoiceDB = async (subtotal, taxTotal, serviceChargeTotal, total, 
 
     const sql = `
     INSERT INTO invoices
-    (id, sub_total, tax_total, service_charge_total, discount_type, discount_value, discount_total, applied_promotions, promotion_discount_total, customer_group_id, customer_group_name, customer_group_discount_total, loyalty_points_redeemed, loyalty_discount_amount, loyalty_points_earned, total, created_at, payment_type_id, tenant_id, created_by, customer_phone, register_session_id)
+    (id, sub_total, tax_total, service_charge_total, discount_type, discount_value, discount_total, applied_promotions, promotion_discount_total, customer_group_id, customer_group_name, customer_group_discount_total, loyalty_points_redeemed, loyalty_discount_amount, loyalty_points_earned, total, created_at, payment_type_id, tenant_id, created_by, customer_phone, register_session_id, client_payment_id)
     VALUES
-    (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+    (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
     `;
 
     await conn.query(sql, [
@@ -680,6 +778,7 @@ exports.createInvoiceDB = async (subtotal, taxTotal, serviceChargeTotal, total, 
       username,
       customerPhone || null,
       register?.session?.id || null,
+      clientPaymentId,
     ]);
 
     // Gift card tenders: check and deduct the card balance in this transaction.
@@ -702,11 +801,15 @@ exports.createInvoiceDB = async (subtotal, taxTotal, serviceChargeTotal, total, 
 
     await conn.query("INSERT INTO invoice_sequences ( sequence_no, tenant_id) VALUES (?, ?) ON DUPLICATE KEY UPDATE sequence_no = VALUES(sequence_no);", [invoiceId, tenantId]);
 
+    if (settleIds) {
+      await markOrdersPaidTx(conn, { tenantId, orderIds: settleIds, invoiceId, customerGroupId, customerGroupName, customerGroupDiscountTotal });
+    }
+
     await conn.commit();
 
     return invoiceId;
   } catch (error) {
-    console.error(error);
+    if (!error?.isOrderError) console.error(error);
     await conn.rollback();
     throw error;
   } finally {
@@ -714,42 +817,58 @@ exports.createInvoiceDB = async (subtotal, taxTotal, serviceChargeTotal, total, 
   }
 }
 
-exports.completeOrdersAndSaveInvoiceIdDB = async (orderIds, invoiceId, tenantId, customerGroupId = null, customerGroupName = null, customerGroupDiscountTotal = 0) => {
+const markOrdersPaidTx = async (conn, { tenantId, orderIds, invoiceId, customerGroupId, customerGroupName, customerGroupDiscountTotal }) => {
+  let sql = `UPDATE orders SET status = 'completed', payment_status = 'paid', invoice_id = ?`;
+  const params = [invoiceId];
+  if (customerGroupId || customerGroupName || Number(customerGroupDiscountTotal) > 0) {
+    sql += `, customer_group_id = ?, customer_group_name = ?, customer_group_discount_total = ?`;
+    params.push(
+      customerGroupId ? Number(customerGroupId) : null,
+      customerGroupName || null,
+      Number(customerGroupDiscountTotal || 0)
+    );
+  }
+  await conn.query(`${sql} WHERE id IN (?) AND tenant_id = ?`, [...params, orderIds, tenantId]);
+};
+
+/** After a bill is paid: new table PIN and merged tables separated. */
+exports.releaseTablesOfOrdersDB = async (orderIds, tenantId) => {
+  const ids = cleanOrderIds(orderIds);
   const conn = await getMySqlPromiseConnection();
   try {
-
-    const orderIdsText = orderIds.join(",");
-
-    let sql = `
-    UPDATE orders SET
-    status = 'completed', payment_status = 'paid', invoice_id = ?
-    `;
-    const params = [invoiceId];
-
-    if (customerGroupId || customerGroupName || Number(customerGroupDiscountTotal) > 0) {
-      sql += `, customer_group_id = ?, customer_group_name = ?, customer_group_discount_total = ?`;
-      params.push(
-        customerGroupId ? Number(customerGroupId) : null,
-        customerGroupName || null,
-        Number(customerGroupDiscountTotal || 0)
-      );
-    }
-
-    sql += ` WHERE id IN (${orderIdsText}) AND tenant_id = ?;`;
-    params.push(tenantId);
-
-    await conn.query(sql, params);
-    await rotateTablePinsByOrderIdsDB(tenantId, orderIds);
-    await autoUnlinkTablesByOrderIdsDB(tenantId, orderIds, conn);
-
-    return;
-  } catch (error) {
-    console.error(error);
-    throw error;
+    await rotateTablePinsByOrderIdsDB(tenantId, ids);
+    await autoUnlinkTablesByOrderIdsDB(tenantId, ids, conn);
   } finally {
     conn.release();
   }
-}
+};
+
+/** For a bill already claimed elsewhere (customer-app orders). Everyone else passes settleOrderIds to createInvoiceDB. */
+exports.completeOrdersAndSaveInvoiceIdDB = async (orderIds, invoiceId, tenantId, customerGroupId = null, customerGroupName = null, customerGroupDiscountTotal = 0) => {
+  const ids = cleanOrderIds(orderIds);
+  const conn = await getMySqlPromiseConnection();
+  try {
+    await markOrdersPaidTx(conn, { tenantId, orderIds: ids, invoiceId, customerGroupId, customerGroupName, customerGroupDiscountTotal });
+  } finally {
+    conn.release();
+  }
+  await exports.releaseTablesOfOrdersDB(ids, tenantId);
+};
+
+/** Invoice written for a terminal-side payment id, or null. */
+exports.findInvoiceByClientPaymentIdDB = async (tenantId, clientPaymentId) => {
+  if (!clientPaymentId) return null;
+  const conn = await getMySqlPromiseConnection();
+  try {
+    const [[row]] = await conn.query(
+      `SELECT id FROM invoices WHERE tenant_id = ? AND client_payment_id = ? LIMIT 1`,
+      [tenantId, String(clientPaymentId).slice(0, 64)]
+    );
+    return row?.id || null;
+  } finally {
+    conn.release();
+  }
+};
 
 exports.updateOrderCustomerDB = async (orderId, customerPhone, customerType, tenantId) => {
   const conn = await getMySqlPromiseConnection();

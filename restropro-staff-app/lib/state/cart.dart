@@ -1,4 +1,5 @@
 import 'package:flutter/foundation.dart';
+import 'package:uuid/uuid.dart';
 import '../l10n/l10n.dart';
 
 import '../models/cart.dart';
@@ -19,6 +20,19 @@ extension DiningTypeLabel on DiningType {
 /// The ticket being built on the order screen.
 class Cart extends ChangeNotifier {
   final List<CartLine> lines = [];
+
+  /// One id for this exact ticket. Sending it again after an error uses the
+  /// same id, so the server cannot make a second order; any change to the
+  /// ticket starts a new one.
+  String get saleId => _saleId ??= const Uuid().v4();
+  String? _saleId;
+
+  @override
+  void notifyListeners() {
+    _saleId = null;
+    super.notifyListeners();
+  }
+
   DiningType dining = DiningType.dinein;
   StoreTable? table;
   int guests = 0;

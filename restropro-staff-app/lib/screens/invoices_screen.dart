@@ -16,7 +16,7 @@ import '../models/receipt.dart';
 import '../state/pos_data.dart';
 import '../state/session.dart';
 import '../widgets/common.dart';
-import 'register_screen.dart' show askManagerPin;
+import '../widgets/staff_pin.dart' show askManagerPin;
 
 /// Paid bills: today / this week / this month, search, reprint, void, refund.
 class InvoicesScreen extends StatefulWidget {

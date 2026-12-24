@@ -99,7 +99,7 @@ class StaffApi {
   }
 
   Map<String, dynamic> _orderBody(Cart cart) => {
-        'clientOrderId': _uuid.v4(),
+        'clientOrderId': cart.saleId,
         'cart': _sendCart(cart),
         'deliveryType': cart.dining.name,
         'customerType': cart.customer == null ? 'WALKIN' : 'CUSTOMER',
@@ -215,7 +215,7 @@ class StaffApi {
     try {
       r = await api.post('/pos/create-order', body);
     } on ApiException catch (e) {
-      if (!e.isNetwork) rethrow;
+      if (!e.isTemporary) rethrow;
       await OfflineQueue.instance
           .add('/pos/create-order', body, _offlineLabel(cart));
       return OrderResult(tokenNo: '—', offline: true);
@@ -256,7 +256,7 @@ class StaffApi {
           cart.room == null &&
           loyaltyPoints == 0 &&
           payments.every((p) => p.giftCardCode == null);
-      if (!e.isNetwork || !simple) rethrow;
+      if (!e.isTemporary || !simple) rethrow;
       await OfflineQueue.instance
           .add('/pos/create-order-and-invoice', body, _offlineLabel(cart));
       return OrderResult(tokenNo: '—', offline: true);
@@ -289,15 +289,19 @@ class StaffApi {
     );
   }
 
-  /// Settle open orders (e.g. a table's bill).
+  /// Settle open orders (e.g. a table's bill). [paymentId] stays the same when
+  /// this payment is sent again: the server then answers with the invoice it
+  /// already made instead of making a second one.
   Future<dynamic> payOrders(List<int> orderIds, PaymentSummary s,
       double discount, List<PaymentLine> payments,
-      {int loyaltyPoints = 0,
+      {required String paymentId,
+      int loyaltyPoints = 0,
       Customer? customer,
       Map<String, dynamic>? payLater}) async {
     final total =
         round2((s.total - discount).clamp(0, double.infinity).toDouble());
     final r = await api.post('/orders/complete-and-pay-order', {
+      'clientPaymentId': paymentId,
       'orderIds': orderIds,
       'subTotal': s.subtotal,
       'taxTotal': s.tax,
@@ -328,8 +332,29 @@ class StaffApi {
     );
   }
 
-  Future<void> cancelOrders(List<int> orderIds) =>
-      api.post('/orders/cancel', {'orderIds': orderIds});
+  /// Cancel whole orders. The reason, who did it and who approved are saved.
+  Future<void> cancelOrders(List<int> orderIds,
+          {required String reasonCode, String? note, String? managerPin}) =>
+      api.post('/orders/cancel', {
+        'orderIds': orderIds,
+        'reasonCode': reasonCode,
+        if (note != null && note.isNotEmpty) 'note': note,
+        if (managerPin != null) 'managerPin': managerPin,
+      });
+
+  /// Void some or all of one line that was already sent to the kitchen.
+  Future<void> voidSentItem(int orderItemId,
+          {required int quantity,
+          required String reasonCode,
+          String? note,
+          String? managerPin}) =>
+      api.post('/pos/order-items/$orderItemId/adjust', {
+        'action': 'void',
+        'quantity': quantity,
+        'reasonCode': reasonCode,
+        if (note != null && note.isNotEmpty) 'note': note,
+        if (managerPin != null) 'managerPin': managerPin,
+      });
 
   /// Approve a comp / discount on an unsent ticket line. Returns the
   /// single-use approval token the server checks when the order is created.
@@ -595,11 +620,11 @@ class StaffApi {
   }
 
   Future<Map<String, dynamic>> openRegister(int registerId, double float,
-      {double floatKhr = 0}) async {
+      {double floatSecondary = 0}) async {
     final r = await api.post('/register/sessions/open', {
       'registerId': registerId,
       'floatPrimary': float,
-      'floatSecondary': floatKhr
+      'floatSecondary': floatSecondary
     });
     return Map<String, dynamic>.from(r['session'] ?? {});
   }
@@ -611,19 +636,20 @@ class StaffApi {
   /// type: PAY_IN, PAY_OUT, DROP or NO_SALE.
   Future<void> cashMovement(
           int sessionId, String type, double amount, String reason,
-          {double amountKhr = 0}) =>
+          {double amountSecondary = 0, String? managerPin}) =>
       api.post('/register/sessions/$sessionId/movements', {
         'type': type,
         'amountPrimary': amount,
-        'amountSecondary': amountKhr,
-        'reason': reason
+        'amountSecondary': amountSecondary,
+        'reason': reason,
+        if (managerPin != null) 'managerPin': managerPin,
       });
 
   Future<Map<String, dynamic>> closeRegister(int sessionId, double counted,
-      {double countedKhr = 0, String? note, String? managerPin}) async {
+      {double countedSecondary = 0, String? note, String? managerPin}) async {
     final r = await api.post('/register/sessions/$sessionId/close', {
       'countedPrimary': counted,
-      'countedSecondary': countedKhr,
+      'countedSecondary': countedSecondary,
       'note': note,
       if (managerPin != null) 'managerPin': managerPin,
     });

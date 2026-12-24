@@ -49,6 +49,9 @@ function validateInput({ action, reasonCode, note, discountType, discountValue }
   }
 }
 
+/** Reason check for cancelling a whole order (same reasons as voiding an item). */
+exports.validateVoidReason = (reasonCode, note) => validateInput({ action: "void", reasonCode, note });
+
 async function insertAudit(conn, tenantId, row) {
   const [res] = await conn.query(
     `INSERT INTO pos_line_adjustments
@@ -72,6 +75,7 @@ async function insertAudit(conn, tenantId, row) {
   );
   return res.insertId;
 }
+exports.insertAudit = insertAudit;
 
 /**
  * Approve a comp / discount on a cart line that has not been sent yet.

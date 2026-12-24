@@ -899,6 +899,9 @@
     "try_again_message": "Try Again!"
   },
   "orders": {
+    "cancel_needs_manager": "A manager PIN is required to cancel an order.",
+    "cancel_note": "Note (optional)",
+    "cancel_note_required": "Write the reason",
     "showing_count_one": "Showing {{count}} order",
     "showing_count_other": "Showing {{count}} orders",
     "back_to_top": "Back to top",

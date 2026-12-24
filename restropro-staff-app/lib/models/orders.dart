@@ -15,8 +15,15 @@ class OrderLine {
     this.seat,
     this.held = false,
     this.stationId,
+    this.isCombo = false,
+    this.comboId,
   });
   final int? stationId;
+
+  /// A combo's price line, and for each dish in a combo the id of that line.
+  /// The server cancels a combo as a whole, through its price line.
+  final bool isCombo;
+  final int? comboId;
   final int? course;
   final int? seat;
 
@@ -46,6 +53,10 @@ class OrderLine {
         course: toInt(j['course']) > 0 ? toInt(j['course']) : null,
         seat: toInt(j['seat_no']) > 0 ? toInt(j['seat_no']) : null,
         held: j['fire_status'] == 'held',
+        isCombo: toInt(j['is_combo_parent']) == 1,
+        comboId: toInt(j['combo_parent_id']) > 0
+            ? toInt(j['combo_parent_id'])
+            : null,
         stationId: toInt(j['kitchen_station_id']) > 0
             ? toInt(j['kitchen_station_id'])
             : null,

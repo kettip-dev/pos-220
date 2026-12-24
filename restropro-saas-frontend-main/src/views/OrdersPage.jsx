@@ -58,6 +58,7 @@ import OrderCard, {
   getElapsedMinutes,
 } from "../components/orders/OrderCard";
 import OrderDetailsDrawer from "../components/orders/OrderDetailsDrawer";
+import CancelOrderModal from "../components/orders/CancelOrderModal";
 import POSPaymentDrawer from "../components/pos/POSPaymentDrawer";
 import POSSplitBillDrawer from "../components/pos/POSSplitBillDrawer";
 
@@ -852,7 +853,13 @@ export default function OrdersPage() {
     } catch (error) {
       console.error(error);
       toast.error(error?.response?.data?.message || t("orders.error_processing_request"));
-      setPaymentDrawerState((prev) => ({ ...prev, isSubmitting: false }));
+      // Paid on another device, or by a tap whose reply never came back.
+      const settled = error?.response?.data?.code === "ORDER_ALREADY_PAID";
+      setPaymentDrawerState((prev) => ({ ...prev, isSubmitting: false, ...(settled ? { isOpen: false } : {}) }));
+      if (settled) {
+        setSelectedOrderGroup(null);
+        refreshOrders();
+      }
     }
   };
 
@@ -883,23 +890,29 @@ export default function OrdersPage() {
 
   const btnShowCancelOrderModal = (orderIds) => {
     setState((prev) => ({ ...prev, cancelOrderIds: orderIds }));
-    document.getElementById("modal-order-cancel").showModal();
   };
 
-  const btnCancelOrder = async () => {
+  // Returns "pin" when a manager still has to approve, otherwise the modal is done.
+  const btnCancelOrder = async (details) => {
     try {
       toast.loading(t("orders.loading_message"));
-      const res = await cancelKitchenOrder(state.cancelOrderIds);
+      const res = await cancelKitchenOrder(state.cancelOrderIds, details);
       toast.dismiss();
 
       if (res.status === 200) {
         toast.success(res.data.message);
+        setState((prev) => ({ ...prev, cancelOrderIds: [] }));
         sendOrderUpdateEvent();
         setSelectedOrderGroup(null);
         refreshOrders();
       }
     } catch (error) {
       toast.dismiss();
+      const code = error?.response?.data?.code;
+      if (code === "MANAGER_PIN_REQUIRED" || code === "INVALID_MANAGER_PIN") {
+        if (code === "INVALID_MANAGER_PIN") toast.error(error.response.data.message);
+        return "pin";
+      }
       console.error(error);
       toast.error(error?.response?.data?.message || t("orders.error_processing_request"));
     }
@@ -1546,34 +1559,11 @@ export default function OrdersPage() {
         }
       />
 
-      {/* ── Confirmation Modal: Cancel Order ── */}
-      <dialog id="modal-order-cancel" className="modal">
-        <div className="modal-box border border-slate-200 dark:border-zinc-800 rounded-3xl bg-white dark:bg-zinc-900 p-6">
-          <h3 className="font-black text-lg text-slate-900 dark:text-white">
-            {t("orders.alert")}
-          </h3>
-          <p className="py-3 text-sm text-slate-600 dark:text-zinc-300">
-            {t("orders.cancel_order_alert")}
-          </p>
-          <div className="modal-action">
-            <form method="dialog" className="flex items-center gap-2">
-              <button className="min-h-[42px] px-4 py-2 rounded-xl border border-slate-200 dark:border-zinc-700 bg-slate-100 dark:bg-zinc-800 text-slate-700 dark:text-zinc-200 text-xs font-bold transition active:scale-95 cursor-pointer">
-                {t("orders.dismiss")}
-              </button>
-              <button
-                type="button"
-                onClick={() => {
-                  document.getElementById("modal-order-cancel").close();
-                  btnCancelOrder();
-                }}
-                className="min-h-[42px] px-4 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold transition active:scale-95 cursor-pointer"
-              >
-                {t("orders.confirm")}
-              </button>
-            </form>
-          </div>
-        </div>
-      </dialog>
+      <CancelOrderModal
+        orderIds={state.cancelOrderIds}
+        onClose={() => setState((prev) => ({ ...prev, cancelOrderIds: [] }))}
+        onConfirm={btnCancelOrder}
+      />
 
       {/* ── Confirmation Modal: Charge to Room ── */}
       <dialog id="modal-charge-to-room" className="modal">

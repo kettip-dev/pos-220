@@ -17,6 +17,7 @@ import '../widgets/common.dart';
 import '../widgets/table_picker.dart';
 import '../widgets/bill_print.dart';
 import '../widgets/print_helpers.dart';
+import '../widgets/void_sheet.dart';
 import '../core/print_service.dart';
 import 'order_screen.dart';
 import 'payment_screen.dart';
@@ -487,6 +488,78 @@ class _TableDetailScreenState extends State<TableDetailScreen>
     refresh(silent: true);
   }
 
+  Future<void> _cancelOrder(KitchenOrder o) async {
+    final api = context.read<StaffApi>();
+    final done = await showVoidSheet(context,
+        title: '${tr('Cancel order')} #${o.tokenNo}',
+        subtitle: tr('The kitchen will stop preparing this order.'),
+        action: tr('Cancel order'),
+        onSubmit: (
+                {required quantity, required reasonCode, note, managerPin}) =>
+            api.cancelOrders([o.id],
+                reasonCode: reasonCode, note: note, managerPin: managerPin));
+    if (done == null || !mounted) return;
+    _printVoid(o, [
+      for (final l in o.items)
+        if (l.status != 'cancelled') (l, l.quantity)
+    ]);
+    showMessage(context, tr('Order cancelled'));
+    refresh(silent: true);
+  }
+
+  Future<void> _cancelItem(KitchenOrder o, OrderLine l) async {
+    final api = context.read<StaffApi>();
+    final isLast = o.items
+        .where(
+            (x) => x.status != 'cancelled' && x.id != l.id && x.comboId != l.id)
+        .isEmpty;
+    final qty = await showVoidSheet(context,
+        title: '${tr('Cancel item')}: ${l.title}',
+        subtitle: '${t.title} · #${o.tokenNo}',
+        action: tr('Cancel item'),
+        // The server only cancels a combo line as a whole.
+        maxQuantity: l.isCombo ? 1 : l.quantity,
+        onSubmit: (
+                {required quantity, required reasonCode, note, managerPin}) =>
+            // Nothing would be left on the order, so cancel all of it.
+            // Otherwise an empty order keeps the table busy.
+            isLast && (l.isCombo || quantity >= l.quantity)
+                ? api.cancelOrders([o.id],
+                    reasonCode: reasonCode, note: note, managerPin: managerPin)
+                : api.voidSentItem(l.id,
+                    quantity: quantity,
+                    reasonCode: reasonCode,
+                    note: note,
+                    managerPin: managerPin));
+    if (qty == null || !mounted) return;
+    _printVoid(
+        o,
+        l.isCombo
+            ? [
+                for (final x in o.items)
+                  if (x.comboId == l.id && x.status != 'cancelled')
+                    (x, x.quantity)
+              ]
+            : [(l, qty)]);
+    showMessage(context, tr('Item cancelled'));
+    refresh(silent: true);
+  }
+
+  /// Tells the kitchen on paper to stop. Held courses were never printed and
+  /// served food is already gone, so neither needs a ticket.
+  void _printVoid(KitchenOrder o, List<(OrderLine, int)> lines) =>
+      printKitchenAndReport(context,
+          tokenNo: o.tokenNo,
+          typeLabel: tr('Dine-in'),
+          tableTitle: t.title,
+          kot: (
+            lines: [
+              for (final (l, qty) in lines)
+                if (!l.held && l.status != 'delivered') kotFromOrder(l, qty)
+            ],
+            banner: 'VOID'
+          ));
+
   Future<void> _fire(KitchenOrder o) async {
     final held = o.items.where((l) => l.held).map((l) => l.course ?? 2);
     if (held.isEmpty) return;
@@ -751,16 +824,7 @@ class _TableDetailScreenState extends State<TableDetailScreen>
           if (widget.cashier && !paid)
             IconButton(
               tooltip: tr('Cancel order'),
-              onPressed: () async {
-                if (await _confirm(
-                        'Cancel token #${o.tokenNo}?',
-                        'The kitchen will stop preparing this order.',
-                        tr('Cancel order'),
-                        danger: true) &&
-                    mounted) {
-                  await _run(() => api.cancelOrders([o.id]), 'Order cancelled');
-                }
-              },
+              onPressed: () => _cancelOrder(o),
               icon: const AppIcon(Icons.close, size: 20, color: _slate),
             ),
         ]),
@@ -855,6 +919,17 @@ class _TableDetailScreenState extends State<TableDetailScreen>
                     ),
                   ),
               ]),
+              if (widget.cashier && !paid)
+                l.status == 'cancelled' || l.comboId != null
+                    ? const SizedBox(width: 44)
+                    : IconButton(
+                        tooltip: tr('Cancel item'),
+                        constraints:
+                            const BoxConstraints(minWidth: 44, minHeight: 44),
+                        onPressed: () => _cancelItem(o, l),
+                        icon: const AppIcon(Icons.remove_circle_outline,
+                            size: 20, color: _slate),
+                      ),
             ]),
           ),
       ]),

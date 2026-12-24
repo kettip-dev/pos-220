@@ -11,6 +11,7 @@ import '../models/pos_extras.dart';
 import '../state/pos_data.dart';
 import '../state/session.dart';
 import '../widgets/common.dart';
+import '../widgets/staff_pin.dart';
 
 /// Cash drawer shift: open with a float, pay in / pay out, see expected cash,
 /// close with a blind count (same endpoints as the web register).
@@ -61,42 +62,44 @@ class _RegisterScreenState extends State<RegisterScreen> {
     }
   }
 
-  Future<double?> _askAmount(String title,
+  /// The drawer's second currency: riel in a dollar store, dollars in a riel
+  /// store, none anywhere else. An open session knows its own.
+  String? get _secondary {
+    final s = _summary;
+    if (s != null) return s['secondary_currency']?.toString();
+    return switch (context.read<PosData>().currency) {
+      '\$' => 'KHR',
+      '៛' => 'USD',
+      _ => null,
+    };
+  }
+
+  String _money2(num v) => _secondary == 'USD'
+      ? Money('\$').format(v)
+      : context.read<PosData>().money.khr(v);
+
+  /// "$50.00 + ៛20,000"
+  String _both(dynamic primary, dynamic secondary) {
+    final m = context.read<PosData>().money;
+    final s2 = toDouble(secondary);
+    return _secondary == null || s2 == 0
+        ? m.format(toDouble(primary))
+        : '${m.format(toDouble(primary))} + ${_money2(s2)}';
+  }
+
+  Future<({double primary, double secondary, String reason})?> _askAmount(
+      String title,
       {String? hint,
-      bool withReason = false,
-      TextEditingController? reason}) async {
-    final c = TextEditingController();
-    return showDialog<double>(
+      bool withReason = false}) {
+    final data = context.read<PosData>();
+    return showDialog(
       context: context,
-      builder: (ctx) => AlertDialog(
-        title: Text(title),
-        content: Column(mainAxisSize: MainAxisSize.min, children: [
-          TextField(
-            controller: c,
-            autofocus: true,
-            keyboardType: const TextInputType.numberWithOptions(decimal: true),
-            decoration: InputDecoration(
-                labelText: 'Amount (${context.read<PosData>().currency})',
-                helperText: hint,
-                border: const OutlineInputBorder()),
-          ),
-          if (withReason) ...[
-            const SizedBox(height: 12),
-            TextField(
-                controller: reason,
-                decoration: InputDecoration(
-                    labelText: tr('Reason'), border: OutlineInputBorder())),
-          ],
-        ]),
-        actions: [
-          TextButton(
-              onPressed: () => Navigator.pop(ctx), child: Text(tr('Cancel'))),
-          FilledButton(
-              onPressed: () =>
-                  Navigator.pop(ctx, double.tryParse(c.text) ?? -1),
-              child: Text(tr('OK'))),
-        ],
-      ),
+      builder: (_) => CashCountDialog(
+          title: title,
+          hint: hint,
+          withReason: withReason,
+          primary: data.currency,
+          secondary: _secondary),
     );
   }
 
@@ -113,10 +116,11 @@ class _RegisterScreenState extends State<RegisterScreen> {
     }
     final float = await _askAmount('Open ${r.name}',
         hint: 'Cash in the drawer to start (float)');
-    if (float == null || float < 0) return;
+    if (float == null) return;
     setState(() => _busy = true);
     try {
-      await api.openRegister(r.id, float);
+      await api.openRegister(r.id, float.primary,
+          floatSecondary: float.secondary);
       await session.setRegister(r.id);
       await _load();
       if (mounted) showMessage(context, '${r.name} is open');
@@ -130,20 +134,27 @@ class _RegisterScreenState extends State<RegisterScreen> {
   Future<void> _movement(String type) async {
     final sid = _sessionId;
     if (sid == null) return;
-    final reason = TextEditingController();
-    final amount = await _askAmount(
+    final input = await _askAmount(
         type == 'PAY_IN'
             ? tr('Cash in')
             : (type == 'PAY_OUT' ? tr('Cash out') : tr('Cash drop')),
-        withReason: true,
-        reason: reason);
-    if (amount == null || amount <= 0 || !mounted) return;
-    if (reason.text.trim().isEmpty && type != 'DROP') {
+        withReason: true);
+    if (input == null || !mounted) return;
+    if (input.primary <= 0 && input.secondary <= 0) {
+      return showMessage(context, tr('Enter an amount'), error: true);
+    }
+    if (input.reason.isEmpty && type != 'DROP') {
       return showMessage(context, tr('A reason is required'), error: true);
     }
+    final api = context.read<StaffApi>();
     try {
-      await context.read<StaffApi>().cashMovement(sid, type, amount,
-          reason.text.trim().isEmpty ? 'Cash drop' : reason.text.trim());
+      final done = await withManagerPin(
+          context,
+          (pin) => api.cashMovement(sid, type, input.primary,
+              input.reason.isEmpty ? 'Cash drop' : input.reason,
+              amountSecondary: input.secondary, managerPin: pin),
+          tr('Taking cash out of the drawer needs a manager.'));
+      if (!done) return;
       await _load();
       if (mounted) showMessage(context, tr('Recorded'));
     } on ApiException catch (e) {
@@ -156,17 +167,17 @@ class _RegisterScreenState extends State<RegisterScreen> {
     if (sid == null) return;
     final counted = await _askAmount(tr('Close register'),
         hint: 'Count the cash in the drawer');
-    if (counted == null || counted < 0 || !mounted) return;
+    if (counted == null || !mounted) return;
     final api = context.read<StaffApi>();
     final session = context.read<Session>();
     String? pin;
     while (true) {
       try {
-        final sum = await api.closeRegister(sid, counted, managerPin: pin);
+        final sum = await api.closeRegister(sid, counted.primary,
+            countedSecondary: counted.secondary, managerPin: pin);
         await session.setRegister(null);
         if (!mounted) return;
         final cash = Map<String, dynamic>.from(sum['cash'] ?? {});
-        final m = context.read<PosData>().money;
         await showDialog(
           context: context,
           builder: (ctx) => AlertDialog(
@@ -176,10 +187,11 @@ class _RegisterScreenState extends State<RegisterScreen> {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(
-                      'Expected: ${m.format(toDouble(cash['expected_primary']))}'),
-                  Text('Counted: ${m.format(counted)}'),
+                      '${tr('Expected')}: ${_both(cash['expected_primary'], cash['expected_secondary'])}'),
                   Text(
-                      'Difference: ${m.format(toDouble((sum['variance'] ?? {})['primary'] ?? cash['variance_primary']))}',
+                      '${tr('Counted')}: ${_both(counted.primary, counted.secondary)}'),
+                  Text(
+                      '${tr('Difference')}: ${_both(cash['variance_primary'], cash['variance_secondary'])}',
                       style: const TextStyle(fontWeight: FontWeight.w800)),
                 ]),
             actions: [
@@ -321,14 +333,21 @@ class _RegisterScreenState extends State<RegisterScreen> {
               Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
             Text(tr('Cash drawer'),
                 style: TextStyle(fontWeight: FontWeight.w800)),
-            row('Opening float',
-                m.format(toDouble(cash['opening_float_primary']))),
-            row('Cash sales', m.format(toDouble(cash['cash_sales_primary']))),
-            row(tr('Cash in'), m.format(toDouble(cash['pay_in_primary']))),
-            row(tr('Cash out'), m.format(toDouble(cash['pay_out_primary']))),
+            row(
+                'Opening float',
+                _both(cash['opening_float_primary'],
+                    cash['opening_float_secondary'])),
+            row(
+                'Cash sales',
+                _both(
+                    cash['cash_sales_primary'], cash['cash_sales_secondary'])),
+            row(tr('Cash in'),
+                _both(cash['pay_in_primary'], cash['pay_in_secondary'])),
+            row(tr('Cash out'),
+                _both(cash['pay_out_primary'], cash['pay_out_secondary'])),
             if (cash['expected_primary'] != null)
               row('Expected in drawer',
-                  m.format(toDouble(cash['expected_primary'])),
+                  _both(cash['expected_primary'], cash['expected_secondary']),
                   bold: true),
           ]),
         ),
@@ -376,32 +395,108 @@ class _RegisterScreenState extends State<RegisterScreen> {
   }
 }
 
-/// Manager Quick PIN prompt, used where the server asks for approval.
-Future<String?> askManagerPin(BuildContext context, String message) {
-  final c = TextEditingController();
-  return showDialog<String>(
-    context: context,
-    builder: (ctx) => AlertDialog(
-      title: Text(tr('Manager approval')),
-      content: Column(mainAxisSize: MainAxisSize.min, children: [
-        Text(message),
-        const SizedBox(height: 12),
-        TextField(
-          controller: c,
-          autofocus: true,
-          obscureText: true,
-          keyboardType: TextInputType.number,
-          decoration: InputDecoration(
-              labelText: tr('Manager PIN'), border: OutlineInputBorder()),
-        ),
-      ]),
+/// Amount in the store currency and, when the drawer holds two, the other one.
+class CashCountDialog extends StatefulWidget {
+  const CashCountDialog(
+      {super.key,
+      required this.title,
+      required this.primary,
+      this.secondary,
+      this.hint,
+      this.withReason = false});
+  final String title;
+  final String primary;
+  final String? secondary;
+  final String? hint;
+  final bool withReason;
+  @override
+  State<CashCountDialog> createState() => _CashCountDialogState();
+}
+
+class _CashCountDialogState extends State<CashCountDialog> {
+  final _p = TextEditingController();
+  final _s = TextEditingController();
+  final _reason = TextEditingController();
+  String? _error;
+
+  @override
+  void dispose() {
+    _p.dispose();
+    _s.dispose();
+    _reason.dispose();
+    super.dispose();
+  }
+
+  void _done() {
+    double? read(TextEditingController c) {
+      final t = c.text.replaceAll(',', '').trim();
+      return t.isEmpty ? 0 : double.tryParse(t);
+    }
+
+    final p = read(_p), s = read(_s);
+    if (p == null ||
+        s == null ||
+        p < 0 ||
+        s < 0 ||
+        (_p.text.trim().isEmpty && _s.text.trim().isEmpty)) {
+      return setState(() => _error = tr('Enter an amount'));
+    }
+    Navigator.pop(
+        context, (primary: p, secondary: s, reason: _reason.text.trim()));
+  }
+
+  Widget _field(TextEditingController c, String label,
+          {bool focus = false, String? helper}) =>
+      TextField(
+        controller: c,
+        autofocus: focus,
+        keyboardType: const TextInputType.numberWithOptions(decimal: true),
+        decoration: InputDecoration(
+            labelText: label,
+            helperText: helper,
+            border: const OutlineInputBorder()),
+      );
+
+  @override
+  Widget build(BuildContext context) {
+    final second = switch (widget.secondary) {
+      'KHR' => '៛',
+      'USD' => '\$',
+      final other => other,
+    };
+    return AlertDialog(
+      title: Text(widget.title),
+      content: SingleChildScrollView(
+        child: Column(mainAxisSize: MainAxisSize.min, children: [
+          const SizedBox(height: 8),
+          _field(_p, '${tr('Amount')} (${widget.primary})',
+              focus: true, helper: widget.hint),
+          if (second != null) ...[
+            const SizedBox(height: 12),
+            _field(_s, '${tr('Amount')} ($second)'),
+          ],
+          if (widget.withReason) ...[
+            const SizedBox(height: 12),
+            TextField(
+                controller: _reason,
+                decoration: InputDecoration(
+                    labelText: tr('Reason'),
+                    border: const OutlineInputBorder())),
+          ],
+          if (_error != null)
+            Padding(
+              padding: const EdgeInsets.only(top: 10),
+              child: Text(_error!,
+                  style: const TextStyle(
+                      color: Color(0xFFDC2626), fontWeight: FontWeight.w600)),
+            ),
+        ]),
+      ),
       actions: [
         TextButton(
-            onPressed: () => Navigator.pop(ctx), child: Text(tr('Cancel'))),
-        FilledButton(
-            onPressed: () => Navigator.pop(ctx, c.text.trim()),
-            child: Text(tr('Approve'))),
+            onPressed: () => Navigator.pop(context), child: Text(tr('Cancel'))),
+        FilledButton(onPressed: _done, child: Text(tr('OK'))),
       ],
-    ),
-  );
+    );
+  }
 }

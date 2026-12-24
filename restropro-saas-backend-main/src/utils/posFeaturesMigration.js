@@ -189,6 +189,17 @@ exports.ensurePosFeaturesSchema = async (pool) => {
 
     // 10. KDS: target prep time per item (minutes); NULL = use the screen's thresholds
     await addColumnIfMissing(conn, "menu_items", "prep_minutes", "SMALLINT NULL DEFAULT NULL");
+
+    // 11. The terminal's own id for a payment: a retry can never write a second invoice
+    await addColumnIfMissing(conn, "invoices", "client_payment_id", "VARCHAR(64) NULL DEFAULT NULL");
+    const [pidx] = await conn.query(
+      `SELECT 1 FROM INFORMATION_SCHEMA.STATISTICS
+       WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'invoices' AND INDEX_NAME = 'uq_invoices_client_payment' LIMIT 1`
+    );
+    if (pidx.length === 0) {
+      await conn.query(`ALTER TABLE invoices ADD UNIQUE INDEX uq_invoices_client_payment (tenant_id, client_payment_id)`);
+      console.log("[Migration] Added uq_invoices_client_payment");
+    }
   } finally {
     conn.release();
   }

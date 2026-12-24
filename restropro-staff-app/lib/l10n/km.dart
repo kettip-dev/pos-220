@@ -599,4 +599,45 @@ const Map<String, String> km = {
   'e.g. Birthday cake service': 'ឧ. សេវានំខួបកំណើត',
   'e.g. no ice, less spicy': 'ឧ. គ្មានទឹកកក ហិរតិច',
   'ready': 'រួចរាល់',
+  'A manager needs to approve this.': 'ត្រូវការអ្នកគ្រប់គ្រងអនុម័ត។',
+  "Add a note for 'Other'": "សូមសរសេរកំណត់ចំណាំសម្រាប់ 'ផ្សេងៗ'",
+  'Already paid': 'បានបង់រួចហើយ',
+  'Cancel item': 'បោះបង់មុខម្ហូប',
+  'Check again': 'ពិនិត្យម្តងទៀត',
+  'Close': 'បិទ',
+  'Counted': 'រាប់បាន',
+  'Difference': 'ខុសគ្នា',
+  'Do not take the money again.': 'កុំយកលុយម្តងទៀត។',
+  'Entered twice': 'បញ្ចូលពីរដង',
+  'Expected': 'គួរមាន',
+  'Give change': 'អាប់លុយ',
+  'Give change in': 'អាប់លុយជា',
+  'Guest changed mind': 'ភ្ញៀវប្តូរចិត្ត',
+  'How many to cancel': 'ចំនួនត្រូវបោះបង់',
+  'It will not be sent to the kitchen.': 'វានឹងមិនត្រូវបានផ្ញើទៅផ្ទះបាយទេ។',
+  'Item cancelled': 'បានបោះបង់មុខម្ហូប',
+  'Kitchen error': 'កំហុសផ្ទះបាយ',
+  'Long wait': 'រង់ចាំយូរ',
+  'Money already taken': 'បានទទួលលុយរួចហើយ',
+  'Note (required)': 'កំណត់ចំណាំ (ចាំបាច់)',
+  'Order cancelled': 'បានបោះបង់ការកម្ម៉ង់',
+  'Payment not confirmed': 'ការបង់ប្រាក់មិនទាន់បញ្ជាក់',
+  'Quality issue': 'បញ្ហាគុណភាព',
+  'Remove this order?': 'លុបការកម្ម៉ង់នេះ?',
+  'Removing a paid sale needs a manager.':
+      'ការលុបការលក់ដែលបានបង់ប្រាក់ ត្រូវការអ្នកគ្រប់គ្រង។',
+  'Retry all': 'ព្យាយាមទាំងអស់ម្តងទៀត',
+  'Taking cash out of the drawer needs a manager.':
+      'ការដកលុយចេញពីថត ត្រូវការអ្នកគ្រប់គ្រង។',
+  "That PIN didn't work. Try again.":
+      'លេខ PIN មិនត្រឹមត្រូវ។ សូមព្យាយាមម្តងទៀត។',
+  'The guest already paid for this order. If you remove it, the sale will be missing from your reports.':
+      'ភ្ញៀវបានបង់ប្រាក់សម្រាប់ការកម្ម៉ង់នេះរួចហើយ។ បើលុប ការលក់នេះនឹងបាត់ពីរបាយការណ៍។',
+  'The kitchen will stop preparing this order.':
+      'ផ្ទះបាយនឹងឈប់រៀបចំការកម្ម៉ង់នេះ។',
+  'The server did not answer, so this bill may already be paid. Do not take the money again. Check the Wi-Fi, then tap Check again. It will never charge twice.':
+      'ម៉ាស៊ីនមេមិនឆ្លើយតប ដូច្នេះវិក្កយបត្រនេះអាចបានបង់រួចហើយ។ កុំយកលុយម្តងទៀត។ ពិនិត្យ Wi-Fi រួចចុច ពិនិត្យម្តងទៀត។ វានឹងមិនគិតលុយពីរដងទេ។',
+  'The server refused these orders. They stay here until they are sent. Fix the problem, then tap Retry.':
+      'ម៉ាស៊ីនមេបានបដិសេធការកម្ម៉ង់ទាំងនេះ។ វានៅទីនេះរហូតដល់ផ្ញើបាន។ ដោះស្រាយបញ្ហា រួចចុច ព្យាយាមម្តងទៀត។',
+  'Wrong item': 'មុខម្ហូបខុស',
 };

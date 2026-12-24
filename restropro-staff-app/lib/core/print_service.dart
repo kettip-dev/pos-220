@@ -49,8 +49,8 @@ KotLine kotFromCart(CartLine l) => KotLine(
             ? toInt(l.item.raw['category_kitchen_station_id'])
             : null));
 
-KotLine kotFromOrder(OrderLine l) => KotLine(
-    qty: l.quantity,
+KotLine kotFromOrder(OrderLine l, [int? qty]) => KotLine(
+    qty: qty ?? l.quantity,
     title: l.title,
     variant: l.variant,
     addons: l.addons,
